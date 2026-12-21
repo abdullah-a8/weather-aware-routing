@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderPlan, WYOMING } from "@/test/render-plan";
+import { FRANCINE, renderPlan, WYOMING } from "@/test/render-plan";
 
 vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
 vi.mock("@/devtools", () => ({ default: () => null }));
@@ -134,7 +134,7 @@ describe("Rest Stop popups", () => {
 });
 
 describe("Checkpoint popups", () => {
-	it("head the card with the Mile and Risk Level, then the ETA, the reason and the weather, with a Close button once pinned", async () => {
+	it("head the card with the Mile, Risk Level and Close in one row, then the ETA, the reason and the other readings by name", async () => {
 		const { user } = await openWyoming();
 		await user.click(
 			within(screen.getByRole("region", { name: "Routes" })).getByRole(
@@ -145,20 +145,34 @@ describe("Checkpoint popups", () => {
 		await user.click(screen.getByRole("button", { name: /^Mile 75, Severe,/ }));
 
 		const card = popup() as HTMLElement;
-		expect(
-			within(card).getByRole("heading", { name: "Mile 75" }),
-		).toBeVisible();
+		const heading = within(card).getByRole("heading", { name: "Mile 75" });
+		const close = within(card).getByRole("button", { name: "Close" });
+		expect(heading.parentElement).toContainElement(close);
+		// The wind is the reason; no rain or snow fell, so neither is listed.
 		expect(card).toHaveTextContent(
-			/^Mile 75Severe.*ETA 9:13 AM MDTWind \d+ mph · load rule/,
+			/^Mile 75SevereETA 9:13 AM MDTWind 40 mph · load ruleGust 67 mphTemp 53°F$/,
 		);
-		expect(
-			within(card).getByText("Gust", { exact: false }),
-		).toBeInTheDocument();
 
-		await user.hover(within(card).getByRole("button", { name: "Close" }));
+		await user.hover(close);
 		expect(await screen.findByText("Close")).toBeVisible();
-		await user.click(within(card).getByRole("button", { name: "Close" }));
+		await user.click(close);
 		expect(popup()).not.toBeInTheDocument();
+	});
+
+	it("lists the wind among the readings, and the rain only while it falls, where rain is the reason", async () => {
+		const { user } = await renderPlan(`/plan/${FRANCINE.id}`);
+		await screen.findByRole("heading", { level: 1 });
+		await user.click(
+			within(screen.getByRole("region", { name: "Routes" })).getByRole(
+				"button",
+				{ name: /via I-10 E/ },
+			),
+		);
+		await user.click(screen.getByRole("button", { name: /^Mile 25, Severe,/ }));
+
+		expect(popup()).toHaveTextContent(
+			/^Mile 25SevereETA 7:26 AM CDTRain 0.72 in\/hrWind 7 mphGust 18 mphTemp 75°F$/,
+		);
 	});
 });
 

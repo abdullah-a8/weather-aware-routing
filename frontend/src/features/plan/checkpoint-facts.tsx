@@ -1,94 +1,50 @@
-import {
-	FastWindIcon,
-	RainDropIcon,
-	SnowflakeIcon,
-	ThermometerIcon,
-	WindIcon,
-} from "@hugeicons/core-free-icons";
 import type { Checkpoint } from "@/api/types";
-import { Icon } from "@/components/icon";
-import {
-	formatFactorValue,
-	formatMileCount,
-	formatSpeed,
-	formatTemperature,
-} from "@/lib/format";
+import { formatMileCount } from "@/lib/format";
 import { formatZonedTime } from "@/lib/time";
-import { cn } from "@/lib/utils";
 import { RiskChip } from "./risk-chip";
-import { describeGoverningFactor } from "./timeline";
+import { checkpointReadings, describeGoverningFactor } from "./timeline";
 
-/** The headline of a Checkpoint on the map's card: where, when, how risky and why. */
-export function CheckpointHeading({ checkpoint }: { checkpoint: Checkpoint }) {
-	const reason = describeGoverningFactor(checkpoint);
+/** The map card's heading for a Checkpoint: its Mile and Risk Level. */
+export function CheckpointTitle({ checkpoint }: { checkpoint: Checkpoint }) {
 	return (
-		<div className="flex min-w-0 flex-col gap-0.5">
-			<div className="flex items-center gap-2">
-				<h3 className="font-semibold tabular-nums">
-					Mile {formatMileCount(checkpoint.mile)}
-				</h3>
-				<RiskChip status={checkpoint.risk_level} />
-			</div>
-			<span className="text-muted-foreground tabular-nums">
-				ETA {formatZonedTime(checkpoint.eta_utc, checkpoint.time_zone)}
-			</span>
-			{reason ? (
-				<span className="font-medium">{reason}</span>
-			) : (
-				<span className="text-muted-foreground">No forecast for this ETA</span>
-			)}
-		</div>
+		<>
+			<h3 className="font-semibold tabular-nums">
+				Mile {formatMileCount(checkpoint.mile)}
+			</h3>
+			<RiskChip status={checkpoint.risk_level} />
+		</>
 	);
 }
 
 /**
- * Every weather value at a Checkpoint, on the map's card: an icon per
- * value, its name kept for screen readers ("Wind 5 mph").
+ * The rest of a Checkpoint's card: when the truck gets there, why it is as
+ * risky as it is, and the other readings, each named ("Gust 65 mph").
  */
-export function CheckpointWeather({
-	checkpoint,
-	className,
-	id,
-}: {
-	checkpoint: Checkpoint;
-	className?: string;
-	id?: string;
-}) {
-	if (checkpoint.risk_level === "unknown") return null;
-	const values = [
-		[WindIcon, "Wind", formatFactorValue("wind", checkpoint.wind_mph)],
-		[FastWindIcon, "Gust", formatSpeed(checkpoint.gust_mph)],
-		[RainDropIcon, "Rain", formatFactorValue("rain", checkpoint.rain_in_per_h)],
-		[
-			SnowflakeIcon,
-			"Snow",
-			formatFactorValue("snow", checkpoint.snow_in_per_h),
-		],
-		[
-			ThermometerIcon,
-			"Temperature",
-			formatTemperature(checkpoint.temperature_f),
-		],
-	] as const;
+export function CheckpointFacts({ checkpoint }: { checkpoint: Checkpoint }) {
+	const reason = describeGoverningFactor(checkpoint);
+	const readings = checkpointReadings(checkpoint);
 	return (
-		<dl
-			id={id}
-			className={cn(
-				"grid grid-cols-[repeat(3,auto)] justify-start gap-x-3 gap-y-0.5 text-xs text-muted-foreground",
-				className,
+		<>
+			<p className="-mt-1 text-muted-foreground tabular-nums">
+				ETA {formatZonedTime(checkpoint.eta_utc, checkpoint.time_zone)}
+			</p>
+			{reason ? (
+				<p className="font-medium tabular-nums">{reason}</p>
+			) : (
+				<p className="text-muted-foreground">No forecast for this ETA</p>
 			)}
-		>
-			{values.map(([icon, label, value]) => (
-				<div key={label} className="flex items-center gap-1">
-					<dt>
-						<Icon icon={icon} />
-						<span className="sr-only">{label}</span>
-					</dt>{" "}
-					<dd className="whitespace-nowrap text-foreground/80 tabular-nums">
-						{value}
-					</dd>
-				</div>
-			))}
-		</dl>
+			{readings.length > 0 && (
+				<dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
+					{readings.map(([label, value]) => (
+						<div key={label} className="flex items-baseline gap-1.5">
+							<dt className="text-muted-foreground">{label}</dt>{" "}
+							<dd className="font-medium whitespace-nowrap tabular-nums">
+								{value}
+							</dd>
+						</div>
+					))}
+				</dl>
+			)}
+		</>
 	);
 }

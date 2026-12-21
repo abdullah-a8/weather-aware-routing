@@ -1,5 +1,9 @@
 import type { Checkpoint, RestStop, Route } from "@/api/types";
-import { formatFactorValue, formatTemperature } from "@/lib/format";
+import {
+	formatFactorValue,
+	formatSpeed,
+	formatTemperature,
+} from "@/lib/format";
 import { RISK_LEVELS } from "@/lib/risk";
 import { windBandLevel } from "@/lib/thresholds";
 import {
@@ -112,6 +116,34 @@ export function describeConditions(checkpoint: Checkpoint): string | null {
 	)
 		parts.push(formatTemperature(checkpoint.temperature_f));
 	return parts.join(" · ");
+}
+
+/**
+ * The readings the Governing Factor line leaves out, named for the map's
+ * card: the wind where it isn't the reason, the gusts, rain or snow while it
+ * falls, and the temperature. None for an Unknown Checkpoint.
+ */
+export function checkpointReadings(
+	checkpoint: Checkpoint,
+): [label: string, value: string][] {
+	const factor = checkpoint.governing_factor;
+	if (checkpoint.risk_level === "unknown" || !factor) return [];
+	const readings: [string, string][] = [];
+	if (factor !== "wind")
+		readings.push(["Wind", formatFactorValue("wind", checkpoint.wind_mph)]);
+	if (checkpoint.gust_mph !== null)
+		readings.push(["Gust", formatSpeed(checkpoint.gust_mph)]);
+	for (const other of ["rain", "snow"] as const) {
+		const rate = precipitation(checkpoint, other);
+		if (other !== factor && rate >= FALLING)
+			readings.push([
+				other === "rain" ? "Rain" : "Snow",
+				formatFactorValue(other, rate),
+			]);
+	}
+	if (checkpoint.temperature_f !== null)
+		readings.push(["Temp", formatTemperature(checkpoint.temperature_f)]);
+	return readings;
 }
 
 /** Less than this rounds to "0.00 in/hr": nothing worth naming. */

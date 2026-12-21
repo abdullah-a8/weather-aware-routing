@@ -13,7 +13,7 @@ import { MapPopup, useMap } from "@/components/ui/map";
 import { isPhone } from "@/hooks/use-phone";
 import { formatDuration, formatMileCount } from "@/lib/format";
 import { formatZonedTime } from "@/lib/time";
-import { CheckpointHeading, CheckpointWeather } from "../checkpoint-facts";
+import { CheckpointFacts, CheckpointTitle } from "../checkpoint-facts";
 import {
 	closeCard,
 	hasPinned,
@@ -85,9 +85,11 @@ export function PlanPopup({ route }: { route: Route }) {
 			{kind === "stop" ? (
 				<RestStopCard stop={route.rest_stops[index]} onClose={close} />
 			) : (
-				<Card onClose={close}>
-					<CheckpointHeading checkpoint={route.checkpoints[index]} />
-					<CheckpointWeather checkpoint={route.checkpoints[index]} />
+				<Card
+					title={<CheckpointTitle checkpoint={route.checkpoints[index]} />}
+					onClose={close}
+				>
+					<CheckpointFacts checkpoint={route.checkpoints[index]} />
 				</Card>
 			)}
 		</MapPopup>
@@ -145,14 +147,18 @@ function RestStopCard({
 	onClose?: () => void;
 }) {
 	return (
-		<Card onClose={onClose}>
-			<span className="flex items-center gap-2">
-				<Icon
-					icon={stop.kind === "break" ? Coffee02Icon : BedDoubleIcon}
-					className="text-muted-foreground"
-				/>
-				<h3 className="font-semibold">{restStopName(stop.kind)}</h3>
-			</span>
+		<Card
+			title={
+				<>
+					<Icon
+						icon={stop.kind === "break" ? Coffee02Icon : BedDoubleIcon}
+						className="text-muted-foreground"
+					/>
+					<h3 className="font-semibold">{restStopName(stop.kind)}</h3>
+				</>
+			}
+			onClose={onClose}
+		>
 			<p className="text-balance text-muted-foreground tabular-nums">
 				Mile {formatMileCount(stop.mile)} · from{" "}
 				<span className="whitespace-nowrap">
@@ -167,27 +173,32 @@ function RestStopCard({
 	);
 }
 
-/** The card's body, with Close at its top-right once pinned. */
+/** The card's body under its title row, which ends in Close once pinned. */
 function Card({
+	title,
 	onClose,
 	children,
 }: {
+	title: ReactNode;
 	onClose?: () => void;
 	children: ReactNode;
 }) {
 	return (
-		<div className="relative flex flex-col gap-2">
+		<div className="flex flex-col gap-2">
+			<div className="flex min-h-5 items-center gap-2">
+				{title}
+				{onClose && (
+					<IconButton
+						label="Close"
+						size="icon-sm"
+						onClick={onClose}
+						className="-my-1 -mr-1.5 ml-auto text-muted-foreground"
+					>
+						<Icon icon={Cancel01Icon} />
+					</IconButton>
+				)}
+			</div>
 			{children}
-			{onClose && (
-				<IconButton
-					label="Close"
-					size="icon-sm"
-					onClick={onClose}
-					className="absolute -top-1.5 -right-1.5 text-muted-foreground"
-				>
-					<Icon icon={Cancel01Icon} />
-				</IconButton>
-			)}
 		</div>
 	);
 }

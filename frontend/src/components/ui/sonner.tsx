@@ -1,5 +1,3 @@
-"use client";
-
 import {
 	Alert02Icon,
 	CancelCircleIcon,
@@ -7,17 +5,26 @@ import {
 	InformationCircleIcon,
 	Loading03Icon,
 } from "@hugeicons/core-free-icons";
-import { useTheme } from "next-themes";
+import type { CSSProperties } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { Icon } from "@/components/icon";
+import { useAppTheme } from "@/components/theme-provider";
 
-const Toaster = ({ ...props }: ToasterProps) => {
-	const { theme = "system" } = useTheme();
+/**
+ * Toasts are for events (an error, a copied link), never for states. They
+ * stack top-centre, three at most, on the popover surface with a coloured
+ * icon only. From tablets up they centre over the map beside the floating
+ * panel, so they never cover it.
+ */
+const Toaster = (props: ToasterProps) => {
+	const { theme } = useAppTheme();
 
 	return (
 		<Sonner
-			theme={theme as ToasterProps["theme"]}
-			className="toaster group"
+			theme={theme}
+			position="top-center"
+			visibleToasts={3}
+			className="toaster group md:left-[calc((var(--panel-width)+var(--panel-inset)+100vw)/2)]! md:max-lg:[--width:20rem]!"
 			icons={{
 				success: <Icon icon={CheckmarkCircle02Icon} />,
 				info: <Icon icon={InformationCircleIcon} />,
@@ -29,13 +36,18 @@ const Toaster = ({ ...props }: ToasterProps) => {
 				{
 					"--normal-bg": "var(--popover)",
 					"--normal-text": "var(--popover-foreground)",
-					"--normal-border": "var(--border)",
-					"--border-radius": "var(--radius)",
-				} as React.CSSProperties
+					"--normal-border": "transparent",
+					"--border-radius": "0.75rem",
+				} as CSSProperties
 			}
 			toastOptions={{
 				classNames: {
-					toast: "cn-toast",
+					toast: "font-sans! shadow-(--shadow-float)!",
+					description: "text-muted-foreground!",
+					success: "[&_[data-icon]]:text-primary",
+					info: "[&_[data-icon]]:text-muted-foreground",
+					warning: "[&_[data-icon]]:text-risk-high",
+					error: "[&_[data-icon]]:text-destructive",
 				},
 			}}
 			{...props}

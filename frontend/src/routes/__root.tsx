@@ -1,6 +1,6 @@
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { ThemeProvider, useAppTheme } from "@/components/theme-provider";
+import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { RouterContext } from "../router";
@@ -23,7 +23,7 @@ function RootComponent() {
 			<TooltipProvider delay={TOOLTIP_DELAY_MS}>
 				<Outlet />
 			</TooltipProvider>
-			<ThemedToaster />
+			<Toaster />
 			{Devtools && (
 				<Suspense>
 					<Devtools />
@@ -31,9 +31,4 @@ function RootComponent() {
 			)}
 		</ThemeProvider>
 	);
-}
-
-function ThemedToaster() {
-	const { theme } = useAppTheme();
-	return <Toaster theme={theme} position="top-center" />;
 }

@@ -135,6 +135,23 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 HERE_API_KEY: str = env.str("HERE_API_KEY", default="")
 
 
+# Logging: one plain console stream (Railway collects stdout).
+# httpx logs every request URL at INFO, and HERE's URLs carry the API key, so httpx and
+# httpcore are pinned to WARNING on their own loggers, whatever the root level is.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": env.str("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+    },
+}
+
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 

@@ -7,6 +7,7 @@ later of the last arrival and Forecast Hour 48) so they go out as one deduplicat
 forecast provider fetches its chunks concurrently.
 """
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -128,13 +129,82 @@ def _plan_row(
     )
 
 
-async def _routes(trip: Trip, provider: RouteProvider, departure: datetime) -> Sequence[Route]:
-    return await provider.routes(
-        trip.origin.location,
-        trip.destination.location,
-        gross_weight_lb=trip.gross_weight_lb,
-        departure_utc=departure,
+async def _routes(trip: Trip, provider: RouteProvider, departure: datetime) -> tuple[Route, ...]:
+    return tuple(
+        await provider.routes(
+            trip.origin.location,
+            trip.destination.location,
+            gross_weight_lb=trip.gross_weight_lb,
+            departure_utc=departure,
+        )
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _Build:
+    """What a Plan is being built from, once its Routes are known."""
+
+    trip: Trip
+    departure: datetime
+    zone: str
+    scenario: ScenarioLabel | None
+    now: datetime
+    routes: tuple[Route, ...]
+
+    @property
+    def parameters(self) -> TripParameters:
+        return TripParameters(
+            departure_utc=self.departure,
+            load_weight_lb=self.trip.load_weight_lb,
+            sampling_interval_mi=self.trip.sampling_interval_mi,
+            hours_of_service=self.trip.hours_of_service,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class _Needs:
+    """The Corridor cells, and every place and the window to fetch forecasts for."""
+
+    corridor: tuple[GridCell, ...]
+    points: tuple[LatLng, ...]
+    end: datetime
+
+
+def _forecast_needs(build: _Build) -> _Needs:
+    scheduled = [schedule_route(route, build.parameters) for route in build.routes]
+    corridor = corridor_cells(r.polyline for r in build.routes)
+    return _Needs(
+        corridor=corridor,
+        points=(
+            *(c.location for s in scheduled for c in s.checkpoints),
+            *(cell.centre for cell in corridor),
+        ),
+        end=max([build.departure + _CORRIDOR_SPAN, *(s.arrival_utc for s in scheduled)]),
+    )
+
+
+def _snapshots(
+    build: _Build, plan_id: str, corridor: Sequence[GridCell], forecasts: _Forecasts
+) -> tuple[str, str]:
+    """The Plan and Corridor payloads as JSON, evaluated against ``forecasts``."""
+    evaluation = evaluate_routes(build.routes, build.parameters, forecasts.at)
+    plan = PlanOut(
+        id=plan_id,
+        created_at=build.now,
+        trip=_trip_out(build.trip, build.departure, build.zone),
+        scenario=build.scenario,
+        forecast_status=_forecast_status(evaluation),
+        no_safe_route=evaluation.recommendation.no_safe_route,
+        recommendation=recommendation_out(evaluation),
+        routes=routes_out(evaluation, time_zone_at),
+    )
+    corridor_payload = corridor_out(
+        plan_id,
+        [(cell, forecasts.at(cell.centre)) for cell in corridor],
+        departure_utc=build.departure,
+        load_weight_lb=build.trip.load_weight_lb,
+    )
+    return plan.model_dump_json(), corridor_payload.model_dump_json()
 
 
 async def create_plan(
@@ -152,48 +222,23 @@ async def create_plan(
     Trips only: a Scenario replays a past date, and a ``rerun`` reuses a saved Trip as it is
     (forecast availability then decides which Checkpoints are Unknown). A forecast outage
     still builds the Plan, with Unknown Checkpoints and ``forecast_status`` saying so.
+
+    Scheduling, evaluation and serialising the snapshots are CPU work (a few hundred ms for
+    a long Trip at 10 mi): they run in worker threads so the event loop keeps serving other
+    requests. Database access stays on the loop.
     """
     zone = time_zone_at(trip.origin.location)
     new_trip = scenario is None and not rerun
     validate_trip(trip, origin_time_zone=zone, now=now if new_trip else None)
     departure = departure_utc(trip.departure_time, zone)
     routes = await _routes(trip, providers.routes, departure)
-    parameters = TripParameters(
-        departure_utc=departure,
-        load_weight_lb=trip.load_weight_lb,
-        sampling_interval_mi=trip.sampling_interval_mi,
-        hours_of_service=trip.hours_of_service,
-    )
-    scheduled = [schedule_route(route, parameters) for route in routes]
-    corridor: tuple[GridCell, ...] = corridor_cells(r.polyline for r in routes)
-    end = max([departure + _CORRIDOR_SPAN, *(s.arrival_utc for s in scheduled)])
-    forecasts = await _fetch_forecasts(
-        providers.forecasts,
-        [
-            *(c.location for s in scheduled for c in s.checkpoints),
-            *(cell.centre for cell in corridor),
-        ],
-        departure,
-        end,
-    )
-    evaluation = evaluate_routes(routes, parameters, forecasts.at)
+    build = _Build(trip, departure, zone, scenario, now, routes)
+    needs = await asyncio.to_thread(_forecast_needs, build)
+    forecasts = await _fetch_forecasts(providers.forecasts, needs.points, departure, needs.end)
 
     row = _plan_row(trip, departure, zone, scenario, now)
-    row.plan_json = PlanOut(
-        id=row.id,
-        created_at=now,
-        trip=_trip_out(trip, departure, zone),
-        scenario=scenario,
-        forecast_status=_forecast_status(evaluation),
-        no_safe_route=evaluation.recommendation.no_safe_route,
-        recommendation=recommendation_out(evaluation),
-        routes=routes_out(evaluation, time_zone_at),
-    ).model_dump_json()
-    row.corridor_json = corridor_out(
-        row.id,
-        [(cell, forecasts.at(cell.centre)) for cell in corridor],
-        departure_utc=departure,
-        load_weight_lb=trip.load_weight_lb,
-    ).model_dump_json()
+    row.plan_json, row.corridor_json = await asyncio.to_thread(
+        _snapshots, build, row.id, needs.corridor, forecasts
+    )
     await row.asave(force_insert=True)
     return row

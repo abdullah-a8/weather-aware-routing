@@ -1,5 +1,6 @@
 """Plans built from a Scenario: its recorded Trip, Routes and forecasts, fully offline."""
 
+import asyncio
 from datetime import datetime
 
 from plans.models import Plan
@@ -41,7 +42,7 @@ async def create_scenario_plan(
     The recorded forecasts never go through the live forecast cache: they share its cell ids
     but are not current weather.
     """
-    scenario = get_scenario(slug)
+    scenario = await asyncio.to_thread(get_scenario, slug)  # parses the file on first use
     info = scenario.info
     return await create_plan(
         scenario_trip(

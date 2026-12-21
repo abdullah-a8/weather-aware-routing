@@ -1,6 +1,10 @@
 """Plans built from the recorded Scenarios, fully offline, give the headline results."""
 
+import asyncio
+import time
+from collections.abc import Coroutine
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -123,6 +127,38 @@ async def test_the_corridor_has_weather_for_every_point_and_forecast_hour() -> N
     for cell in corridor.cells:
         assert len(cell.level) == len(cell.wind_mph) == len(cell.snow_in_per_h) == 49
         assert all(level is not None for level in cell.level)
+
+
+async def _longest_stall_s(work: Coroutine[Any, Any, object]) -> float:
+    """The longest the event loop went without running a 5 ms heartbeat during ``work``."""
+    gaps: list[float] = []
+    done = asyncio.Event()
+
+    async def heartbeat() -> None:
+        last = time.perf_counter()
+        while not done.is_set():
+            await asyncio.sleep(0.005)
+            now = time.perf_counter()
+            gaps.append(now - last)
+            last = now
+
+    beating = asyncio.create_task(heartbeat())
+    await asyncio.sleep(0.02)  # let the heartbeat start before the work does
+    await work
+    done.set()
+    await beating
+    return max(gaps)
+
+
+async def test_building_a_plan_leaves_the_event_loop_free_for_other_requests() -> None:
+    await create_scenario_plan("wyoming-high-wind", now=NOW)  # load the recording first
+
+    # The 10 mi Wyoming Plan takes ~200 ms of CPU; other requests must not wait that long.
+    stall = await _longest_stall_s(
+        create_scenario_plan("wyoming-high-wind", sampling_interval_mi=10, now=NOW)
+    )
+
+    assert stall < 0.1
 
 
 async def test_an_unknown_scenario_is_an_error() -> None:

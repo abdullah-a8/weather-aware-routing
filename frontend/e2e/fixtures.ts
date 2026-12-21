@@ -1,28 +1,34 @@
 import { type APIRequestContext, test as base, expect } from "@playwright/test";
 
-/** Live data providers: every Plan in these tests is a Scenario replay. */
-const FORBIDDEN = /(^|\.)(hereapi\.com|open-meteo\.com)$/;
+/** The app and its API, on this machine: the only hosts a test may reach. */
+const LOCAL = new Set(["127.0.0.1", "localhost"]);
+/**
+ * The basemap: blocked like every other host, but allowed to fail, so every
+ * test also proves the map draws without it (the fallback basemap).
+ */
+const BASEMAP = "tiles.openfreemap.org";
 
 type Fixtures = {
-	/** Requests the browser tried to send to HERE or Open-Meteo (all aborted). */
-	forbiddenRequests: string[];
+	/** Requests the browser tried to send off this machine (all aborted). */
+	externalRequests: string[];
 };
 
 export const test = base.extend<Fixtures>({
-	forbiddenRequests: [
+	externalRequests: [
 		async ({ context }, use) => {
 			const attempted: string[] = [];
 			await context.route(
-				(url) => FORBIDDEN.test(url.hostname),
+				(url) => !LOCAL.has(url.hostname) && url.protocol !== "data:",
 				(route) => {
-					attempted.push(route.request().url());
+					const url = new URL(route.request().url());
+					if (url.hostname !== BASEMAP) attempted.push(url.href);
 					return route.abort("blockedbyclient");
 				},
 			);
 			await use(attempted);
 			expect(
 				attempted,
-				"the browser must never call HERE or Open-Meteo",
+				"the browser must reach nothing but the app and its API (HERE, Open-Meteo, CDNs…)",
 			).toEqual([]);
 		},
 		{ auto: true },

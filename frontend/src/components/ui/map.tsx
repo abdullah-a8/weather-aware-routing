@@ -5,6 +5,7 @@ import type { MarkerOptions, PopupOptions } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type * as GeoJSON from "geojson";
 import { Loader2, Locate, Maximize, Minus, Plus, X } from "lucide-react";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import {
 	createContext,
 	forwardRef,
@@ -29,11 +30,8 @@ let maplibrePromise: Promise<MapLibreModule> | null = null;
 function loadMapLibre() {
 	maplibrePromise ??= import("maplibre-gl")
 		.then((lib) => {
-			if (!lib.getWorkerUrl()) {
-				lib.setWorkerUrl(
-					`https://unpkg.com/maplibre-gl@${lib.getVersion()}/dist/maplibre-gl-worker.mjs`,
-				);
-			}
+			// The worker ships with the app (a hashed asset), never from a CDN.
+			lib.setWorkerUrl(maplibreWorkerUrl);
 			return lib;
 		})
 		.catch((error) => {

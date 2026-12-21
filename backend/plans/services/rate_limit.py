@@ -2,7 +2,7 @@
 
 Each hit increments the counter of the client's current window with one
 ``INSERT ... ON CONFLICT DO UPDATE ... RETURNING``, so concurrent requests (across workers)
-never lose a count.
+never lose a count. Ended windows are purged as new ones open.
 """
 
 import math
@@ -21,6 +21,16 @@ _UPSERT = f"""
     ON CONFLICT (key, window_start) DO UPDATE SET hits = {_TABLE}.hits + 1
     RETURNING hits
 """  # noqa: S608 - the table name is ours; values are bound parameters
+PURGE_BATCH = 100
+# Counters of a limit's ended windows (fixed windows: any before the current one), a bounded
+# batch at a time.
+_PURGE = f"""
+    DELETE FROM {_TABLE} WHERE ctid = ANY(ARRAY(
+        SELECT ctid FROM {_TABLE}
+        WHERE starts_with(key, %s) AND window_start < %s
+        LIMIT {PURGE_BATCH}
+    ))
+"""  # noqa: S608 - the table name and batch size are ours; values are bound parameters
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,10 +55,14 @@ def _window_start(now: datetime, window_s: int) -> datetime:
     return datetime.fromtimestamp(epoch_s - epoch_s % window_s, UTC)
 
 
-def _count(key: str, window_start: datetime) -> int:
+def _count(limit: Limit, client: str, window_start: datetime) -> int:
+    """This hit's count in the window; a client's first hit in a window also clears up to
+    ``PURGE_BATCH`` ended counters of the limit, so the table cannot grow without bound."""
     with connection.cursor() as cursor:
-        cursor.execute(_UPSERT, [key, window_start])
+        cursor.execute(_UPSERT, [f"{limit.name}:{client}", window_start])
         (hits,) = cursor.fetchone() or (0,)  # RETURNING always yields the row
+        if hits == 1:
+            cursor.execute(_PURGE, [f"{limit.name}:", window_start])
     return int(hits)
 
 
@@ -57,7 +71,7 @@ async def hit(client: str, limits: Sequence[Limit], *, now: datetime) -> None:
     the first one exceeded (later limits are then not counted)."""
     for limit in limits:
         start = _window_start(now, limit.window_s)
-        hits = await sync_to_async(_count)(f"{limit.name}:{client}", start)
+        hits = await sync_to_async(_count)(limit, client, start)
         if hits > limit.max_hits:
             wait = start + timedelta(seconds=limit.window_s) - now
             raise RateLimitedError(max(1, math.ceil(wait.total_seconds())))

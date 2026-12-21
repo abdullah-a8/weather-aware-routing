@@ -5,7 +5,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from plans.services.rate_limit import Limit, RateLimitedError, hit
+from plans.models import RateLimitCounter
+from plans.services.rate_limit import PURGE_BATCH, Limit, RateLimitedError, hit
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -74,3 +75,36 @@ async def test_concurrent_hits_are_all_counted() -> None:
     )
 
     assert sum(isinstance(o, RateLimitedError) for o in outcomes) == 3
+
+
+async def _windows(name: str) -> list[tuple[str, datetime]]:
+    rows = RateLimitCounter.objects.filter(key__startswith=f"{name}:").order_by("key")
+    return [(r.key, r.window_start) async for r in rows]
+
+
+async def test_a_new_window_purges_the_ended_windows_of_its_limit() -> None:
+    for client in ("203.0.113.7", "198.51.100.4"):
+        await hit(client, [PER_MINUTE, PER_DAY], now=NOW)
+
+    next_minute = NOW + timedelta(minutes=1)
+    await hit("192.0.2.1", [PER_MINUTE, PER_DAY], now=next_minute)
+
+    assert await _windows("plans-minute") == [
+        ("plans-minute:192.0.2.1", datetime(2026, 12, 21, 12, 1, tzinfo=UTC))
+    ]
+    assert len(await _windows("plans-day")) == 3  # the day window has not ended
+
+
+async def test_purging_is_bounded_per_hit() -> None:
+    old = NOW - timedelta(hours=1)
+    await RateLimitCounter.objects.abulk_create(
+        RateLimitCounter(key=f"plans-minute:10.0.{i // 250}.{i % 250}", window_start=old, hits=1)
+        for i in range(PURGE_BATCH + 50)
+    )
+
+    await hit("192.0.2.1", [PER_MINUTE], now=NOW)
+    left_after_one = len(await _windows("plans-minute"))
+    await hit("192.0.2.2", [PER_MINUTE], now=NOW)
+
+    assert left_after_one == 50 + 1
+    assert len(await _windows("plans-minute")) == 2

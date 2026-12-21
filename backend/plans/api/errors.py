@@ -104,7 +104,7 @@ def _provider_error(error: ProviderError) -> ApiError:
     return ApiError(
         503,
         ErrorCode.ROUTING_UNAVAILABLE,
-        "Routing is unavailable right now. Please try again shortly.",
+        "The truck routing service is unavailable right now. Please try again shortly.",
     )
 
 

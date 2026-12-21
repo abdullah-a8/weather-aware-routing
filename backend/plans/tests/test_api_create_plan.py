@@ -194,7 +194,7 @@ async def test_here_refusing_us_is_routing_unavailable_without_details(
     assert response.status_code == 503
     assert response.json() == {
         "code": "routing_unavailable",
-        "message": "Routing is unavailable right now. Please try again shortly.",
+        "message": "The truck routing service is unavailable right now. Please try again shortly.",
         "field": None,
     }
 
@@ -230,7 +230,11 @@ async def test_open_meteo_throttling_is_forecast_busy(
     response = await _post(async_client, _body())
 
     assert response.status_code == 503
-    assert response.json()["code"] == "forecast_busy"
+    assert response.json() == {
+        "code": "forecast_busy",
+        "message": "The weather service is busy. Please try again in a minute.",
+        "field": None,
+    }
 
 
 async def test_an_open_meteo_outage_still_answers_with_an_unknown_plan(

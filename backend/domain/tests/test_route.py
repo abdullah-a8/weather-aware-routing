@@ -3,7 +3,7 @@ import pytest
 from domain.geo import LatLng
 from domain.route import ProfilePoint, Route, RouteGeometry
 
-MI_PER_DEGREE_LAT = 69.0934  # along a meridian, with the 3,958.76 mi mean Earth radius
+MI_PER_DEGREE_LAT = 69.093419  # along a meridian, with the 3,958.7613 mi mean Earth radius
 
 
 def _route(profile: tuple[ProfilePoint, ...] | None = None) -> Route:

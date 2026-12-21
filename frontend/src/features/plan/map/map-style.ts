@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type { SheetState } from "@/components/map-sheet";
 import type { Theme } from "@/lib/risk";
 
 /** One GeoJSON source per concern, each with its own layers. */
@@ -53,16 +54,21 @@ export function reducedMotion(): boolean {
 const MOBILE = "(max-width: 767px)";
 /** Share of the map the open bottom sheet covers on phones (see MapLayout). */
 const SHEET_SHARE = 0.62;
+/** Height of the lowered bottom sheet (7rem, see MapLayout). */
+const SHEET_PEEK_PX = 112;
 
 /**
  * Room to leave around fitted content: the forecast controls along the
  * bottom, the legend top-left, the zoom buttons top-right, and on phones the
  * bottom sheet.
  */
-export function mapPadding(map: MapLibreMap) {
+export function mapPadding(map: MapLibreMap, sheet: SheetState = "open") {
 	if (window.matchMedia(MOBILE).matches) {
-		const height = map.getContainer().clientHeight;
-		return { top: 56, right: 48, left: 24, bottom: height * SHEET_SHARE + 104 };
+		const covered =
+			sheet === "open"
+				? map.getContainer().clientHeight * SHEET_SHARE
+				: SHEET_PEEK_PX;
+		return { top: 56, right: 48, left: 24, bottom: covered + 104 };
 	}
 	// A narrow map (tablets) gets narrower side margins.
 	const side = map.getContainer().clientWidth < 700 ? 32 : 72;

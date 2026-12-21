@@ -1,19 +1,25 @@
 import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
+import { useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
-import { mapPadding } from "./map-style";
+import { mapPadding, reducedMotion } from "./map-style";
 
 /**
- * Frames every Route of the Plan once, clear of the panel overlays. A theme
- * switch reloads the style but keeps the view, so it does not refit.
+ * Frames every Route of the Plan once, clear of the panel overlays, and again
+ * when a phone's bottom sheet is raised or lowered. A theme switch reloads the
+ * style but keeps the view, so it does not refit.
  */
 export function FitToRoutes({ plan }: { plan: Plan }) {
 	const { map, isLoaded } = useMap();
+	const sheet = useMapSheet();
 	const framed = useRef<string | null>(null);
 
 	useEffect(() => {
-		if (!map || !isLoaded || framed.current === plan.id) return;
-		framed.current = plan.id;
+		const key = `${plan.id}:${sheet}`;
+		if (!map || !isLoaded || framed.current === key) return;
+		// The first frame is instant; later ones glide with the sheet.
+		const duration = framed.current === null || reducedMotion() ? 0 : 300;
+		framed.current = key;
 		let west = 180;
 		let south = 90;
 		let east = -180;
@@ -31,9 +37,9 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 				[west, south],
 				[east, north],
 			],
-			{ padding: mapPadding(map), maxZoom: 9, duration: 0 },
+			{ padding: mapPadding(map, sheet), maxZoom: 9, duration },
 		);
-	}, [map, isLoaded, plan]);
+	}, [map, isLoaded, plan, sheet]);
 
 	return null;
 }

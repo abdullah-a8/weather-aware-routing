@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { AppHeader } from "./app-header";
+import { MapSheetContext } from "./map-sheet";
 
 type MapLayoutProps = {
 	/** Accessible name of the panel, e.g. "Trip". */
@@ -41,7 +42,11 @@ export function MapLayout({ label, panel, map }: MapLayoutProps) {
 						{panel}
 					</div>
 				</section>
-				<div className="absolute inset-0 md:relative">{map}</div>
+				<div className="absolute inset-0 md:relative">
+					<MapSheetContext value={sheetOpen ? "open" : "peek"}>
+						{map}
+					</MapSheetContext>
+				</div>
 			</main>
 		</div>
 	);

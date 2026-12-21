@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Corridor, Plan } from "@/api/types";
+import { MapSheetContext, type SheetState } from "@/components/map-sheet";
 import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
 import { FakeMap, FakeMarker } from "@/test/fake-map";
 import wyomingCorridor from "@/test/fixtures/wyoming-high-wind.corridor.json";
@@ -228,6 +229,27 @@ describe("FitToRoutes", () => {
 		expect(east).toBeGreaterThan(-105);
 		expect(south).toBeLessThan(39.5);
 		expect(north).toBeGreaterThan(41);
+	});
+
+	it("frames them again clear of the bottom sheet when a phone's sheet is raised or lowered", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		const inSheet = (sheet: SheetState) => (
+			<MapSheetContext value={sheet}>
+				<FitToRoutes plan={PLAN} />
+			</MapSheetContext>
+		);
+		const view = render(inSheet("open"));
+		view.rerender(inSheet("peek"));
+		view.rerender(inSheet("open"));
+
+		const bottoms = map.fitBounds.mock.calls.map(
+			([, options]) => options.padding.bottom,
+		);
+		// The 800 px map: the open sheet covers 62% of it, the lowered one 7rem.
+		expect(bottoms).toEqual([600, 216, 600]);
 	});
 });
 

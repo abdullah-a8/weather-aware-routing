@@ -31,6 +31,8 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 	const corridor = useQuery(corridorQueryOptions(plan.id));
 	const bounds = planBounds(plan);
 	const cells = corridor.data?.cells;
+	// A used-up forecast budget can leave the Corridor without a single cell.
+	const hasCells = Boolean(cells?.length);
 	const dataHours = useMemo(
 		() =>
 			cells && {
@@ -50,7 +52,9 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 					selected={selected}
 					onSelectRoute={onSelectRoute}
 				/>
-				{corridor.data && <CorridorHeatmap corridor={corridor.data} />}
+				{corridor.data && hasCells && (
+					<CorridorHeatmap corridor={corridor.data} />
+				)}
 				<RouteLabels
 					plan={plan}
 					selectedId={selected.id}
@@ -68,7 +72,13 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 				departureUtc={plan.trip.departure_utc}
 				originZone={plan.trip.origin_time_zone}
 				weather={
-					corridor.isSuccess ? "ready" : corridor.isError ? "failed" : "loading"
+					corridor.isSuccess
+						? hasCells
+							? "ready"
+							: "empty"
+						: corridor.isError
+							? "failed"
+							: "loading"
 				}
 				dataHours={dataHours}
 				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:inset-x-4 md:right-12 md:group-data-[sheet]/main:bottom-4 lg:right-auto lg:w-[min(40rem,calc(100%-9rem))]"

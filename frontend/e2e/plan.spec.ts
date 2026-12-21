@@ -174,6 +174,42 @@ test("draws the Routes and the heatmap with no basemap, and again after a theme 
 	await expect(map).toHaveAttribute("data-basemap", "fallback");
 });
 
+test("a Corridor with no cells leaves the map, the slider and the Checkpoints working", async ({
+	page,
+	request,
+}) => {
+	// A used-up forecast budget can leave the Corridor with no cells at all.
+	await page.route("**/api/plans/*/corridor", async (route) => {
+		const response = await route.fetch();
+		const corridor = await response.json();
+		await route.fulfill({ response, json: { ...corridor, cells: [] } });
+	});
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+
+	await expect(
+		page.getByText("Corridor weather is unavailable for this Plan."),
+	).toBeVisible();
+	await expect(
+		page.getByRole("group", { name: "Heatmap layer" }).getByRole("button", {
+			name: "Wind",
+		}),
+	).toBeDisabled();
+	const map = page.locator(".maplibregl-map");
+	await expect(map).toHaveAttribute("data-routes-drawn", "dark");
+	await expect(page.getByText(/can't draw WebGL maps/)).toHaveCount(0);
+
+	const slider = page.getByRole("slider", { name: "Forecast Hour" });
+	await slider.focus();
+	await slider.press("ArrowRight");
+	await expect(hourLabel(page)).toHaveText("+1 h · Thu 9:00 AM MDT");
+
+	await timeline(page, "via I-70 W")
+		.getByRole("button", { name: /^Mile 25, / })
+		.click();
+	await expect(page.locator(".maplibregl-popup")).toContainText("ETA");
+});
+
 test("an unknown Plan link says it was not found", async ({ page }) => {
 	await page.goto("/plan/no-such-plan");
 

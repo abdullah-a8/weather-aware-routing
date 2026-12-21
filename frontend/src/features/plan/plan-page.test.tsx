@@ -360,6 +360,24 @@ describe("Plan view states", () => {
 		).toBeInTheDocument();
 	});
 
+	it("says Corridor weather is unavailable when the Corridor has no cells, and keeps the slider", async () => {
+		await renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
+			path.endsWith("/corridor")
+				? Response.json({ ...wyomingCorridor, cells: [] })
+				: undefined,
+		);
+
+		expect(
+			await screen.findByText("Corridor weather is unavailable for this Plan."),
+		).toBeInTheDocument();
+		for (const layers of screen.getAllByRole("combobox", {
+			name: "Heatmap layer",
+		}))
+			expect(layers).toBeDisabled();
+		expect(screen.getByRole("slider", { name: "Forecast Hour" })).toBeEnabled();
+		expect(screen.getAllByRole("article")).toHaveLength(3);
+	});
+
 	it("explains that Corridor weather is missing but keeps the Plan", async () => {
 		await renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
 			path.endsWith("/corridor")

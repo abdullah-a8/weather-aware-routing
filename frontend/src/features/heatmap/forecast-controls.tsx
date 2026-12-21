@@ -27,8 +27,11 @@ const LAYER_CHOICES: { value: PlanViewState["layer"]; label: string }[] = [
 type ForecastControlsProps = {
 	departureUtc: string;
 	originZone: string;
-	/** Corridor weather is still loading, or failed: layers can't be shown yet. */
-	weather: "loading" | "ready" | "failed";
+	/**
+	 * Corridor weather is still loading, failed, or came back empty: layers
+	 * can't be shown.
+	 */
+	weather: "loading" | "ready" | "failed" | "empty";
 	/** Per layer, per Forecast Hour: whether any of the Corridor has a value. */
 	dataHours?: Record<HeatmapLayer, boolean[]>;
 	className?: string;
@@ -58,9 +61,11 @@ export function ForecastControls({
 			? "Loading Corridor weather…"
 			: weather === "failed"
 				? "Corridor weather couldn't be loaded; the Routes are still accurate."
-				: layer !== "off" && dataHours?.[layer][wholeHour] === false
-					? "No forecast data for this hour."
-					: null;
+				: weather === "empty"
+					? "Corridor weather is unavailable for this Plan."
+					: layer !== "off" && dataHours?.[layer][wholeHour] === false
+						? "No forecast data for this hour."
+						: null;
 
 	return (
 		<div

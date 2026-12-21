@@ -23,7 +23,7 @@ The weight of the empty truck and trailer, in pounds.
 _Avoid_: Empty weight, curb weight
 
 **Gross Weight**:
-**Load Weight** plus **Tare Weight**; what the truck weighs on the road and what route restrictions apply to.
+**Load Weight** plus **Tare Weight**; what the truck weighs on the road and what route restrictions apply to. Limited to 80,000 lb.
 _Avoid_: Total weight, GVW
 
 ### Routes

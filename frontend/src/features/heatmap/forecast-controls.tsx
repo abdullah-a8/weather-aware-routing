@@ -121,7 +121,7 @@ export function ForecastControls({
 				>
 					{label}
 				</output>
-				<div className="flex items-center gap-3 @max-[46rem]:w-full @max-[46rem]:justify-between">
+				<div className="flex items-center gap-3 @max-[42rem]:w-full @max-[42rem]:justify-between">
 					<ToggleGroup
 						aria-label="Heatmap layer"
 						variant="outline"

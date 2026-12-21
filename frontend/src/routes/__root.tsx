@@ -1,11 +1,11 @@
-import { TanStackDevtools } from "@tanstack/react-devtools";
-import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { lazy, Suspense } from "react";
 
 import type { RouterContext } from "../router";
 
 import "../styles.css";
+
+const Devtools = import.meta.env.DEV ? lazy(() => import("../devtools")) : null;
 
 export const Route = createRootRouteWithContext<RouterContext>()({
 	component: RootComponent,
@@ -15,21 +15,11 @@ function RootComponent() {
 	return (
 		<>
 			<Outlet />
-			<TanStackDevtools
-				config={{
-					position: "bottom-right",
-				}}
-				plugins={[
-					{
-						name: "TanStack Router",
-						render: <TanStackRouterDevtoolsPanel />,
-					},
-					{
-						name: "TanStack Query",
-						render: <ReactQueryDevtoolsPanel />,
-					},
-				]}
-			/>
+			{Devtools && (
+				<Suspense>
+					<Devtools />
+				</Suspense>
+			)}
 		</>
 	);
 }

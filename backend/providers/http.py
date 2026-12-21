@@ -47,7 +47,8 @@ def _raise_for_client_error(service: str, response: httpx.Response) -> None:
             service, "rate limit reached (HTTP 429)", retry_after_s=_retry_after_s(response)
         )
     if status >= 400:
-        logger.warning("%s rejected a request (HTTP %s): %.300s", service, status, response.text)
+        # Service and status only: an upstream body may echo the request, key included.
+        logger.warning("%s rejected a request (HTTP %s)", service, status)
         raise ProviderUnavailableError(service, f"request rejected (HTTP {status})")
 
 

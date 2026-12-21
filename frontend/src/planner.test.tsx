@@ -4,12 +4,13 @@ import {
 	createRouter,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routeTree } from "./routeTree.gen";
-import { mockApi } from "./test/api";
+import { apiError, mockApi } from "./test/api";
+import scenarios from "./test/fixtures/scenarios.json";
 
 // MapLibre needs WebGL, which jsdom lacks: stand the map in with plain markup.
 vi.mock("@/components/ui/map", () => ({
@@ -28,10 +29,16 @@ vi.mock("./devtools", () => ({ default: () => null }));
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
-function renderPlanner(onPlan: Handler) {
+function renderPlanner(
+	onPlan: Handler,
+	onScenarioPlan: (slug: string, body: unknown) => Response = () =>
+		Response.json({}),
+) {
 	const { fetchMock } = mockApi(({ method, path, body }) => {
 		if (path === "/api/plans" && method === "POST") return onPlan(body);
-		if (path === "/api/scenarios") return Response.json([]);
+		if (path === "/api/scenarios") return Response.json(scenarios);
+		const replay = path.match(/^\/api\/scenarios\/([^/]+)\/plans$/);
+		if (replay && method === "POST") return onScenarioPlan(replay[1], body);
 		return Response.json({ suggestions: [] });
 	});
 
@@ -143,5 +150,56 @@ describe("Planner", () => {
 		expect(input).toHaveAccessibleDescription(
 			expect.stringContaining("Load Weight exceeds this route's limit."),
 		);
+	});
+
+	it("lists the recorded storms as Scenarios", async () => {
+		renderPlanner(() => Response.json({}));
+
+		const list = await screen.findByRole("group", { name: "Scenarios" });
+		const wyoming = await within(list).findByRole("button", {
+			name: /High wind on I-80 in southern Wyoming/,
+		});
+		expect(wyoming).toHaveTextContent("Recorded storm · 12 Mar 2026");
+		expect(wyoming).toHaveAccessibleDescription(
+			expect.stringContaining("Denver to Salt Lake City"),
+		);
+	});
+
+	it("replays a Scenario in one click and opens its Plan", async () => {
+		let replayed: string | undefined;
+		const { router, user } = renderPlanner(
+			() => Response.json({}),
+			(slug) => {
+				replayed = slug;
+				return Response.json({ id: "pln_storm" }, { status: 201 });
+			},
+		);
+
+		await user.click(
+			await screen.findByRole("button", { name: /Hurricane Francine/ }),
+		);
+
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe("/plan/pln_storm"),
+		);
+		expect(replayed).toBe("hurricane-francine-rain");
+	});
+
+	it("explains why a Scenario could not be replayed", async () => {
+		const { user } = renderPlanner(
+			() => Response.json({}),
+			() =>
+				apiError(429, "rate_limited", "Too many requests.", {
+					headers: { "Retry-After": "12" },
+				}),
+		);
+
+		await user.click(
+			await screen.findByRole("button", { name: /Hurricane Francine/ }),
+		);
+
+		expect(
+			await screen.findByText("Too many plans in a short time"),
+		).toBeInTheDocument();
 	});
 });

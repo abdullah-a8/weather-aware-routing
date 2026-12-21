@@ -42,6 +42,8 @@ type TripFormProps = {
 	status?: ReactNode;
 	/** An error the API reported against one field. */
 	fieldError?: { field: TripFieldName; message: string } | null;
+	/** Rendered after the Sample Trips: other ready-made starting points. */
+	presets?: ReactNode;
 };
 
 export function TripForm({
@@ -50,6 +52,7 @@ export function TripForm({
 	onPlacesChange,
 	status,
 	fieldError,
+	presets,
 }: TripFormProps) {
 	const form = useForm<TripFormValues, unknown, ValidTrip>({
 		resolver: zodResolver(tripSchema),
@@ -103,6 +106,7 @@ export function TripForm({
 	return (
 		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
 			<SampleTripList onPick={fillSampleTrip} disabled={pending} />
+			{presets}
 
 			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
 				<legend className="sr-only">Trip</legend>

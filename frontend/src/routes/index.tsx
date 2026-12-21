@@ -1,15 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import type { CreatePlanRequest, Place } from "@/api/types";
+import type { CreatePlanRequest, Place, Plan, Scenario } from "@/api/types";
 import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
 import { PlanErrorAlert } from "@/features/trip/plan-error-alert";
 import { describePlanError } from "@/features/trip/plan-errors";
 import { PlanProgress } from "@/features/trip/plan-progress";
+import { ScenarioList } from "@/features/trip/scenario-list";
 import { TripForm } from "@/features/trip/trip-form";
 import { TripMap } from "@/features/trip/trip-map";
-import { useCreatePlan } from "@/hooks/use-create-plan";
+import { useCreatePlan, useCreateScenarioPlan } from "@/hooks/use-create-plan";
 
 export const Route = createFileRoute("/")({ component: Planner });
 
@@ -18,6 +19,7 @@ type Places = { origin: Place | null; destination: Place | null };
 function Planner() {
 	const navigate = useNavigate();
 	const createPlan = useCreatePlan();
+	const replayScenario = useCreateScenarioPlan();
 	const [places, setPlaces] = useState<Places>({
 		origin: null,
 		destination: null,
@@ -34,11 +36,14 @@ function Planner() {
 				: null,
 		[problem],
 	);
+	const pending = createPlan.isPending || replayScenario.isPending;
+
+	const openPlan = (plan: Plan) =>
+		navigate({ to: "/plan/$planId", params: { planId: plan.id } });
 
 	function submit(request: CreatePlanRequest) {
 		createPlan.mutate(request, {
-			onSuccess: (plan) =>
-				navigate({ to: "/plan/$planId", params: { planId: plan.id } }),
+			onSuccess: openPlan,
 			onError: (error) => {
 				// Form-level problems show beside the button; a field problem may
 				// be scrolled away, so it also gets a toast.
@@ -47,6 +52,20 @@ function Planner() {
 					toast.error(title, { id: "plan-error", description: message });
 			},
 		});
+	}
+
+	function replay(scenario: Scenario) {
+		// The recorded Trip, sampled the default way.
+		replayScenario.mutate(
+			{ slug: scenario.slug, sampling_interval_mi: 25, hours_of_service: true },
+			{
+				onSuccess: openPlan,
+				onError: (error) => {
+					const { title, message } = describePlanError(error);
+					toast.error(title, { id: "plan-error", description: message });
+				},
+			},
+		);
 	}
 
 	return (
@@ -65,11 +84,22 @@ function Planner() {
 					</header>
 					<TripForm
 						onSubmit={submit}
-						pending={createPlan.isPending}
+						pending={pending}
 						onPlacesChange={(origin, destination) =>
 							setPlaces({ origin, destination })
 						}
 						fieldError={fieldError}
+						presets={
+							<ScenarioList
+								onPick={replay}
+								disabled={pending}
+								pendingSlug={
+									replayScenario.isPending
+										? replayScenario.variables.slug
+										: null
+								}
+							/>
+						}
 						status={
 							createPlan.isPending ? (
 								<PlanProgress />

@@ -5,6 +5,7 @@ import wyoming from "@/test/fixtures/wyoming-high-wind.plan.json";
 import {
 	checkpointLocator,
 	type LngLat,
+	labelAnchors,
 	mileLocator,
 	riskStretches,
 	riskStretchFeatures,
@@ -171,5 +172,47 @@ describe("riskStretchFeatures", () => {
 				[0, 2],
 			],
 		]);
+	});
+});
+
+describe("labelAnchors", () => {
+	it("labels each Route where it runs farthest from the others", () => {
+		const straight = {
+			id: "a",
+			geometry: [
+				[0, 0],
+				[10, 0],
+			] as LngLat[],
+		};
+		const bowed = {
+			id: "b",
+			geometry: [
+				[0, 0],
+				[5, 3],
+				[10, 0],
+			] as LngLat[],
+		};
+		const anchors = labelAnchors([straight, bowed]);
+		const [ax, ay] = anchors.get("a") ?? [];
+		expect(ax).toBeCloseTo(5, 0);
+		expect(ay).toBeCloseTo(0, 6);
+		const [bx, by] = anchors.get("b") ?? [];
+		expect(bx).toBeCloseTo(5, 6);
+		expect(by).toBeCloseTo(3, 6);
+	});
+
+	it("puts a lone Route's label halfway along it", () => {
+		const anchors = labelAnchors([
+			{
+				id: "a",
+				geometry: [
+					[0, 0],
+					[0, 4],
+				],
+			},
+		]);
+		const [x, y] = anchors.get("a") ?? [];
+		expect(x).toBe(0);
+		expect(y).toBeCloseTo(2, 9);
 	});
 });

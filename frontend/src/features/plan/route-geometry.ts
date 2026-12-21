@@ -225,3 +225,60 @@ function project(a: LngLat, b: LngLat, p: LngLat): { t: number; d2: number } {
 	const ey = a[1] + dy * t - p[1];
 	return { t, d2: ex * ex + ey * ey };
 }
+
+/**
+ * Where to pin each Route's name: the point, between a fifth and four fifths
+ * of the way along, farthest from every other Route, so labels sit where the
+ * Routes are told apart rather than where they overlap.
+ */
+export function labelAnchors(
+	routes: readonly { id: string; geometry: readonly LngLat[] }[],
+): Map<string, LngLat> {
+	const anchors = new Map<string, LngLat>();
+	for (const route of routes) {
+		const cumulative = measure(route.geometry);
+		const total = cumulative.at(-1) ?? 0;
+		const others = routes.filter((r) => r.id !== route.id);
+		let best: { at: LngLat; score: number; offCentre: number } | null = null;
+		for (let step = 0; step <= 12; step += 1) {
+			const f = 0.2 + step * 0.05;
+			const at = pointAlong(route.geometry, cumulative, f * total);
+			const score =
+				others.length === 0
+					? 0
+					: Math.min(...others.map((o) => distanceToLine(at, o.geometry)));
+			const offCentre = Math.abs(f - 0.5);
+			if (
+				!best ||
+				score > best.score + 1e-9 ||
+				(Math.abs(score - best.score) <= 1e-9 && offCentre < best.offCentre)
+			) {
+				best = { at, score, offCentre };
+			}
+		}
+		if (best) anchors.set(route.id, best.at);
+	}
+	return anchors;
+}
+
+function pointAlong(
+	line: readonly LngLat[],
+	cumulative: readonly number[],
+	along: number,
+): LngLat {
+	if (line.length < 2) return line[0] ?? [0, 0];
+	const i = segmentIndex(cumulative, along);
+	const length = cumulative[i + 1] - cumulative[i];
+	const t = length === 0 ? 0 : (along - cumulative[i]) / length;
+	const [x1, y1] = line[i];
+	const [x2, y2] = line[i + 1];
+	return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+}
+
+function distanceToLine(p: LngLat, line: readonly LngLat[]): number {
+	let best = Number.POSITIVE_INFINITY;
+	for (let i = 0; i < line.length - 1; i += 1) {
+		best = Math.min(best, project(line[i], line[i + 1], p).d2);
+	}
+	return Math.sqrt(best);
+}

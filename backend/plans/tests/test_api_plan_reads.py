@@ -94,3 +94,14 @@ async def test_plan_and_corridor_payloads_stay_small(async_client: AsyncClient) 
     assert len(gzip.compress(corridor)) < 20_000
     geometry_points = sum(len(r["geometry"]) for r in json.loads(plan)["routes"])
     assert geometry_points < 3_000
+
+
+async def test_clients_accepting_gzip_get_compressed_payloads(async_client: AsyncClient) -> None:
+    created = await _scenario_plan(async_client)
+
+    for path in (f"/api/plans/{created['id']}", f"/api/plans/{created['id']}/corridor"):
+        response = await async_client.get(path, headers={"Accept-Encoding": "gzip"})
+
+        assert response["Content-Encoding"] == "gzip"
+        assert len(response.content) < 20_000
+        assert json.loads(gzip.decompress(response.content))

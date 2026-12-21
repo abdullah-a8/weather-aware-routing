@@ -14,9 +14,9 @@ const openRoute = (page: Page, label: string) =>
 		.getByRole("button", { name: new RegExp(label) })
 		.click();
 
-/** The Forecast Hour label beside Play, e.g. "+0 h · Thu 8:00 AM MDT". */
+/** The Forecast Hour label beside Play, read as "+0h · Thu 8:00 AM MDT". */
 const hourLabel = (page: Page) =>
-	page.getByRole("status").filter({ hasText: / h · / });
+	page.getByRole("status").filter({ hasText: /^\+\d+h · / });
 
 async function openPlan(page: Page, path: string) {
 	await page.goto(path);
@@ -158,11 +158,11 @@ test("the heatmap layer, Forecast Hour slider and playback respond", async ({
 	).toBeVisible();
 
 	// The slider steps a Forecast Hour per arrow key.
-	await expect(hourLabel(page)).toHaveText("+0 h · Thu 8:00 AM MDT");
+	await expect(hourLabel(page)).toHaveText("+0h · Thu 8:00 AM MDT");
 	const slider = page.getByRole("slider", { name: "Forecast Hour" });
 	await slider.focus();
 	await slider.press("ArrowRight");
-	await expect(hourLabel(page)).toHaveText("+1 h · Thu 9:00 AM MDT");
+	await expect(hourLabel(page)).toHaveText("+1h · Thu 9:00 AM MDT");
 	await expect(slider).toHaveAttribute("aria-valuenow", "1");
 
 	// Play advances the hour; Pause holds it.
@@ -240,7 +240,7 @@ test("a Corridor with no cells leaves the map, the slider and the Checkpoints wo
 	const slider = page.getByRole("slider", { name: "Forecast Hour" });
 	await slider.focus();
 	await slider.press("ArrowRight");
-	await expect(hourLabel(page)).toHaveText("+1 h · Thu 9:00 AM MDT");
+	await expect(hourLabel(page)).toHaveText("+1h · Thu 9:00 AM MDT");
 
 	await openRoute(page, "via I-70 W");
 	await timeline(page, "via I-70 W")
@@ -403,7 +403,7 @@ test.describe("on a 768 × 1024 tablet", () => {
 		await expect(map).toHaveAttribute("data-routes-drawn", "dark");
 
 		const label = hourLabel(page);
-		await expect(label).toHaveText("+0 h · Thu 8:00 AM MDT");
+		await expect(label).toHaveText("+0h · Thu 8:00 AM MDT");
 		expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
 			true,
 		);

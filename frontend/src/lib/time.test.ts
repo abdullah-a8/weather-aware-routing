@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	forecastHourLabel,
+	forecastHourReadout,
 	formatZonedClock,
 	formatZonedDateTime,
 	formatZonedDay,
@@ -68,36 +68,43 @@ describe("zoned times", () => {
 	});
 });
 
-describe("forecastHourLabel", () => {
+describe("forecastHourReadout", () => {
 	it("counts hours from the Departure Time and shows the Origin's clock", () => {
-		expect(forecastHourLabel("2026-03-12T14:00:00Z", 13, DENVER)).toBe(
-			"+13 h · Thu 9:00 PM MDT",
-		);
-		expect(forecastHourLabel("2026-03-12T14:00:00Z", 0, DENVER)).toBe(
-			"+0 h · Thu 8:00 AM MDT",
-		);
-		expect(forecastHourLabel("2024-09-11T12:00:00Z", 48, CHICAGO)).toBe(
-			"+48 h · Fri 7:00 AM CDT",
-		);
+		expect(forecastHourReadout("2026-03-12T14:00:00Z", 13, DENVER)).toEqual({
+			offset: "+13h",
+			clock: "Thu 9:00 PM MDT",
+		});
+		expect(forecastHourReadout("2026-03-12T14:00:00Z", 0, DENVER)).toEqual({
+			offset: "+0h",
+			clock: "Thu 8:00 AM MDT",
+		});
+		expect(forecastHourReadout("2024-09-11T12:00:00Z", 48, CHICAGO)).toEqual({
+			offset: "+48h",
+			clock: "Fri 7:00 AM CDT",
+		});
 	});
 
 	it("keeps elapsed hours exact across a daylight-saving change", () => {
 		// US clocks spring forward at 2 AM on Sunday 8 March 2026.
-		expect(forecastHourLabel("2026-03-07T15:00:00Z", 24, DENVER)).toBe(
-			"+24 h · Sun 9:00 AM MDT",
-		);
+		expect(forecastHourReadout("2026-03-07T15:00:00Z", 24, DENVER)).toEqual({
+			offset: "+24h",
+			clock: "Sun 9:00 AM MDT",
+		});
 		// …and fall back at 2 AM on Sunday 1 November 2026.
-		expect(forecastHourLabel("2026-10-31T14:00:00Z", 24, DENVER)).toBe(
-			"+24 h · Sun 7:00 AM MST",
-		);
+		expect(forecastHourReadout("2026-10-31T14:00:00Z", 24, DENVER)).toEqual({
+			offset: "+24h",
+			clock: "Sun 7:00 AM MST",
+		});
 	});
 
 	it("names the nearest Forecast Hour while playback is between hours", () => {
-		expect(forecastHourLabel("2026-03-12T14:00:00Z", 13.4, DENVER)).toBe(
-			"+13 h · Thu 9:00 PM MDT",
-		);
-		expect(forecastHourLabel("2026-03-12T14:00:00Z", 13.6, DENVER)).toBe(
-			"+14 h · Thu 10:00 PM MDT",
-		);
+		expect(forecastHourReadout("2026-03-12T14:00:00Z", 13.4, DENVER)).toEqual({
+			offset: "+13h",
+			clock: "Thu 9:00 PM MDT",
+		});
+		expect(forecastHourReadout("2026-03-12T14:00:00Z", 13.6, DENVER)).toEqual({
+			offset: "+14h",
+			clock: "Thu 10:00 PM MDT",
+		});
 	});
 });

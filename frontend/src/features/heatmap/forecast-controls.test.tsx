@@ -34,15 +34,17 @@ it("pausing between hours snaps the map and the slider to the hour the label sho
 			/>
 		</PlanViewProvider>,
 	);
-	expect(screen.getByRole("status")).toHaveTextContent("+13 h");
+	// The hours since departure as a quiet pill, then the Origin's clock.
+	expect(screen.getByRole("status")).toHaveTextContent(
+		"+13h · Thu 9:00 PM MDT",
+	);
 
 	await userEvent.click(screen.getByRole("button", { name: "Pause" }));
 
 	expect(store.get()).toMatchObject({ hour: 13, playing: false });
-	expect(screen.getByRole("slider", { name: "Forecast Hour" })).toHaveAttribute(
-		"aria-valuenow",
-		"13",
-	);
+	const slider = screen.getByRole("slider", { name: "Forecast Hour" });
+	expect(slider).toHaveAttribute("aria-valuenow", "13");
+	expect(slider).toHaveAttribute("aria-valuetext", "+13h · Thu 9:00 PM MDT");
 });
 
 function renderControls(playing: boolean) {

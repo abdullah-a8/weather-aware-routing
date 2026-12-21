@@ -102,16 +102,17 @@ export function forecastMoment(departureUtc: string, hours: number): number {
 }
 
 /**
- * "+13 h · Thu 9:00 PM MDT": the nearest whole Forecast Hour and its wall
- * clock at the Origin. Elapsed hours stay exact across daylight-saving changes.
+ * The nearest whole Forecast Hour since the Departure Time ("+13h") and its
+ * wall clock at the Origin ("Thu 9:00 PM MDT"). Elapsed hours stay exact
+ * across daylight-saving changes.
  */
-export function forecastHourLabel(
+export function forecastHourReadout(
 	departureUtc: string,
 	hour: number,
 	originZone: string,
-): string {
+): { offset: string; clock: string } {
 	const whole = Math.round(hour);
 	const moment = forecastMoment(departureUtc, whole);
 	const p = partsIn(moment, originZone);
-	return `+${whole} h · ${p.weekday} ${p.time} ${p.zone}`;
+	return { offset: `+${whole}h`, clock: `${p.weekday} ${p.time} ${p.zone}` };
 }

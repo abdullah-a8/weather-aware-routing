@@ -14,7 +14,7 @@ import {
 	usePlanView,
 	usePlanViewStore,
 } from "@/features/plan/plan-view-store";
-import { forecastHourLabel } from "@/lib/time";
+import { forecastHourReadout } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { LegendStrip } from "./legend-strip";
 import { HEATMAP_SCALES, type HeatmapLayer } from "./scales";
@@ -67,7 +67,8 @@ export function ForecastControls({
 	const layer = usePlanView((s) => s.layer);
 	// Whole hours only: the label changes about three times a second in playback.
 	const wholeHour = usePlanView((s) => Math.round(s.hour));
-	const label = forecastHourLabel(departureUtc, wholeHour, originZone);
+	const readout = forecastHourReadout(departureUtc, wholeHour, originZone);
+	const label = `${readout.offset} · ${readout.clock}`;
 	const bar = useRef<HTMLFieldSetElement>(null);
 	usePlayback();
 	usePublishedHeight(bar);
@@ -115,11 +116,17 @@ export function ForecastControls({
 						<Icon icon={PlayIcon} className="ml-0.5" fill="currentColor" />
 					)}
 				</IconButton>
+				{/* The hours since departure as a quiet pill, then the clock; read
+				    as "+13h · Thu 9:00 PM MDT". */}
 				<output
 					aria-live="off"
-					className="mr-auto text-sm font-semibold whitespace-nowrap tabular-nums"
+					className="mr-auto flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap tabular-nums"
 				>
-					{label}
+					<span className="rounded-full bg-muted px-1.5 text-xs leading-5 font-medium text-muted-foreground">
+						{readout.offset}
+					</span>
+					<span className="sr-only"> · </span>
+					{readout.clock}
 				</output>
 				<div className="flex items-center gap-3 @max-[42rem]:w-full @max-[42rem]:justify-between">
 					<ToggleGroup

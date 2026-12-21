@@ -20,6 +20,16 @@ describe("zoned times", () => {
 		);
 	});
 
+	it("reads moments the API sends with fractional seconds", () => {
+		// ETAs are kept to the millisecond; Python writes six fractional digits.
+		expect(formatZonedTime("2026-03-12T14:59:59.968000Z", DENVER)).toBe(
+			"8:59 AM MDT",
+		);
+		expect(zonedDayKey("2026-03-13T05:59:59.999000Z", DENVER)).toBe(
+			"2026-03-12",
+		);
+	});
+
 	it("can lead with just the weekday", () => {
 		expect(formatZonedWeekdayTime("2026-03-12T22:41:48Z", DENVER)).toBe(
 			"Thu 4:41 PM MDT",

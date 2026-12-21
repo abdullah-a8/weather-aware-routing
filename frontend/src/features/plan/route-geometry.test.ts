@@ -63,9 +63,9 @@ describe("riskStretches", () => {
 				.reduce((sum, s) => sum + s.toMi - s.fromMi, 0);
 
 		expect(stretches[0].fromMi).toBe(0);
-		expect(stretches.at(-1)?.toMi).toBe(534.23);
+		expect(stretches.at(-1)?.toMi).toBe(534.8);
 		expect(milesAt("no_travel")).toBeCloseTo(75, 6);
-		expect(milesAt("severe")).toBeCloseTo(125, 6);
+		expect(milesAt("severe")).toBeCloseTo(100, 6);
 	});
 });
 

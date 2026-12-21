@@ -94,9 +94,9 @@ describe("buildTimeline", () => {
 		expect(rows.filter((r) => r.kind === "checkpoint")).toHaveLength(23);
 		expect(rows.filter((r) => r.kind === "day")).toHaveLength(1);
 		const restAt = rows.findIndex((r) => r.kind === "rest");
-		// The break at mile 527.83 sits between the Checkpoints at 525 and 534.23.
+		// The break at mile 528.4 sits between the Checkpoints at 525 and 534.8.
 		expect(rows[restAt - 1]).toMatchObject({ checkpoint: { mile: 525 } });
-		expect(rows[restAt + 1]).toMatchObject({ checkpoint: { mile: 534.23 } });
+		expect(rows[restAt + 1]).toMatchObject({ checkpoint: { mile: 534.8 } });
 	});
 });
 

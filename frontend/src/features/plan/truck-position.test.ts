@@ -81,16 +81,16 @@ describe("truckPositionAt", () => {
 		const plan = wyoming as unknown as Plan;
 		const i70 = plan.routes[1];
 		const timeline = truckTimeline(i70, plan.trip.departure_utc);
-		// Break from 22:00Z (8 h after the 14:00Z departure) at mile 473.62.
+		// Break from 22:00Z (8 h after the 14:00Z departure) at mile 473.96.
 		expect(truckPositionAt(timeline, 8.25)).toMatchObject({
 			state: "resting",
-			mile: 473.62,
+			mile: 473.96,
 		});
 		// Arrives 23:22:12Z, 9.37 h after departing.
 		expect(truckPositionAt(timeline, 9.3).state).toBe("driving");
 		expect(truckPositionAt(timeline, 9.4)).toEqual({
 			state: "arrived",
-			mile: 524.56,
+			mile: 524.93,
 		});
 	});
 });

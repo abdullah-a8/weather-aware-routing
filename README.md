@@ -34,12 +34,26 @@ Without a HERE key the app still runs: the two Scenarios replay fully offline, w
 
 ### Native
 
-Needs Python 3.14 with [uv](https://docs.astral.sh/uv/), Node 26 with pnpm 11, and Docker for Postgres.
+Needs Python 3.14 with [uv](https://docs.astral.sh/uv/), Node 26 with pnpm 11, and Docker for Postgres. Run each block from the root of the checkout, the API and the frontend in separate terminals.
 
 ```bash
 docker compose up -d db
-cd backend && cp .env.example .env && uv sync && uv run python manage.py migrate && uv run uvicorn config.asgi:application --reload
-cd frontend && pnpm install && pnpm dev     # http://localhost:3000
+```
+
+```bash
+# Terminal 1: the API on :8000
+cd backend
+cp .env.example .env   # add a HERE_API_KEY for live Plans
+uv sync
+uv run python manage.py migrate
+uv run uvicorn config.asgi:application --reload
+```
+
+```bash
+# Terminal 2: the app on http://localhost:3000
+cd frontend
+pnpm install
+pnpm dev
 ```
 
 ## Environment variables

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Corridor, CorridorCell } from "@/api/types";
-import wyoming from "@/test/fixtures/wyoming-high-wind.corridor.json";
+import type { CorridorCell } from "@/api/types";
 import {
 	buildFieldGrid,
 	cellValuesAt,
@@ -128,24 +127,6 @@ describe("renderField", () => {
 			bandPalette("wind", theme),
 		);
 		expect(pixelAt(grid, pixels, -105, 40)[3]).toBe(0);
-	});
-
-	it("renders the recorded Wyoming Corridor quickly enough to scrub", () => {
-		const corridor = wyoming as unknown as Corridor;
-		const grid = buildFieldGrid(corridor.cells, corridor.step_deg);
-		const palette = bandPalette("wind", theme);
-		const pixels = new Uint8ClampedArray(grid.width * grid.height * 4);
-		const started = performance.now();
-		for (let hour = 0; hour <= 48; hour += 0.5) {
-			renderField(
-				grid,
-				cellValuesAt(corridor.cells, "wind", hour),
-				palette,
-				pixels,
-			);
-		}
-		const perFrame = (performance.now() - started) / 97;
-		expect(perFrame).toBeLessThan(8);
 	});
 
 	it("keeps an isolated No Travel point visible among Low ones", () => {

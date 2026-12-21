@@ -80,7 +80,7 @@ export function RouteDetail({
 				{reason && <p className="text-sm text-pretty">{reason}</p>}
 			</div>
 
-			<dl className="grid grid-cols-3 gap-x-3 gap-y-3">
+			<dl className="grid grid-cols-[repeat(3,auto)] justify-between gap-x-4 gap-y-3">
 				<Fact term={<HintTerm hint="trip">Trip time</HintTerm>}>
 					{formatDuration(route.trip_s)}
 				</Fact>
@@ -118,7 +118,9 @@ function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
 	return (
 		<div className="flex min-w-0 flex-col gap-0.5">
 			<dt className="text-xs text-muted-foreground">{term}</dt>
-			<dd className="truncate font-semibold tabular-nums">{children}</dd>
+			<dd className="font-semibold whitespace-nowrap tabular-nums">
+				{children}
+			</dd>
 		</div>
 	);
 }

@@ -85,7 +85,7 @@ export function CheckpointWeather({
 		<dl
 			id={id}
 			className={cn(
-				"flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground",
+				"grid grid-cols-[repeat(3,auto)] justify-start gap-x-3 gap-y-0.5 text-xs text-muted-foreground",
 				className,
 			)}
 		>
@@ -95,7 +95,9 @@ export function CheckpointWeather({
 						<Icon icon={icon} />
 						<span className="sr-only">{label}</span>
 					</dt>{" "}
-					<dd className="text-foreground/80 tabular-nums">{value}</dd>
+					<dd className="whitespace-nowrap text-foreground/80 tabular-nums">
+						{value}
+					</dd>
 				</div>
 			))}
 		</dl>

@@ -10,6 +10,7 @@ dependencies = [
     "flexpolyline>=0.1.0",
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.10",
+    "pydantic>=2.14.4",
     "timezonefinder>=9.2.0",
     "tzdata>=2026.6",
     "uvicorn[standard]>=0.58.0",

@@ -62,9 +62,10 @@ const RADIUS = 2.1; // kernel cut-off, in cells
 const MAX_PX_PER_DEG = 32;
 /**
  * Half-width of the colour blend across a class boundary, as a share of
- * weight (about a tenth of a cell): smooth edges without moving them.
+ * weight (a fifth to a third of a cell): soft edges without moving them, and
+ * every grid point still in its own colour for a fifth of a cell around it.
  */
-const EDGE = 0.1;
+const EDGE = 0.3;
 
 export function buildFieldGrid(
 	cells: readonly Point[],

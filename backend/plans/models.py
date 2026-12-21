@@ -1,4 +1,4 @@
-"""Persistence: cached forecasts."""
+"""Persistence: cached forecasts and rate-limit counters."""
 
 from django.db import models
 
@@ -18,3 +18,20 @@ class CachedForecast(models.Model):
 
     def __str__(self) -> str:
         return f"{self.cell_id} @ {self.fetched_at:%Y-%m-%d %H:%M}"
+
+
+class RateLimitCounter(models.Model):
+    """Hits by one client against one limit within one fixed window starting at
+    ``window_start``; incremented atomically with an upsert."""
+
+    key = models.CharField(max_length=128)
+    window_start = models.DateTimeField()
+    hits = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=("key", "window_start"), name="rate_limit_window"),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.key} @ {self.window_start:%Y-%m-%d %H:%M}: {self.hits}"

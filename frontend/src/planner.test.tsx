@@ -6,25 +6,14 @@ import {
 } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routeTree } from "./routeTree.gen";
 import { apiError, mockApi } from "./test/api";
 import scenarios from "./test/fixtures/scenarios.json";
+import wyomingCorridor from "./test/fixtures/wyoming-high-wind.corridor.json";
+import wyomingPlan from "./test/fixtures/wyoming-high-wind.plan.json";
 
-// MapLibre needs WebGL, which jsdom lacks: stand the map in with plain markup.
-vi.mock("@/components/ui/map", () => ({
-	Map: ({ children }: { children: ReactNode }) => (
-		<div data-testid="map">{children}</div>
-	),
-	MapControls: () => null,
-	MapMarker: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-	MarkerContent: ({ children }: { children: ReactNode }) => <>{children}</>,
-	MarkerLabel: ({ children }: { children: ReactNode }) => (
-		<span data-testid="marker-label">{children}</span>
-	),
-	useMap: () => ({ map: null, isLoaded: false }),
-}));
+vi.mock("@/components/ui/map", () => import("./test/map-mock"));
 vi.mock("./devtools", () => ({ default: () => null }));
 
 type Handler = (body: unknown) => Response | Promise<Response>;
@@ -37,6 +26,7 @@ function renderPlanner(
 	const { fetchMock } = mockApi(({ method, path, body }) => {
 		if (path === "/api/plans" && method === "POST") return onPlan(body);
 		if (path === "/api/scenarios") return Response.json(scenarios);
+		if (path.endsWith("/corridor")) return Response.json(wyomingCorridor);
 		const replay = path.match(/^\/api\/scenarios\/([^/]+)\/plans$/);
 		if (replay && method === "POST") return onScenarioPlan(replay[1], body);
 		return Response.json({ suggestions: [] });
@@ -89,7 +79,7 @@ describe("Planner", () => {
 		let sent: unknown;
 		const { router, user } = renderPlanner((body) => {
 			sent = body;
-			return Response.json({ id: "pln_1" }, { status: 201 });
+			return Response.json({ ...wyomingPlan, id: "pln_1" }, { status: 201 });
 		});
 
 		await planSampleTrip(user);
@@ -97,7 +87,10 @@ describe("Planner", () => {
 		await waitFor(() =>
 			expect(router.state.location.pathname).toBe("/plan/pln_1"),
 		);
-		expect(await screen.findByText("Loading the Plan…")).toBeInTheDocument();
+		// The created Plan was seeded into the cache: no loading state, no refetch.
+		expect(
+			await screen.findByRole("heading", { level: 1, name: /Denver, CO/ }),
+		).toBeInTheDocument();
 		expect(sent).toMatchObject({
 			origin: { label: "Denver, CO" },
 			destination: { label: "Salt Lake City, UT" },
@@ -171,7 +164,10 @@ describe("Planner", () => {
 			() => Response.json({}),
 			(slug) => {
 				replayed = slug;
-				return Response.json({ id: "pln_storm" }, { status: 201 });
+				return Response.json(
+					{ ...wyomingPlan, id: "pln_storm" },
+					{ status: 201 },
+				);
 			},
 		);
 

@@ -45,3 +45,22 @@ export function formatDuration(seconds: number): string {
 	if (hours === 0) return `${rest} min`;
 	return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
+
+const MISSING = "—";
+
+/** Wind or gust: "51 mph". */
+export function formatSpeed(mph: number | null): string {
+	return mph === null ? MISSING : `${Math.round(mph)} mph`;
+}
+
+/** Rain or snow rate: "0.72 in/hr". */
+export function formatRate(inchesPerHour: number | null): string {
+	return inchesPerHour === null ? MISSING : `${inchesPerHour.toFixed(2)} in/hr`;
+}
+
+/** "46°F", with a true minus sign below zero. */
+export function formatTemperature(fahrenheit: number | null): string {
+	if (fahrenheit === null) return MISSING;
+	const degrees = Math.round(fahrenheit);
+	return `${degrees < 0 ? "−" : ""}${Math.abs(degrees)}°F`;
+}

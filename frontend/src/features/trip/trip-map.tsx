@@ -6,6 +6,7 @@ import {
 	MarkerLabel,
 	useMap,
 } from "@/components/ui/map";
+import { shortPlaceLabel } from "@/lib/place";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 
 export type MapPlace = { label: string; lat: number; lng: number };
@@ -26,7 +27,7 @@ export function TripMap({ origin, destination }: TripMapProps) {
 	);
 }
 
-function PlaceMarker({
+export function PlaceMarker({
 	place,
 	kind,
 }: {
@@ -45,16 +46,11 @@ function PlaceMarker({
 					position="top"
 					className="mb-2 rounded-md border bg-background px-1.5 py-0.5 font-sans text-xs font-semibold shadow-sm"
 				>
-					{shortLabel(place.label)}
+					{shortPlaceLabel(place.label)}
 				</MarkerLabel>
 			</MarkerContent>
 		</MapMarker>
 	);
-}
-
-/** "Denver, CO, United States" → "Denver, CO". */
-function shortLabel(label: string): string {
-	return label.split(",").slice(0, 2).join(",").trim();
 }
 
 const MOBILE = "(max-width: 767px)";

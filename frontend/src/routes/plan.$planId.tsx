@@ -1,45 +1,82 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { ApiError } from "@/api/http";
+import { corridorQueryOptions, planQueryOptions } from "@/api/queries";
 import { BaseMap } from "@/components/base-map";
 import { MapLayout } from "@/components/map-layout";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+	PlanLoadError,
+	PlanNotFound,
+	PlanPanelSkeleton,
+} from "@/features/plan/plan-states";
+import { PlanView } from "@/features/plan/plan-view";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 
-export const Route = createFileRoute("/plan/$planId")({ component: PlanPage });
+type PlanSearch = { route?: string };
 
-/** Placeholder until the Plan view lands: the layout it will load into. */
+export const Route = createFileRoute("/plan/$planId")({
+	validateSearch: (search: Record<string, unknown>): PlanSearch =>
+		typeof search.route === "string" ? { route: search.route } : {},
+	// Start both requests at once without blocking the render: the Plan view
+	// shows its skeleton, then the Routes, then the heatmap as each arrives.
+	loader: ({ context: { queryClient }, params: { planId } }) => {
+		void queryClient.prefetchQuery(planQueryOptions(planId));
+		void queryClient.prefetchQuery(corridorQueryOptions(planId));
+	},
+	component: PlanPage,
+});
+
 function PlanPage() {
-	return (
-		<MapLayout label="Plan" panel={<PlanPanelSkeleton />} map={<BaseMap />} />
-	);
+	const { planId } = Route.useParams();
+	const { route } = Route.useSearch();
+	const navigate = Route.useNavigate();
+	const plan = useQuery(planQueryOptions(planId));
+
+	if (plan.isSuccess) {
+		return (
+			<PlanView
+				plan={plan.data}
+				selectedRouteId={route}
+				onSelectRoute={(routeId) =>
+					navigate({
+						search: { route: routeId },
+						replace: true,
+						resetScroll: false,
+					})
+				}
+			/>
+		);
+	}
+	return <PlanPlaceholder query={plan} />;
 }
 
-function PlanPanelSkeleton() {
+function PlanPlaceholder({
+	query,
+}: {
+	query: ReturnType<typeof useQuery<unknown, Error>>;
+}) {
+	const notFound =
+		query.error instanceof ApiError && query.error.status === 404;
+	useDocumentTitle(
+		query.isPending
+			? "Loading Plan"
+			: notFound
+				? "Plan not found"
+				: "Plan unavailable",
+	);
 	return (
-		<div
-			aria-busy="true"
-			className="flex flex-col gap-6 px-5 pt-2 pb-5 md:pt-6"
-		>
-			<span className="sr-only">Loading the Plan…</span>
-			<div className="flex flex-col gap-2">
-				<Skeleton className="h-6 w-2/3" />
-				<Skeleton className="h-4 w-1/2" />
-			</div>
-			<Skeleton className="h-20 w-full rounded-lg" />
-			<div className="flex flex-col gap-3">
-				{["a", "b", "c"].map((key) => (
-					<div key={key} className="flex flex-col gap-3 rounded-lg border p-3">
-						<div className="flex items-center justify-between">
-							<Skeleton className="h-4 w-1/3" />
-							<Skeleton className="h-4 w-16" />
-						</div>
-						<Skeleton className="h-2 w-full rounded-full" />
-						<div className="flex gap-4">
-							<Skeleton className="h-3 w-14" />
-							<Skeleton className="h-3 w-14" />
-							<Skeleton className="h-3 w-14" />
-						</div>
-					</div>
-				))}
-			</div>
-		</div>
+		<MapLayout
+			label="Plan"
+			panel={
+				query.isPending ? (
+					<PlanPanelSkeleton />
+				) : notFound ? (
+					<PlanNotFound />
+				) : (
+					<PlanLoadError onRetry={() => query.refetch()} />
+				)
+			}
+			map={<BaseMap />}
+		/>
 	);
 }

@@ -4,6 +4,9 @@ import {
 	formatDuration,
 	formatMiles,
 	formatPounds,
+	formatRate,
+	formatSpeed,
+	formatTemperature,
 } from "./format";
 
 describe("formatPounds", () => {
@@ -45,5 +48,24 @@ describe("formatDuration", () => {
 		[3_870, "1 h 5 min"],
 	])("%s s → %s", (seconds, text) => {
 		expect(formatDuration(seconds)).toBe(text);
+	});
+});
+
+describe("weather values", () => {
+	it("rounds wind to whole mph", () => {
+		expect(formatSpeed(51.3)).toBe("51 mph");
+		expect(formatSpeed(null)).toBe("—");
+	});
+
+	it("shows rain and snow rates to the hundredth, the precision of the thresholds", () => {
+		expect(formatRate(0.724)).toBe("0.72 in/hr");
+		expect(formatRate(0)).toBe("0.00 in/hr");
+		expect(formatRate(null)).toBe("—");
+	});
+
+	it("shows temperature in whole °F", () => {
+		expect(formatTemperature(45.5)).toBe("46°F");
+		expect(formatTemperature(-3.2)).toBe("−3°F");
+		expect(formatTemperature(null)).toBe("—");
 	});
 });

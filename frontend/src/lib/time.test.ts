@@ -4,6 +4,7 @@ import {
 	formatZonedDateTime,
 	formatZonedDay,
 	formatZonedTime,
+	formatZonedWeekdayTime,
 	zonedDayKey,
 } from "./time";
 
@@ -16,6 +17,12 @@ describe("zoned times", () => {
 		expect(formatZonedTime("2026-01-12T14:00:00Z", DENVER)).toBe("7:00 AM MST");
 		expect(formatZonedTime("2024-09-11T17:17:04Z", CHICAGO)).toBe(
 			"12:17 PM CDT",
+		);
+	});
+
+	it("can lead with just the weekday", () => {
+		expect(formatZonedWeekdayTime("2026-03-12T22:41:48Z", DENVER)).toBe(
+			"Thu 4:41 PM MDT",
 		);
 	});
 

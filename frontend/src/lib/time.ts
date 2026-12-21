@@ -48,6 +48,12 @@ export function formatZonedDay(moment: Moment, zone: string): string {
 	return `${p.weekday} ${p.day} ${p.month}`;
 }
 
+/** "Thu 4:41 PM MDT". */
+export function formatZonedWeekdayTime(moment: Moment, zone: string): string {
+	const p = partsIn(moment, zone);
+	return `${p.weekday} ${p.time} ${p.zone}`;
+}
+
 /** "Thu 12 Mar, 8:00 AM MDT". */
 export function formatZonedDateTime(moment: Moment, zone: string): string {
 	return `${formatZonedDay(moment, zone)}, ${formatZonedTime(moment, zone)}`;

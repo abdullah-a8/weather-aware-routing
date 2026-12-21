@@ -1,0 +1,90 @@
+import {
+	createContext,
+	createElement,
+	type ReactNode,
+	useContext,
+	useState,
+	useSyncExternalStore,
+} from "react";
+import type { HeatmapLayer } from "@/features/heatmap/scales";
+
+/**
+ * Fast-changing Plan view state shared by the panel and the map: the Forecast
+ * Hour (fractional while playing), the heatmap layer, and which Checkpoint is
+ * hovered or pinned. Kept outside React state so the map can follow it
+ * imperatively and each list row re-renders only when its own answer changes.
+ */
+export type PlanViewState = {
+	hour: number;
+	playing: boolean;
+	layer: HeatmapLayer | "off";
+	/** Index of the Checkpoint under the pointer or focus, on the selected Route. */
+	hovered: number | null;
+	/** Where the hover came from: the map shows a popup only for its own. */
+	hoverFrom: "map" | "list" | null;
+	/** Index of the Checkpoint whose popup is open. */
+	pinned: number | null;
+};
+
+export type PlanViewStore = {
+	get: () => PlanViewState;
+	set: (patch: Partial<PlanViewState>) => void;
+	subscribe: (listener: () => void) => () => void;
+};
+
+export const INITIAL_PLAN_VIEW: PlanViewState = {
+	hour: 0,
+	playing: false,
+	layer: "risk",
+	hovered: null,
+	hoverFrom: null,
+	pinned: null,
+};
+
+export function createPlanViewStore(
+	initial: Partial<PlanViewState> = {},
+): PlanViewStore {
+	let state: PlanViewState = { ...INITIAL_PLAN_VIEW, ...initial };
+	const listeners = new Set<() => void>();
+	return {
+		get: () => state,
+		set: (patch) => {
+			const next = { ...state, ...patch };
+			const changed = (Object.keys(patch) as (keyof PlanViewState)[]).some(
+				(k) => next[k] !== state[k],
+			);
+			if (!changed) return;
+			state = next;
+			for (const listener of listeners) listener();
+		},
+		subscribe: (listener) => {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+	};
+}
+
+const StoreContext = createContext<PlanViewStore | null>(null);
+
+export function PlanViewProvider({
+	children,
+	store: given,
+}: {
+	children: ReactNode;
+	store?: PlanViewStore;
+}) {
+	const [store] = useState(() => given ?? createPlanViewStore());
+	return createElement(StoreContext.Provider, { value: store }, children);
+}
+
+export function usePlanViewStore(): PlanViewStore {
+	const store = useContext(StoreContext);
+	if (!store) throw new Error("usePlanViewStore needs a PlanViewProvider");
+	return store;
+}
+
+/** Re-renders only when the selected slice changes (compare primitives). */
+export function usePlanView<T>(select: (state: PlanViewState) => T): T {
+	const store = usePlanViewStore();
+	return useSyncExternalStore(store.subscribe, () => select(store.get()));
+}

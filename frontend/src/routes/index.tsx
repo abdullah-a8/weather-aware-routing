@@ -12,7 +12,14 @@ import { TripForm } from "@/features/trip/trip-form";
 import { TripMap } from "@/features/trip/trip-map";
 import { useCreatePlan, useCreateScenarioPlan } from "@/hooks/use-create-plan";
 
-export const Route = createFileRoute("/")({ component: Planner });
+type PlannerSearch = { from?: string };
+
+export const Route = createFileRoute("/")({
+	// `from`: a Plan whose Trip prefills the form ("New trip" on a Plan).
+	validateSearch: (search: Record<string, unknown>): PlannerSearch =>
+		typeof search.from === "string" ? { from: search.from } : {},
+	component: Planner,
+});
 
 type Places = { origin: Place | null; destination: Place | null };
 

@@ -1,5 +1,10 @@
 import type { Comparison, Recommendation, Route } from "@/api/types";
-import { formatDuration, formatMileCount, formatMiles } from "@/lib/format";
+import {
+	formatDurationDifference,
+	formatMileCount,
+	formatMileCountPair,
+	formatMiles,
+} from "@/lib/format";
 
 export type RecommendationExplanation = {
 	/**
@@ -84,7 +89,7 @@ function againstFastest(
 	}
 	const name = routeName(recommended.label);
 	const other = routeName(fastest.label);
-	const cost = `for ${formatDuration(recommended.trip_s - fastest.trip_s)} more Trip Time`;
+	const cost = `for ${formatDurationDifference(recommended.trip_s - fastest.trip_s)} more Trip Time`;
 	if (theirs === null) {
 		// Only Average Risk can be missing: every Checkpoint of it is Unknown.
 		return `${name} has a usable forecast (Average Risk ${risk(mine)}) and ${other} has none, ${cost}`;
@@ -93,9 +98,10 @@ function againstFastest(
 		return `${name} has a lower Average Risk than ${other} (${risk(mine)} against ${risk(theirs)}), ${cost}`;
 	}
 	const level = MILE_LEVELS[criterion];
+	const [few, more] = formatMileCountPair(mine, theirs);
 	return mine === 0
 		? `${name} avoids ${formatMileCount(theirs)} ${level} miles on ${other}, ${cost}`
-		: `${name} has fewer ${level} miles than ${other} (${formatMiles(mine)} against ${formatMiles(theirs)}), ${cost}`;
+		: `${name} has fewer ${level} miles than ${other} (${few} mi against ${more} mi), ${cost}`;
 }
 
 function headline(
@@ -116,7 +122,7 @@ function headline(
 		return `Average Risk ${risk(mine)} — ${name} has no usable forecast`;
 	}
 	if (criterion === "trip_time") {
-		return `same risk, ${formatDuration(theirs - mine)} faster than ${name}`;
+		return `same risk, ${formatDurationDifference(theirs - mine)} faster than ${name}`;
 	}
 	if (criterion === "average_risk") {
 		const { high_mi, severe_mi, no_travel_mi } = recommended.summary;
@@ -127,9 +133,10 @@ function headline(
 		return `lowest Average Risk ${among} — ${risk(mine)} against ${risk(theirs)} on ${name}`;
 	}
 	const level = MILE_LEVELS[criterion];
+	const [few, more] = formatMileCountPair(mine, theirs);
 	return mine === 0
 		? `no ${level} miles — ${name} has ${formatMiles(theirs)}`
-		: `fewer ${level} miles — ${formatMiles(mine)} against ${formatMiles(theirs)} on ${name}`;
+		: `fewer ${level} miles — ${few} mi against ${more} mi on ${name}`;
 }
 
 function reason(
@@ -150,14 +157,14 @@ function reason(
 		return `${lead} ${otherName} has no usable forecast, so its Average Risk is unknown.`;
 	}
 	if (criterion === "trip_time") {
-		return `${lead} same risk, ${formatDuration(theirs - mine)} slower.`;
+		return `${lead} same risk, ${formatDurationDifference(theirs - mine)} slower.`;
 	}
 	if (criterion === "average_risk") {
 		return `${lead} Average Risk ${risk(theirs)} against ${risk(mine)}.`;
 	}
 	const level = MILE_LEVELS[criterion];
-	const against = mine === 0 ? "none" : formatMiles(mine);
-	return `${lead} ${formatMileCount(theirs)} ${level} miles against ${against}.`;
+	const [few, more] = formatMileCountPair(mine, theirs);
+	return `${lead} ${more} ${level} miles against ${mine === 0 ? "none" : `${few} mi`}.`;
 }
 
 function risk(value: number): string {

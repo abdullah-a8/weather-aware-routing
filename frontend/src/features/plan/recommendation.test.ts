@@ -184,6 +184,43 @@ describe("explainRecommendation by deciding criterion", () => {
 		);
 	});
 
+	it("High miles that differ only in the tenths the ranking compares", () => {
+		const why = explain(
+			[route("a", "via I-80 W", 100), route("b", "via I-70 W", 200)],
+			"high_miles",
+			[
+				{
+					criterion: "high_miles",
+					recommended_value: 100.1,
+					other_value: 100.2,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: fewer High miles — 100.1 mi against 100.2 mi on I-70 W.",
+		);
+		expect(why.reasons.b).toBe(
+			"Ranked below I-80 W: 100.2 High miles against 100.1 mi.",
+		);
+	});
+
+	it("No Travel miles below a tenth of a mile", () => {
+		const why = explain(
+			[route("a", "via I-80 W", 100), route("b", "via I-70 W", 200)],
+			"no_travel_miles",
+			[
+				{
+					criterion: "no_travel_miles",
+					recommended_value: 0,
+					other_value: 0.04,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: no No Travel miles — I-70 W has <0.1 mi.",
+		);
+	});
+
 	it("Average Risk among Routes with no High, Severe or No Travel miles", () => {
 		const why = explain(
 			[
@@ -283,6 +320,24 @@ describe("explainRecommendation by deciding criterion", () => {
 		expect(why.headline).toBe(
 			"Recommended: Average Risk 0.25 — I-80 W has no usable forecast.",
 		);
+	});
+
+	it("Trip Time, won by a second", () => {
+		const why = explain(
+			[route("a", "via I-70 W", 29_508), route("b", "via I-80 W", 29_509)],
+			"trip_time",
+			[
+				{
+					criterion: "trip_time",
+					recommended_value: 29_508,
+					other_value: 29_509,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: same risk, 1 s faster than I-80 W.",
+		);
+		expect(why.reasons.b).toBe("Ranked below I-70 W: same risk, 1 s slower.");
 	});
 
 	it("a tie on every criterion", () => {

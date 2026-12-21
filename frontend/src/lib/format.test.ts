@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
 	formatCalendarDate,
 	formatDuration,
+	formatDurationDifference,
 	formatFactorValue,
+	formatMileCountPair,
 	formatMiles,
 	formatPounds,
 	formatSpeed,
@@ -28,11 +30,37 @@ describe("formatMiles", () => {
 		[534.23, "534 mi"],
 		[47.89, "47.9 mi"],
 		[75, "75 mi"],
-		[0.04, "0 mi"],
+		[0.04, "<0.1 mi"],
+		[0, "0 mi"],
 		[1_234.5, "1,235 mi"],
 		[9.96, "10 mi"],
 	])("%s → %s", (miles, text) => {
 		expect(formatMiles(miles)).toBe(text);
+	});
+});
+
+describe("formatMileCountPair", () => {
+	it("keeps the usual digits when they already tell the two apart", () => {
+		expect(formatMileCountPair(25, 50)).toEqual(["25", "50"]);
+		expect(formatMileCountPair(12.5, 40)).toEqual(["12.5", "40"]);
+	});
+
+	it("shows tenths, the precision Routes are ranked at, where whole miles would match", () => {
+		expect(formatMileCountPair(100.1, 100.2)).toEqual(["100.1", "100.2"]);
+		expect(formatMileCountPair(250, 250.4)).toEqual(["250.0", "250.4"]);
+	});
+});
+
+describe("formatDurationDifference", () => {
+	it.each([
+		[1, "1 s"],
+		[59, "59 s"],
+		[0.3, "<1 s"],
+		[60, "1 min"],
+		[2_520, "42 min"],
+		[3_870, "1 h 5 min"],
+	])("%s s → %s", (seconds, text) => {
+		expect(formatDurationDifference(seconds)).toBe(text);
 	});
 });
 

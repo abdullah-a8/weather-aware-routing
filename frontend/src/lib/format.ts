@@ -30,14 +30,36 @@ const tenthMiles = new Intl.NumberFormat("en-US", {
 	maximumFractionDigits: 1,
 });
 
-/** The number alone: tenths under 100 mi, where they still matter; whole miles above. */
+/**
+ * The number alone: tenths under 100 mi, where they still matter; whole miles
+ * above. Miles too few to show are "<0.1", never "0".
+ */
 export function formatMileCount(miles: number): string {
+	if (miles > 0 && miles < 0.05) return "<0.1";
 	return (miles < 100 ? tenthMiles : wholeMiles).format(miles);
 }
 
-/** 47.89 → "47.9 mi", 534.2 → "534 mi". */
+/** 47.89 → "47.9 mi", 534.2 → "534 mi", 0.04 → "<0.1 mi". */
 export function formatMiles(miles: number): string {
 	return `${formatMileCount(miles)} mi`;
+}
+
+const fixedTenthMiles = new Intl.NumberFormat("en-US", {
+	minimumFractionDigits: 1,
+	maximumFractionDigits: 1,
+});
+
+/**
+ * Two mile counts set against each other, to the tenth (the precision Routes
+ * are ranked at) wherever the usual digits would make them read the same:
+ * 100.1 and 100.2 → "100.1", "100.2", not "100" twice.
+ */
+export function formatMileCountPair(a: number, b: number): [string, string] {
+	const usual: [string, string] = [formatMileCount(a), formatMileCount(b)];
+	if (usual[0] !== usual[1]) return usual;
+	const tenths = (miles: number) =>
+		miles > 0 && miles < 0.05 ? "<0.1" : fixedTenthMiles.format(miles);
+	return [tenths(a), tenths(b)];
 }
 
 /** 29508 → "8 h 12 min", rounded to the minute. */
@@ -47,6 +69,13 @@ export function formatDuration(seconds: number): string {
 	const rest = minutes % 60;
 	if (hours === 0) return `${rest} min`;
 	return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+/** How much longer or shorter: seconds under a minute ("1 s"), else as formatDuration. */
+export function formatDurationDifference(seconds: number): string {
+	if (seconds >= 59.5) return formatDuration(seconds);
+	const whole = Math.round(seconds);
+	return whole === 0 ? "<1 s" : `${whole} s`;
 }
 
 const MISSING = "—";

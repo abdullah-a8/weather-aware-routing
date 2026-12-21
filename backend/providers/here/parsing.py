@@ -5,7 +5,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from domain.geo import LatLng
-from domain.route import ProfilePoint
+from domain.route import ProfilePoint, Route, RouteGeometry
 from providers.here.polyline import decode_polyline
 from providers.here.schema import HereRoute, Section, Span
 
@@ -67,9 +67,19 @@ def _roads(spans: Iterable[Span]) -> tuple[str, ...]:
     )
 
 
+def _check_routable(polyline: tuple[LatLng, ...], profile: tuple[ProfilePoint, ...]) -> None:
+    """Raise ``ValueError`` unless these make a domain Route that can be measured along."""
+    RouteGeometry(Route(id="", label="", is_detour=False, polyline=polyline, drive_profile=profile))
+
+
 def parse_route(route: HereRoute) -> ParsedRoute:
-    """Stitch a HERE route's sections into one polyline and one cumulative drive profile."""
+    """Stitch a HERE route's sections into one polyline and one cumulative drive profile.
+
+    Raises ``ValueError`` if the result would not be a valid domain Route (no sections, a span
+    beyond its polyline, no road length...).
+    """
     polyline, profile = _stitch(route.sections)
+    _check_routable(polyline, profile)
     return ParsedRoute(
         polyline=polyline,
         drive_profile=profile,

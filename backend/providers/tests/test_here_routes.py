@@ -1,6 +1,7 @@
 import copy
 import itertools
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -409,6 +410,85 @@ async def test_one_malformed_alternative_is_skipped_and_the_others_kept(
     assert [r.label for r in cast(list[Route], routes)][:2] == ["via I-80 W", "via US-40 W"]
     assert "skipped" in caplog.text
     assert "BG4lu5rC" not in caplog.text  # no response content in the log
+
+
+def _no_sections(route: dict[str, Any]) -> None:
+    route["sections"] = []
+
+
+def _span_past_the_polyline(route: dict[str, Any]) -> None:
+    route["sections"][0]["spans"][-1]["offset"] = 1_000_000
+
+
+def _no_road_length(route: dict[str, Any]) -> None:
+    for section in route["sections"]:
+        for span in section["spans"]:
+            span["length"] = 0
+
+
+_UNROUTABLE = [_no_sections, _span_past_the_polyline, _no_road_length]
+
+
+@respx.mock
+@pytest.mark.parametrize("breakage", _UNROUTABLE)
+async def test_an_alternative_that_is_no_valid_route_is_skipped_and_the_others_kept(
+    client: httpx.AsyncClient,
+    caplog: pytest.LogCaptureFixture,
+    breakage: Callable[[dict[str, Any]], None],
+) -> None:
+    body = copy.deepcopy(
+        cast(dict[str, Any], load_fixture("here_routes_denver_salt_lake_city.json"))
+    )
+    breakage(body["routes"][1])
+    respx.get(HERE_ROUTES_URL).respond(json=body)
+
+    with caplog.at_level(logging.INFO):
+        routes = cast(list[Route], await _routes(client))
+
+    assert [r.label for r in routes][:2] == ["via I-80 W", "via US-40 W"]
+    assert "skipped" in caplog.text
+    assert "BG4lu5rC" not in caplog.text  # no response content in the log
+
+
+@respx.mock
+@pytest.mark.parametrize("breakage", _UNROUTABLE)
+async def test_when_no_alternative_is_a_valid_route_the_provider_is_unavailable(
+    client: httpx.AsyncClient, breakage: Callable[[dict[str, Any]], None]
+) -> None:
+    body = copy.deepcopy(
+        cast(dict[str, Any], load_fixture("here_routes_denver_salt_lake_city.json"))
+    )
+    for route in body["routes"]:
+        breakage(route)
+    respx.get(HERE_ROUTES_URL).respond(json=body)
+
+    with pytest.raises(ProviderUnavailableError):
+        await _routes(client)
+
+
+@respx.mock
+@pytest.mark.parametrize("breakage", _UNROUTABLE)
+async def test_a_generated_detour_that_is_no_valid_route_is_dropped(
+    client: httpx.AsyncClient, breakage: Callable[[dict[str, Any]], None]
+) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        via = request.url.params.get("via")
+        if via is None:
+            return httpx.Response(
+                200, json=load_fixture("here_routes_laramie_rawlins_first_only.json")
+            )
+        lat, lng = (float(v) for v in via.split(","))
+        detour = copy.deepcopy(
+            cast(dict[str, Any], load_fixture(VIA_FIXTURES[f"{lat:.2f},{lng:.2f}"]))
+        )
+        breakage(detour["routes"][0])
+        return httpx.Response(200, json=detour)
+
+    respx.get(HERE_ROUTES_URL).mock(side_effect=answer)
+
+    routes = await _laramie_to_rawlins(client, _Towns("Medicine Bow, WY"))
+
+    assert [(r.label, r.is_detour) for r in routes] == [("via I-80 W", False)]
 
 
 @respx.mock

@@ -22,11 +22,13 @@ function renderPlanner(
 	onPlan: Handler,
 	onScenarioPlan: (slug: string, body: unknown) => Response = () =>
 		Response.json({}),
+	initialPath = "/",
 ) {
 	const { fetchMock } = mockApi(({ method, path, body }) => {
 		if (path === "/api/plans" && method === "POST") return onPlan(body);
 		if (path === "/api/scenarios") return Response.json(scenarios);
 		if (path.endsWith("/corridor")) return Response.json(wyomingCorridor);
+		if (path === "/api/plans/pln_wy") return Response.json(wyomingPlan);
 		const replay = path.match(/^\/api\/scenarios\/([^/]+)\/plans$/);
 		if (replay && method === "POST") return onScenarioPlan(replay[1], body);
 		return Response.json({ suggestions: [] });
@@ -37,7 +39,7 @@ function renderPlanner(
 	});
 	const router = createRouter({
 		routeTree,
-		history: createMemoryHistory({ initialEntries: ["/"] }),
+		history: createMemoryHistory({ initialEntries: [initialPath] }),
 		context: { queryClient },
 	});
 	render(
@@ -197,5 +199,18 @@ describe("Planner", () => {
 		expect(
 			await screen.findByText("Too many plans in a short time"),
 		).toBeInTheDocument();
+	});
+
+	it("starts a new trip from the Trip of the Plan it came back from", async () => {
+		renderPlanner(() => Response.json({}), undefined, "/?from=pln_wy");
+
+		const origin = await screen.findByRole("combobox", { name: "Origin" });
+		await waitFor(() => expect(origin).toHaveValue("Denver, CO"));
+		expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
+			"Salt Lake City, UT",
+		);
+		expect(screen.getByRole("textbox", { name: "Load Weight" })).toHaveValue(
+			"45,000",
+		);
 	});
 });

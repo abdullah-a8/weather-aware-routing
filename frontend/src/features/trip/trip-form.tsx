@@ -44,6 +44,8 @@ type TripFormProps = {
 	fieldError?: { field: TripFieldName; message: string } | null;
 	/** Rendered after the Sample Trips: other ready-made starting points. */
 	presets?: ReactNode;
+	/** A Trip to start from (e.g. the Plan the driver came back from). */
+	prefill?: Partial<TripFormValues> | null;
 };
 
 export function TripForm({
@@ -53,6 +55,7 @@ export function TripForm({
 	status,
 	fieldError,
 	presets,
+	prefill,
 }: TripFormProps) {
 	const form = useForm<TripFormValues, unknown, ValidTrip>({
 		resolver: zodResolver(tripSchema),
@@ -70,6 +73,11 @@ export function TripForm({
 	useEffect(() => {
 		placesChanged.current?.(origin, destination);
 	}, [origin, destination]);
+
+	const { reset } = form;
+	useEffect(() => {
+		if (prefill) reset({ ...defaultTripValues(new Date()), ...prefill });
+	}, [prefill, reset]);
 
 	const { setError } = form;
 	useEffect(() => {

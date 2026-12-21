@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { planQueryOptions } from "@/api/queries";
 import type { CreatePlanRequest, Place, Plan, Scenario } from "@/api/types";
 import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
@@ -10,7 +12,9 @@ import { PlanProgress } from "@/features/trip/plan-progress";
 import { ScenarioList } from "@/features/trip/scenario-list";
 import { TripForm } from "@/features/trip/trip-form";
 import { TripMap } from "@/features/trip/trip-map";
+import type { TripFormValues } from "@/features/trip/trip-schema";
 import { useCreatePlan, useCreateScenarioPlan } from "@/hooks/use-create-plan";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 
 type PlannerSearch = { from?: string };
 
@@ -25,6 +29,16 @@ type Places = { origin: Place | null; destination: Place | null };
 
 function Planner() {
 	const navigate = useNavigate();
+	const { from } = Route.useSearch();
+	const previous = useQuery({
+		...planQueryOptions(from ?? ""),
+		enabled: !!from,
+	});
+	const prefill = useMemo(
+		() => (previous.data ? tripOf(previous.data) : null),
+		[previous.data],
+	);
+	useDocumentTitle("Plan a trip");
 	const createPlan = useCreatePlan();
 	const replayScenario = useCreateScenarioPlan();
 	const [places, setPlaces] = useState<Places>({
@@ -96,6 +110,7 @@ function Planner() {
 							setPlaces({ origin, destination })
 						}
 						fieldError={fieldError}
+						prefill={prefill}
 						presets={
 							<ScenarioList
 								onPick={replay}
@@ -121,4 +136,17 @@ function Planner() {
 			map={<TripMap origin={places.origin} destination={places.destination} />}
 		/>
 	);
+}
+
+/** The Trip of an earlier Plan, as form values; the Departure Time starts fresh. */
+function tripOf(plan: Plan): Partial<TripFormValues> {
+	const { trip } = plan;
+	return {
+		origin: trip.origin,
+		destination: trip.destination,
+		load_weight_lb: trip.load_weight_lb,
+		tare_weight_lb: trip.tare_weight_lb,
+		sampling_interval_mi: trip.sampling_interval_mi,
+		hours_of_service: trip.hours_of_service,
+	};
 }

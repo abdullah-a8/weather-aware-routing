@@ -1,0 +1,239 @@
+import { Slider } from "@base-ui/react/slider";
+import { PauseIcon, PlayIcon } from "lucide-react";
+import { useEffect } from "react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+	type PlanViewState,
+	usePlanView,
+	usePlanViewStore,
+} from "@/features/plan/plan-view-store";
+import { forecastHourLabel } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import { HEATMAP_SCALES } from "./scales";
+
+export const LAST_HOUR = 48;
+/** Playback covers the 48 hours in 16 seconds. */
+const HOURS_PER_SECOND = 3;
+const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48];
+
+const LAYER_CHOICES: { value: PlanViewState["layer"]; label: string }[] = [
+	{ value: "risk", label: "Risk" },
+	{ value: "wind", label: "Wind" },
+	{ value: "rain", label: "Rain" },
+	{ value: "snow", label: "Snow" },
+	{ value: "off", label: "Off" },
+];
+
+type ForecastControlsProps = {
+	departureUtc: string;
+	originZone: string;
+	/** Corridor weather is still loading, or failed: layers can't be shown yet. */
+	weather: "loading" | "ready" | "failed";
+	className?: string;
+};
+
+/**
+ * The Forecast Hour slider (0–48 h from the Departure Time), Play/Pause and
+ * the heatmap layer. Only this panel re-renders as the hour changes; the map
+ * follows the store directly.
+ */
+export function ForecastControls({
+	departureUtc,
+	originZone,
+	weather,
+	className,
+}: ForecastControlsProps) {
+	const store = usePlanViewStore();
+	const hour = usePlanView((s) => s.hour);
+	const playing = usePlanView((s) => s.playing);
+	const layer = usePlanView((s) => s.layer);
+	const label = forecastHourLabel(departureUtc, hour, originZone);
+	usePlayback();
+
+	return (
+		<div
+			className={cn(
+				"flex flex-col gap-2 rounded-xl border bg-background/92 p-2.5 shadow-lg backdrop-blur-md",
+				className,
+			)}
+		>
+			<div className="flex items-center gap-2">
+				<button
+					type="button"
+					onClick={() =>
+						store.set(
+							playing
+								? { playing: false }
+								: {
+										playing: true,
+										hour: hour >= LAST_HOUR ? 0 : hour,
+									},
+						)
+					}
+					aria-label={playing ? "Pause" : "Play the next 48 hours"}
+					className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-95"
+				>
+					{playing ? (
+						<PauseIcon className="size-4" fill="currentColor" />
+					) : (
+						<PlayIcon className="ml-0.5 size-4" fill="currentColor" />
+					)}
+				</button>
+				<output
+					aria-live="off"
+					className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums"
+				>
+					{label}
+				</output>
+				<ToggleGroup
+					aria-label="Heatmap layer"
+					variant="outline"
+					size="sm"
+					spacing={0}
+					value={[layer]}
+					disabled={weather !== "ready"}
+					onValueChange={(values: string[]) => {
+						const next = values[0] as PlanViewState["layer"] | undefined;
+						if (next) store.set({ layer: next });
+					}}
+					className="hidden shrink-0 sm:flex"
+				>
+					{LAYER_CHOICES.map((choice) => (
+						<ToggleGroupItem
+							key={choice.value}
+							value={choice.value}
+							title={
+								choice.value === "off"
+									? "Hide the heatmap"
+									: HEATMAP_SCALES[choice.value].label
+							}
+							className="h-7 px-2 text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
+						>
+							{choice.label}
+						</ToggleGroupItem>
+					))}
+				</ToggleGroup>
+			</div>
+			<Slider.Root
+				value={hour}
+				min={0}
+				max={LAST_HOUR}
+				step={1}
+				largeStep={6}
+				onValueChange={(value) =>
+					store.set({ hour: value as number, playing: false })
+				}
+				className="px-2"
+			>
+				<Slider.Control className="relative flex h-6 w-full touch-none items-center select-none">
+					<Slider.Track className="relative h-1.5 w-full rounded-full bg-muted">
+						<Slider.Indicator className="rounded-full bg-foreground/70" />
+						<Slider.Thumb
+							aria-label="Forecast Hour"
+							getAriaValueText={() => label}
+							className="block size-4 rounded-full border-2 border-background bg-foreground shadow-md outline-none focus-visible:ring-4 focus-visible:ring-ring/60"
+						/>
+					</Slider.Track>
+				</Slider.Control>
+			</Slider.Root>
+			<div
+				aria-hidden="true"
+				className="relative mx-2 h-3.5 text-[0.6875rem] text-muted-foreground"
+			>
+				{TICKS.map((tick) => (
+					<span
+						key={tick}
+						className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
+						style={{ left: `${(tick / LAST_HOUR) * 100}%` }}
+					>
+						<span className="h-1 w-px bg-current" />
+						{tick % 12 === 0 && (
+							<span className="leading-none whitespace-nowrap tabular-nums">
+								{tick} h
+							</span>
+						)}
+					</span>
+				))}
+			</div>
+			<MobileLayerSelect
+				layer={layer}
+				disabled={weather !== "ready"}
+				onChange={(next) => store.set({ layer: next })}
+			/>
+			{weather !== "ready" && (
+				<p className="text-xs text-muted-foreground">
+					{weather === "loading"
+						? "Loading Corridor weather…"
+						: "Corridor weather couldn't be loaded; the Routes are still accurate."}
+				</p>
+			)}
+		</div>
+	);
+}
+
+/** On narrow screens the layer choice is a native select, one tap wide. */
+function MobileLayerSelect({
+	layer,
+	disabled,
+	onChange,
+}: {
+	layer: PlanViewState["layer"];
+	disabled: boolean;
+	onChange: (layer: PlanViewState["layer"]) => void;
+}) {
+	return (
+		<label className="flex items-center gap-2 text-xs sm:hidden">
+			<span className="text-muted-foreground">Heatmap</span>
+			<select
+				value={layer}
+				disabled={disabled}
+				onChange={(e) => onChange(e.target.value as PlanViewState["layer"])}
+				className="h-7 flex-1 rounded-md border bg-background px-2 text-xs"
+			>
+				{LAYER_CHOICES.map((choice) => (
+					<option key={choice.value} value={choice.value}>
+						{choice.value === "off"
+							? "Off"
+							: HEATMAP_SCALES[choice.value].label}
+					</option>
+				))}
+			</select>
+		</label>
+	);
+}
+
+/**
+ * Advances the Forecast Hour while playing: smoothly, in fractions of an
+ * hour; or, with reduced motion, a whole hour at a time. Stops at 48 h.
+ */
+function usePlayback() {
+	const store = usePlanViewStore();
+	const playing = usePlanView((s) => s.playing);
+
+	useEffect(() => {
+		if (!playing) return;
+		const stepped = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		if (stepped) {
+			const timer = setInterval(() => {
+				const next = Math.min(LAST_HOUR, Math.floor(store.get().hour) + 1);
+				store.set({ hour: next, playing: next < LAST_HOUR });
+			}, 600);
+			return () => clearInterval(timer);
+		}
+		let frame = 0;
+		let last = performance.now();
+		const tick = (now: number) => {
+			const next = Math.min(
+				LAST_HOUR,
+				store.get().hour + ((now - last) / 1000) * HOURS_PER_SECOND,
+			);
+			last = now;
+			store.set({ hour: next, playing: next < LAST_HOUR });
+			if (next < LAST_HOUR) frame = requestAnimationFrame(tick);
+		};
+		frame = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(frame);
+	}, [playing, store]);
+}

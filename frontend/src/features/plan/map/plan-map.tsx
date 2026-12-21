@@ -1,5 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
+import { corridorQueryOptions } from "@/api/queries";
 import type { Plan, Route } from "@/api/types";
 import { BaseMap } from "@/components/base-map";
+import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
+import { ForecastControls } from "@/features/heatmap/forecast-controls";
+import { MapLegend } from "@/features/heatmap/map-legend";
 import { PlaceMarker } from "@/features/trip/trip-map";
 import { CheckpointPopup } from "./checkpoint-popup";
 import { FitToRoutes } from "./fit-to-routes";
@@ -19,6 +24,9 @@ type PlanMapProps = {
  * Truck Position, and the Forecast Hour controls over it all.
  */
 export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
+	// Fetched beside the Plan, not before it: the Routes draw first and the
+	// heatmap fades in when it lands.
+	const corridor = useQuery(corridorQueryOptions(plan.id));
 	const bounds = planBounds(plan);
 
 	return (
@@ -29,6 +37,7 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 					selected={selected}
 					onSelectRoute={onSelectRoute}
 				/>
+				{corridor.data && <CorridorHeatmap corridor={corridor.data} />}
 				<RouteLabels
 					plan={plan}
 					selectedId={selected.id}
@@ -41,6 +50,15 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 				<CheckpointPopup route={selected} />
 				<FitToRoutes plan={plan} />
 			</BaseMap>
+			<MapLegend className="pointer-events-auto absolute top-2 left-2 z-10" />
+			<ForecastControls
+				departureUtc={plan.trip.departure_utc}
+				originZone={plan.trip.origin_time_zone}
+				weather={
+					corridor.isSuccess ? "ready" : corridor.isError ? "failed" : "loading"
+				}
+				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:right-auto md:left-4 md:w-[min(40rem,calc(100%-9rem))] md:group-data-[sheet]/main:bottom-4"
+			/>
 		</div>
 	);
 }

@@ -1,5 +1,7 @@
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import type { Route } from "@/api/types";
 import { Dot, Dotted } from "@/components/dot";
+import { Icon } from "@/components/icon";
 import { formatDuration, formatMiles } from "@/lib/format";
 import { formatZonedWeekdayTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -24,7 +26,9 @@ type RouteCardProps = {
  * One Route in the list, compact: its name and Trip time, when it arrives and
  * how far, its Risk Miles as a bar, and why it won or what it loses on. The
  * whole card is one button (its name, stretched over the card) that selects
- * the Route and opens its detail; the bar stays above it for its tooltips.
+ * the Route and opens its detail, which the chevron at its end promises; the
+ * bar stays above it for its tooltips. The selected card is lifted, with a
+ * bar down its left edge (green on the recommended Route).
  */
 export function RouteCard({
 	route,
@@ -41,13 +45,24 @@ export function RouteCard({
 			aria-labelledby={nameId}
 			data-selected={selected || undefined}
 			className={cn(
-				"relative flex flex-col gap-2.5 rounded-xl p-3 transition-colors",
+				"relative flex flex-col gap-2.5 overflow-hidden rounded-xl py-3 pr-2 pl-3 transition-colors",
 				selected
-					? "bg-background ring-[1.5px] ring-foreground/55"
+					? "bg-background shadow-sm ring-1 ring-foreground/15 dark:bg-muted/60 dark:ring-white/15"
 					: "bg-muted/50 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70",
 			)}
 		>
-			<div className="flex items-start gap-3">
+			{selected && (
+				<span
+					aria-hidden="true"
+					className={cn(
+						"absolute inset-y-0 left-0 w-[3px]",
+						recommendation && !recommendation.noSafeRoute
+							? "bg-primary"
+							: "bg-foreground",
+					)}
+				/>
+			)}
+			<div className="flex items-start gap-2">
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<div className="flex min-w-0 items-center gap-2">
 						<h3 id={nameId} className="min-w-0 truncate font-semibold">
@@ -82,8 +97,12 @@ export function RouteCard({
 				<span className="shrink-0 text-lg leading-6 font-semibold tabular-nums">
 					{formatDuration(route.trip_s)}
 				</span>
+				<Icon
+					icon={ArrowRight01Icon}
+					className="mt-1 shrink-0 text-muted-foreground/60"
+				/>
 			</div>
-			<div className="flex flex-col gap-2.5">
+			<div className="flex flex-col gap-2.5 pr-6">
 				<RiskMilesBar summary={route.summary} distanceMi={route.distance_mi} />
 				{recommendation && (
 					<section aria-label="Recommendation" className="text-sm text-pretty">

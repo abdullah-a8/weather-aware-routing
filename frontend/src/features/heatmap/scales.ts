@@ -16,8 +16,12 @@ type Scale = {
 	strictTop: boolean;
 	/** Below the first edge the colour fades in from nothing, starting here. */
 	fadeFrom: number | null;
-	/** Half-width of the blend across each band edge, in the layer's unit. */
-	softness: number;
+	/**
+	 * Half-width of the blend across each band edge, in the layer's unit, one
+	 * per edge: wide enough that a band edge between two grid points reads as
+	 * a gradient, not a cut-out, and never so wide two blends overlap.
+	 */
+	softness: readonly number[];
 	/** One colour per band, Low…No Travel. Null: the Risk Level colours of the theme. */
 	colours: readonly string[] | null;
 	/** One opacity per band. */
@@ -37,7 +41,7 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		strictTop: false,
 		fadeFrom: null,
 		// Classes are blended at their edges in renderLevels instead.
-		softness: 0,
+		softness: [0, 0, 0, 0],
 		colours: null,
 		alphas: [0.06, 0.26, 0.32, 0.38, 0.46],
 	},
@@ -47,7 +51,7 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		ticks: THRESHOLDS.wind,
 		strictTop: false,
 		fadeFrom: 10,
-		softness: 0.8,
+		softness: [2.5, 2.5, 2.5, 2.5],
 		// Teal to indigo.
 		colours: ["#9fd8cb", "#5fbfc0", "#2b91bd", "#2c5aa8", "#3b2585"],
 		alphas: [0.2, 0.42, 0.52, 0.62, 0.72],
@@ -58,7 +62,7 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		ticks: THRESHOLDS.rain,
 		strictTop: true,
 		fadeFrom: 0.01,
-		softness: 0.012,
+		softness: [0.02, 0.05, 0.08, 0.15],
 		// Radar greens.
 		colours: ["#b8e3a0", "#7cc77a", "#35a35a", "#0f7a45", "#05482e"],
 		alphas: [0.2, 0.44, 0.54, 0.64, 0.74],
@@ -69,7 +73,7 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		ticks: THRESHOLDS.snow,
 		strictTop: true,
 		fadeFrom: 0.05,
-		softness: 0.05,
+		softness: [0.1, 0.2, 0.3, 0.3],
 		// Ice blue to violet.
 		colours: ["#cfe3f3", "#9cc3e6", "#7b9bd6", "#7a6cc2", "#5e3f9e"],
 		alphas: [0.22, 0.44, 0.54, 0.64, 0.74],
@@ -106,8 +110,9 @@ export function colourOf(
 
 /**
  * A fast value → colour function for one layer and theme, for painting
- * thousands of pixels a frame. Band edges are blended over a narrow range
- * (`softness`) so they read as smooth contours rather than pixel steps.
+ * thousands of pixels a frame. Each band edge is blended over its `softness`
+ * either side, halfway at the threshold itself, so an edge between two grid
+ * points reads as a gradient centred on the threshold rather than a cut-out.
  */
 export function bandPalette(
 	layer: HeatmapLayer,
@@ -133,16 +138,17 @@ export function bandPalette(
 	return (value) => {
 		const band = bandOf(layer, value);
 		const colour = solid(band, value);
-		if (softness === 0) return colour;
 		const above = ticks[band];
 		const below = ticks[band - 1];
-		if (above !== undefined && above - value < softness) {
-			const t = 0.5 - (above - value) / (2 * softness);
+		const up = softness[band] ?? 0;
+		const down = softness[band - 1] ?? 0;
+		if (above !== undefined && above - value < up) {
+			const t = 0.5 - (above - value) / (2 * up);
 			return mixRGBA(colour, solid(band + 1, above), t);
 		}
-		if (below !== undefined && value - below < softness) {
-			const t = 0.5 - (value - below) / (2 * softness);
-			return mixRGBA(colour, solid(band - 1, below - softness), t);
+		if (below !== undefined && value - below < down) {
+			const t = 0.5 - (value - below) / (2 * down);
+			return mixRGBA(colour, solid(band - 1, below - down), t);
 		}
 		return colour;
 	};

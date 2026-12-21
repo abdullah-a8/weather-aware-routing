@@ -46,6 +46,19 @@ describe("colourOf", () => {
 		);
 	});
 
+	it("shades across a band edge in proportion to it, halfway at the threshold", () => {
+		const rain = (v: number) => colourOf("rain", v, "light");
+		// Solid High well inside its band, shading towards Severe near 0.50.
+		expect(rain(0.32)).toEqual(rain(0.35));
+		expect(rain(0.45)).not.toEqual(rain(0.35));
+		expect(rain(0.5)[3]).toBeGreaterThan(rain(0.45)[3]);
+		expect(rain(0.5)[3]).toBeLessThan(rain(0.7)[3]);
+		// Wind shades over a few mph either side of 45.
+		const wind = (v: number) => colourOf("wind", v, "light");
+		expect(wind(43)).not.toEqual(wind(40));
+		expect(wind(38)).toEqual(wind(40));
+	});
+
 	it("gets more opaque with each band", () => {
 		const alphas = [25, 35, 45, 55].map((v) => colourOf("wind", v, "light")[3]);
 		expect([...alphas].sort((a, b) => a - b)).toEqual(alphas);

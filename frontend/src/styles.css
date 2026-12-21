@@ -57,6 +57,13 @@
 :root {
   --radius: 0.5rem;
 
+  /* The floating panel column from tablets up (MapLayout); map overlays
+     start beside it. */
+  --panel-inset: 0.75rem;
+  --panel-width: 22rem;
+  /* The Plan's forecast bar below 1024 px, where it spans under the column. */
+  --forecast-bar-height: 6.75rem;
+
   --background: oklch(0.985 0.003 110);
   --foreground: oklch(0.22 0.012 250);
   --card: oklch(1 0 0);
@@ -116,6 +123,12 @@
   --risk-severe: #ed4c3a;
   --risk-no-travel: #b334ad;
   --risk-unknown: #5c5e60;
+}
+
+@media (width >= 64rem) {
+  :root {
+    --panel-width: 24rem;
+  }
 }
 
 @layer base {

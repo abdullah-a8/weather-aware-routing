@@ -23,7 +23,9 @@ type PlanMapProps = {
 /**
  * The Plan on the map: every Route, the selected one in Risk Level colours
  * with its Checkpoints and Rest Stops, the Corridor heatmap under them, the
- * Truck Position, and the Forecast Hour controls over it all.
+ * Truck Position, and the Forecast Hour controls over it all. The legend
+ * and, from 1024 px, the forecast bar start beside the floating panel; below
+ * that the bar spans the bottom and the panel stops above it.
  */
 export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 	// Fetched beside the Plan, not before it: the Routes draw first and the
@@ -67,7 +69,7 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 				<CheckpointPopup route={selected} />
 				<FitToRoutes plan={plan} />
 			</BaseMap>
-			<MapLegend className="pointer-events-auto absolute top-2 left-2 z-10" />
+			<MapLegend className="pointer-events-auto absolute top-2 left-2 z-10 md:top-(--panel-inset) md:left-[calc(var(--panel-width)+2*var(--panel-inset))]" />
 			<ForecastControls
 				departureUtc={plan.trip.departure_utc}
 				originZone={plan.trip.origin_time_zone}
@@ -81,7 +83,7 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 							: "loading"
 				}
 				dataHours={dataHours}
-				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:inset-x-4 md:right-12 md:group-data-[sheet]/main:bottom-4 lg:right-auto lg:w-[min(40rem,calc(100%-9rem))]"
+				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:right-12 md:left-(--panel-inset) md:group-data-[sheet]/main:bottom-(--panel-inset) lg:right-auto lg:left-[calc(var(--panel-width)+2*var(--panel-inset))] lg:w-[min(40rem,calc(100%-var(--panel-width)-2*var(--panel-inset)-3.75rem))]"
 			/>
 		</div>
 	);

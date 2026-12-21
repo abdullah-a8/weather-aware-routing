@@ -239,6 +239,25 @@ test("the map's icon-only buttons name their action in a tooltip", async ({
 	await expect(tooltip("Close popup")).toBeVisible();
 });
 
+test("the map fills the screen and the Plan panel floats over its top-left corner", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+
+	const map = await page.locator(".maplibregl-map").boundingBox();
+	expect(map).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
+	const panel = await page.getByRole("region", { name: "Plan" }).boundingBox();
+	if (!panel) throw new Error("the panel is not laid out");
+	expect(panel.x).toBe(12);
+	expect(panel.y).toBe(12);
+	expect(panel.width).toBeGreaterThanOrEqual(352);
+	expect(panel.width).toBeLessThanOrEqual(384);
+	// Taller than the screen, the panel stops 12 px short and scrolls inside.
+	expect(panel.y + panel.height).toBe(888);
+});
+
 test("an unknown Plan link says it was not found", async ({ page }) => {
 	await page.goto("/plan/no-such-plan");
 

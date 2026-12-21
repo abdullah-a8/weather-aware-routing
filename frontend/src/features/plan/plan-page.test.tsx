@@ -356,10 +356,30 @@ describe("Plan view", () => {
 			path === "/api/plans/unsafe" ? Response.json(unsafe) : undefined,
 		);
 
+		const banner = await screen.findByRole("alert");
 		expect(
-			await screen.findByText("No Safe Route at this Departure Time"),
+			within(banner).getByText("No safe route at this time"),
 		).toBeInTheDocument();
-		expect(screen.getByText("Fewest No Travel miles")).toBeInTheDocument();
+		expect(banner).toHaveTextContent(
+			/^No safe route at this timeEvery route has No Travel miles\.Try a later departure$/,
+		);
+		// Back to the planner with this Trip, to pick a later Departure Time.
+		expect(
+			within(banner).getByRole("link", { name: "Try a later departure" }),
+		).toHaveAttribute("href", "/?from=unsafe");
+		// Above the Routes.
+		expect(
+			banner.compareDocumentPosition(
+				screen.getByRole("region", { name: "Routes" }),
+			) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	it("has no No Safe Route banner when a Route is safe", async () => {
+		await renderPlan("/plan/live");
+
+		await screen.findByRole("heading", { level: 1, name: /Denver, CO/ });
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 
 	it("marks a recorded storm with a chip that says what it replays", async () => {

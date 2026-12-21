@@ -531,10 +531,23 @@
       "PlanOut": {
         "properties": {
           "created_at": {
-            "description": "When the Plan was built: its forecast time.",
+            "description": "When the Plan was built.",
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "forecast_fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the oldest forecast this Plan's Checkpoints and Corridor use was fetched (UTC). Null for a Scenario Plan (see scenario.forecast_date), when no forecast was available, and for Plans saved before fetch times were recorded.",
+            "title": "Forecast Fetched At"
           },
           "forecast_status": {
             "$ref": "#/components/schemas/ForecastStatus"
@@ -574,6 +587,7 @@
         "required": [
           "id",
           "created_at",
+          "forecast_fetched_at",
           "trip",
           "scenario",
           "forecast_status",

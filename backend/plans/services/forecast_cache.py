@@ -16,6 +16,7 @@ whichever fetch finishes last, the newest weather stays.
 import asyncio
 import json
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from weakref import WeakKeyDictionary
 
@@ -100,7 +101,7 @@ def _items(value: object) -> list[float | int | None]:
     return value  # pyright: ignore[reportUnknownVariableType] - JSON we wrote ourselves
 
 
-def _series_from_json(data: _Json) -> HourlyForecast:
+def _series_from_json(data: _Json, fetched_at: datetime) -> HourlyForecast:
     start = datetime.fromisoformat(str(data["start_utc"]))
     wind = _floats(data["wind_mph"])
     return HourlyForecast(
@@ -111,6 +112,7 @@ def _series_from_json(data: _Json) -> HourlyForecast:
         snow_in_per_h=_floats(data["snow_in_per_h"]),
         temperature_f=_floats(data["temperature_f"]),
         weather_code=_ints(data["weather_code"]),
+        fetched_at=fetched_at,
     )
 
 
@@ -155,7 +157,7 @@ class CachingForecastProvider:
             start_utc__lte=start,
             end_utc__gte=end,
         )
-        return {e.cell_id: _series_from_json(e.series) async for e in entries}
+        return {e.cell_id: _series_from_json(e.series, e.fetched_at) async for e in entries}
 
     async def _fetch(
         self, cells: Sequence[GridCell], start: datetime, end: datetime, now: datetime
@@ -163,8 +165,8 @@ class CachingForecastProvider:
         series = await self._inner.hourly_forecasts(
             [cell.centre for cell in cells], start_utc=start, end_utc=end
         )
-        fetched = {
-            cell.id: forecast
+        fetched = {  # stamped with the fetch time it is stored under
+            cell.id: replace(forecast, fetched_at=now)
             for cell, forecast in zip(cells, series, strict=True)
             if forecast is not None
         }

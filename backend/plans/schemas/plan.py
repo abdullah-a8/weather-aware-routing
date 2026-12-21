@@ -1,7 +1,8 @@
 """The Plan payload: what ``POST /plans`` and ``GET /plans/{id}`` return.
 
 It is also the stored snapshot format (``Plan.snapshot_version``): a Plan is serialised once,
-when it is built, and served byte for byte afterwards.
+when it is built, and served byte for byte afterwards (a snapshot in an older version is
+served with the fields added since as null).
 """
 
 from datetime import date, datetime
@@ -14,7 +15,7 @@ from domain.recommendation import Criterion
 from domain.risk import RiskFactor
 from plans.services.trip import SamplingIntervalMi
 
-SNAPSHOT_VERSION = 1
+SNAPSHOT_VERSION = 2  # 2 added forecast_fetched_at; version 1 snapshots are read as null
 
 
 class RiskStatus(StrEnum):
@@ -158,7 +159,12 @@ class RecommendationOut(Schema):
 
 class PlanOut(Schema):
     id: str
-    created_at: datetime = Field(description="When the Plan was built: its forecast time.")
+    created_at: datetime = Field(description="When the Plan was built.")
+    forecast_fetched_at: datetime | None = Field(
+        description="When the oldest forecast this Plan's Checkpoints and Corridor use was"
+        " fetched (UTC). Null for a Scenario Plan (see scenario.forecast_date), when no forecast"
+        " was available, and for Plans saved before fetch times were recorded."
+    )
     trip: TripOut
     scenario: ScenarioLabel | None
     forecast_status: ForecastStatus

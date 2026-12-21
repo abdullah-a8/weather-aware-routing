@@ -1,7 +1,7 @@
 """An hourly forecast series for one location, and the Conditions it gives at any instant."""
 
 import math
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from itertools import pairwise
 
@@ -17,6 +17,9 @@ class HourlyForecast:
     Rain (rain + showers), snowfall, gusts and the weather code are totals or maxima over the
     hour *ending* at the stamp; wind and temperature are instantaneous at the stamp. Any value
     may be missing.
+
+    ``fetched_at`` is when the series was fetched from the forecast service, if known; it is
+    not part of the weather, so two series with the same values are equal whenever fetched.
     """
 
     hours_utc: tuple[datetime, ...]
@@ -26,6 +29,7 @@ class HourlyForecast:
     snow_in_per_h: tuple[float | None, ...]
     temperature_f: tuple[float | None, ...]
     weather_code: tuple[int | None, ...]
+    fetched_at: datetime | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         hours = self.hours_utc
@@ -33,7 +37,8 @@ class HourlyForecast:
             raise ValueError("forecast hours must be a non-empty series of UTC stamps")
         if any(b - a != HOUR for a, b in pairwise(hours)):
             raise ValueError("forecast hours must be consecutive")
-        if any(len(getattr(self, f.name)) != len(hours) for f in fields(self)):
+        columns = (f.name for f in fields(self) if f.name != "fetched_at")
+        if any(len(getattr(self, name)) != len(hours) for name in columns):
             raise ValueError("every forecast column must have one value per hour")
 
     def conditions_at(self, at: datetime) -> Conditions | None:

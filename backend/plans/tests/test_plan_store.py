@@ -45,7 +45,7 @@ async def test_an_unknown_id_finds_nothing() -> None:
 async def test_the_snapshot_records_its_format_version() -> None:
     plan = await create_plan(LIVE_TRIP, _providers(), now=NOW)
 
-    assert plan.snapshot_version == 1
+    assert plan.snapshot_version == 2
 
 
 async def test_a_saved_plan_cannot_be_changed() -> None:
@@ -65,7 +65,7 @@ async def test_a_saved_plan_cannot_be_changed() -> None:
 
 async def test_a_snapshot_in_an_unknown_format_is_refused() -> None:
     plan = await create_plan(LIVE_TRIP, _providers(), now=NOW)
-    plan.snapshot_version = 2
+    plan.snapshot_version = 3
 
     with pytest.raises(UnsupportedSnapshotError):
         plan_json(plan)

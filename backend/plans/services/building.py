@@ -67,6 +67,12 @@ class _Forecasts:
     def at(self, point: LatLng) -> HourlyForecast | None:
         return self.by_cell.get(snap(point, FORECAST_STEP_DEG).id)
 
+    @property
+    def oldest_fetch(self) -> datetime | None:
+        """When the oldest of these forecasts was fetched; ``None`` if none says."""
+        times = [f.fetched_at for f in self.by_cell.values() if f and f.fetched_at]
+        return min(times, default=None)
+
 
 def _forecast_status(evaluation: Evaluation) -> ForecastStatus:
     """Complete when no Checkpoint is Unknown, unavailable when all are, else partial."""
@@ -235,6 +241,8 @@ def _snapshots(
     plan = PlanOut(
         id=plan_id,
         created_at=build.now,
+        # A Scenario's forecast date is its scenario label's; its replay time means nothing.
+        forecast_fetched_at=None if build.scenario else forecasts.oldest_fetch,
         trip=_trip_out(build.trip, build.departure, build.zone),
         scenario=build.scenario,
         forecast_status=_forecast_status(evaluation),

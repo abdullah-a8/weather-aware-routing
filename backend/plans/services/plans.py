@@ -1,5 +1,6 @@
 """Reading saved Plans, and re-running a Plan's Trip with fresh forecasts."""
 
+import json
 from collections.abc import Callable
 from datetime import datetime
 
@@ -25,18 +26,26 @@ async def find_plan(plan_id: str) -> Plan | None:
     return await Plan.objects.filter(pk=plan_id).afirst()
 
 
+_FETCH_TIMES_VERSION = 2  # the first snapshot version recording forecast_fetched_at
+
+
 def _checked(plan: Plan) -> Plan:
-    if plan.snapshot_version != SNAPSHOT_VERSION:
+    if not 1 <= plan.snapshot_version <= SNAPSHOT_VERSION:
         raise UnsupportedSnapshotError(
             f"Plan {plan.id} has snapshot version {plan.snapshot_version}, "
-            f"this code serves {SNAPSHOT_VERSION}"
+            f"this code serves 1 to {SNAPSHOT_VERSION}"
         )
     return plan
 
 
 def plan_json(plan: Plan) -> str:
-    """The Plan payload exactly as saved."""
-    return _checked(plan).plan_json
+    """The Plan payload as saved; an older snapshot gains the fields added since, as null."""
+    stored = _checked(plan).plan_json
+    if plan.snapshot_version >= _FETCH_TIMES_VERSION:
+        return stored
+    payload = json.loads(stored)
+    payload.setdefault("forecast_fetched_at", None)
+    return PlanOut.model_validate(payload).model_dump_json()
 
 
 def corridor_json(plan: Plan) -> str:

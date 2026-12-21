@@ -140,7 +140,7 @@ Miles are compared rounded to 0.1 mi and Average Risk to 0.01, so float noise ne
 - **Time zones.** The Departure Time is wall-clock time at the Origin and is stored in UTC. Each ETA is shown in its Checkpoint's own zone with the zone's abbreviation (e.g. MDT), using an offline zone lookup. A time the clocks skip in spring is rejected; a repeated autumn time means its first occurrence.
 - **Forecast horizon.** Departures can be at most an hour in the past and at most 14 days ahead. Open-Meteo forecasts reach 16 days; ETAs past that are Unknown.
 - **Forecast grid and cache.** Forecasts are fetched per fixed 0.25° grid cell (about 17 miles) and cached in Postgres per cell for an hour. Checkpoints in one cell share a forecast. The Corridor heatmap uses a coarser 0.5° grid within about 30 miles of the Routes. One Plan asks for at most 500 distinct locations: Checkpoint cells always come first, and a Corridor that would go over is thinned to the finest coarser grid (1°, 1.5° or 2°) that fits, keeping the node nearest every point of the Routes; the Corridor payload's `step_deg` says which grid was used. If the Checkpoints alone go over, they are all still fetched, in batches one after another. "Re-run with latest weather" always fetches anew ([ADR 0006](docs/adr/0006-snap-forecasts-to-a-fixed-grid.md)).
-- **Plans are immutable.** A Plan is a snapshot of the forecasts at one moment, labelled "Forecast from <time>". Re-running creates a new Plan from the same Trip, even after its Departure Time has passed.
+- **Plans are immutable.** A Plan is a snapshot of the forecasts at one moment, labelled "Forecast from <time>": when the oldest forecast it uses was fetched, which for cached weather can be earlier than the Plan itself. Re-running creates a new Plan from the same Trip, even after its Departure Time has passed.
 
 ## API
 
@@ -158,6 +158,8 @@ JSON under `/api` (Django Ninja, async). The contract is [`backend/openapi.json`
 | `POST /scenarios/{slug}/plans` | 201 Plan replayed offline from the recording | 404, 422, 429 |
 
 `POST /plans` takes `{origin: {label, lat, lng}, destination, departure_time: "YYYY-MM-DDTHH:MM", load_weight_lb, tare_weight_lb = 35000, sampling_interval_mi: 10 | 25 | 50 = 25, hours_of_service = true}`. Scenario replays take `{sampling_interval_mi, hours_of_service}`.
+
+A Plan's `created_at` is when it was built; `forecast_fetched_at` (UTC) is when the oldest forecast its Checkpoints and Corridor use was fetched, so two Plans built from the same cached weather share it. It is `null` for a Scenario Plan (its recording date is `scenario.forecast_date`), when no forecast was available, and for Plans saved before it was recorded. The Corridor's `step_deg` is 0.5 unless a long Plan's Corridor was thinned to stay within its location budget.
 
 Every error has the same body:
 

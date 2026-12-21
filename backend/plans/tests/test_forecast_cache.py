@@ -98,6 +98,26 @@ async def test_a_second_request_within_the_hour_is_served_from_the_database() ->
     assert forecasts == [_series(41.75)]  # the full series survives the round trip
 
 
+async def test_every_series_says_when_it_was_fetched_cached_or_not() -> None:
+    inner = RecordingProvider()
+    clock = Clock(NOW)
+    [fetched] = await _cache(inner, clock).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+    clock.now = NOW + timedelta(minutes=30)
+
+    [cached, new] = await _cache(inner, clock).hourly_forecasts(
+        [RAWLINS, LARAMIE], start_utc=START, end_utc=END
+    )
+
+    assert fetched is not None
+    assert cached is not None
+    assert new is not None
+    assert (fetched.fetched_at, cached.fetched_at, new.fetched_at) == (
+        NOW,
+        NOW,
+        NOW + timedelta(minutes=30),
+    )
+
+
 async def test_a_partial_hit_fetches_only_the_missing_cells() -> None:
     inner = RecordingProvider()
     await _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)

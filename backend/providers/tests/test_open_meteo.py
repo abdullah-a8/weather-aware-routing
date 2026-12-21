@@ -82,6 +82,17 @@ async def test_one_location_gets_its_hourly_series_in_mph_inches_and_fahrenheit(
 
 
 @respx.mock
+async def test_each_series_carries_when_it_was_fetched(client: httpx.AsyncClient) -> None:
+    respx.get(FORECAST_API.url).respond(json=load_fixture("open_meteo_two_locations.json"))
+
+    forecasts = await _provider(client).hourly_forecasts(
+        [RAWLINS_CELL, NORTH_CELL], start_utc=_hour(21, 12), end_utc=_hour(21, 14)
+    )
+
+    assert [f.fetched_at if f else None for f in forecasts] == [NOW, NOW]
+
+
+@respx.mock
 async def test_several_locations_share_one_request_and_keep_their_order(
     client: httpx.AsyncClient,
 ) -> None:

@@ -119,7 +119,7 @@ def _codes(raw: object, hours: int) -> tuple[int | None, ...]:
     return tuple(None if v is None or not v.is_integer() else int(v) for v in _display(raw, hours))
 
 
-def _forecast(raw: object) -> HourlyForecast | None:
+def _forecast(raw: object, fetched_at: datetime) -> HourlyForecast | None:
     """The domain series for one location's JSON, or ``None`` if it is unusable."""
     try:
         hourly = _Location.model_validate(raw).hourly
@@ -137,6 +137,7 @@ def _forecast(raw: object) -> HourlyForecast | None:
             snow_in_per_h=_risk_factor(hourly.snowfall),  # inches of snow, not water equivalent
             temperature_f=_display(hourly.temperature_2m, hours),
             weather_code=_codes(hourly.weather_code, hours),
+            fetched_at=fetched_at,
         )
     except (ValidationError, ValueError) as error:
         logger.warning("unusable Open-Meteo location: %s", error)
@@ -197,6 +198,7 @@ class OpenMeteoForecastProvider:
             "end_hour": end.strftime(_STAMP),
         }
         unknown: list[HourlyForecast | None] = [None] * len(locations)
+        fetched_at = self._now()
         try:
             body = await get_json(
                 self._client,
@@ -213,7 +215,7 @@ class OpenMeteoForecastProvider:
         if len(items) != len(locations):
             logger.warning("Open-Meteo returned %d of %d locations", len(items), len(locations))
             return unknown
-        return [_forecast(item) for item in items]
+        return [_forecast(item, fetched_at) for item in items]
 
     async def hourly_forecasts(
         self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime

@@ -1,5 +1,6 @@
 """Reading saved Plans, and re-running a Plan's Trip with fresh forecasts."""
 
+from collections.abc import Callable
 from datetime import datetime
 
 from domain.geo import LatLng
@@ -65,11 +66,12 @@ def trip_of(plan: Plan) -> Trip:
     )
 
 
-async def rerun_plan(plan: Plan, providers: PlanProviders, *, now: datetime) -> Plan:
-    """A new Plan for the same Trip with the providers' current forecasts.
+async def rerun_plan(plan: Plan, providers: Callable[[], PlanProviders], *, now: datetime) -> Plan:
+    """A new Plan for the same Trip with current forecasts from ``providers()`` (only made
+    once the Plan is known to be re-runnable).
 
     The Trip is unchanged, so a Departure Time now more than an hour past is rejected.
     """
     if plan.scenario_slug:
         raise ScenarioRerunError(plan.scenario_slug)
-    return await create_plan(trip_of(plan), providers, now=now)
+    return await create_plan(trip_of(plan), providers(), now=now)

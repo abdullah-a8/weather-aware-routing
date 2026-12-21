@@ -416,6 +416,44 @@
         "minimum": 0,
         "type": "integer"
       },
+      "LocalMinute": {
+        "description": "Naive wall-clock time at the Origin, YYYY-MM-DDTHH:MM.",
+        "examples": [
+          "2026-12-22T08:00"
+        ],
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+        "type": "string"
+      },
+      "PlaceIn": {
+        "description": "A picked place. Coordinates must be plausibly in the US (incl. Alaska and Hawaii).",
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "maximum": 72.0,
+            "minimum": 18.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": -65.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "lat",
+          "lng"
+        ],
+        "title": "PlaceIn",
+        "type": "object"
+      },
       "PlaceOut": {
         "properties": {
           "label": {
@@ -437,6 +475,53 @@
           "lng"
         ],
         "title": "PlaceOut",
+        "type": "object"
+      },
+      "PlanIn": {
+        "properties": {
+          "departure_time": {
+            "$ref": "#/components/schemas/LocalMinute"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/PlaceIn"
+          },
+          "hours_of_service": {
+            "default": true,
+            "title": "Hours Of Service",
+            "type": "boolean"
+          },
+          "load_weight_lb": {
+            "exclusiveMinimum": 0,
+            "maximum": 80000,
+            "title": "Load Weight Lb",
+            "type": "integer"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlaceIn"
+          },
+          "sampling_interval_mi": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SamplingIntervalMi"
+              }
+            ],
+            "default": 25
+          },
+          "tare_weight_lb": {
+            "default": 35000,
+            "exclusiveMinimum": 0,
+            "maximum": 80000,
+            "title": "Tare Weight Lb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "origin",
+          "destination",
+          "departure_time",
+          "load_weight_lb"
+        ],
+        "title": "PlanIn",
         "type": "object"
       },
       "PlanOut": {
@@ -989,6 +1074,79 @@
         ]
       }
     },
+    "/api/plans": {
+      "post": {
+        "description": "Evaluate a Trip against live HERE routes and Open-Meteo forecasts and save the Plan.\n\n422 `validation_error` names the field to fix; 422 `no_route_found`; 429 `rate_limited`\n(10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A\nforecast outage still answers 201, with Unknown Checkpoints and `forecast_status`.",
+        "operationId": "plans_api_plans_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/api/plans/{plan_id}": {
       "get": {
         "description": "A saved Plan. Plans never change, so the response may be cached indefinitely.",
@@ -1070,6 +1228,99 @@
           }
         },
         "summary": "Get Corridor",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/plans/{plan_id}/rerun": {
+      "post": {
+        "description": "A new Plan for the same Trip with the latest forecasts.\n\n409 `scenario_plan_rerun` for a Scenario Plan, whose forecast is a recording.",
+        "operationId": "plans_api_plans_rerun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Rerun",
         "tags": [
           "plans"
         ]

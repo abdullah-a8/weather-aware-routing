@@ -73,7 +73,7 @@ async def test_a_snapshot_in_an_unknown_format_is_refused() -> None:
 async def test_rerunning_makes_a_new_plan_for_the_same_trip() -> None:
     original = await create_plan(LIVE_TRIP, _providers(), now=NOW)
 
-    rerun = await rerun_plan(original, _providers(), now=NOW)
+    rerun = await rerun_plan(original, _providers, now=NOW)
 
     assert rerun.id != original.id
     before, after = json.loads(plan_json(original)), json.loads(plan_json(rerun))
@@ -85,4 +85,4 @@ async def test_a_scenario_plan_cannot_be_rerun() -> None:
     scenario_plan = await create_scenario_plan("hurricane-francine-rain", now=NOW)
 
     with pytest.raises(ScenarioRerunError):
-        await rerun_plan(scenario_plan, _providers(), now=NOW)
+        await rerun_plan(scenario_plan, _providers, now=NOW)

@@ -130,6 +130,11 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
+# Providers
+# The app starts and tests run without a key; live routing and place search then answer 503.
+HERE_API_KEY: str = env.str("HERE_API_KEY", default="")
+
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 

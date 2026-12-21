@@ -1,11 +1,12 @@
+import itertools
 from datetime import UTC, datetime
 
 import httpx
 import pytest
 import respx
 
-from domain.geo import LatLng
-from domain.route import ProfilePoint
+from domain.geo import LatLng, haversine_mi
+from domain.route import ProfilePoint, Route
 from providers.errors import (
     ProviderAuthError,
     ProviderRateLimitedError,
@@ -157,3 +158,141 @@ async def test_bad_or_unreadable_answers_make_the_provider_unavailable(
 
     with pytest.raises(ProviderUnavailableError):
         await _routes(client)
+
+
+LARAMIE = LatLng(41.3114, -105.5911)
+RAWLINS = LatLng(41.7911, -107.2387)
+# Recorded detour responses, keyed by the via waypoint the provider aims for (2 d.p.).
+VIA_FIXTURES = {
+    "41.48,-106.45": "here_routes_laramie_rawlins_via_1.json",  # WY-130, too slow
+    "41.85,-106.26": "here_routes_laramie_rawlins_via_2.json",  # US-30 via Medicine Bow
+    "41.29,-106.54": "here_routes_laramie_rawlins_via_3.json",  # WY-130, too slow
+    "42.03,-106.16": "here_routes_laramie_rawlins_via_4.json",  # mostly the same as via_2
+}
+
+
+class _Towns:
+    def __init__(self, town: str | None) -> None:
+        self.town = town
+        self.asked: list[LatLng] = []
+
+    async def town_near(self, point: LatLng) -> str | None:
+        self.asked.append(point)
+        return self.town
+
+
+def _here_with_detours(main_fixture: str, seen: list[httpx.Request] | None = None) -> respx.Route:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request)
+        via = request.url.params.get("via")
+        if via is None:
+            return httpx.Response(200, json=load_fixture(main_fixture))
+        lat, lng = (float(v) for v in via.split(","))
+        return httpx.Response(200, json=load_fixture(VIA_FIXTURES[f"{lat:.2f},{lng:.2f}"]))
+
+    return respx.get(HERE_ROUTES_URL).mock(side_effect=answer)
+
+
+async def _laramie_to_rawlins(client: httpx.AsyncClient, towns: _Towns) -> list[Route]:
+    provider = HereRouteProvider(client, api_key="test-key", towns=towns, retry_backoff_s=0.0)
+    return list(
+        await provider.routes(LARAMIE, RAWLINS, gross_weight_lb=80_000, departure_utc=DEPARTURE)
+    )
+
+
+@respx.mock
+async def test_fewer_than_three_routes_are_topped_up_with_a_labelled_detour(
+    client: httpx.AsyncClient,
+) -> None:
+    requests: list[httpx.Request] = []
+    _here_with_detours("here_routes_laramie_rawlins_first_only.json", requests)
+    towns = _Towns("Medicine Bow, WY")
+
+    routes = await _laramie_to_rawlins(client, towns)
+
+    assert [(r.id, r.label, r.is_detour) for r in routes] == [
+        ("route-1", "via I-80 W", False),
+        ("route-2", "Detour via Medicine Bow, WY", True),
+    ]
+    assert routes[1].drive_profile[-1].drive_s == 8_115  # both sections, stitched
+    assert len(requests) == 5  # the main request and one per via waypoint
+    via_params = [r.url.params for r in requests if "via" in r.url.params]
+    assert all(p["alternatives"] == "0" for p in via_params)
+    # Labelled by where the detour strays farthest from the main route, near Medicine Bow.
+    assert len(towns.asked) == 1
+    assert haversine_mi(towns.asked[0], LatLng(41.86, -106.06)) < 3
+
+
+@respx.mock
+async def test_detours_overlapping_an_existing_route_are_dropped(
+    client: httpx.AsyncClient,
+) -> None:
+    _here_with_detours("here_routes_laramie_rawlins.json")
+
+    routes = await _laramie_to_rawlins(client, _Towns("Medicine Bow, WY"))
+
+    # HERE's own second route already takes US-30 via Medicine Bow; every detour either
+    # repeats it or is far too slow, so the Trip keeps two Routes rather than a near-copy.
+    assert [(r.label, r.is_detour) for r in routes] == [
+        ("via I-80 W", False),
+        ("via US-287 N", False),
+    ]
+
+
+@respx.mock
+async def test_stitched_sections_join_without_repeating_the_waypoint(
+    client: httpx.AsyncClient,
+) -> None:
+    _here_with_detours("here_routes_laramie_rawlins_first_only.json")
+
+    detour = (await _laramie_to_rawlins(client, _Towns(None)))[1]
+
+    assert all(a != b for a, b in itertools.pairwise(detour.polyline))
+    assert detour.drive_profile[-1].distance_mi == pytest.approx(203_669 / M_PER_MI)
+
+
+@respx.mock
+async def test_a_detour_without_a_nearby_town_is_named_by_its_road(
+    client: httpx.AsyncClient,
+) -> None:
+    _here_with_detours("here_routes_laramie_rawlins_first_only.json")
+
+    routes = await _laramie_to_rawlins(client, _Towns(None))
+
+    assert routes[1].label == "Detour via US-287 N"
+
+
+@respx.mock
+async def test_a_failed_detour_request_does_not_fail_the_trip(client: httpx.AsyncClient) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "via" in request.url.params:
+            return httpx.Response(200, json=load_fixture("here_routes_no_route_found.json"))
+        return httpx.Response(200, json=load_fixture("here_routes_laramie_rawlins_first_only.json"))
+
+    respx.get(HERE_ROUTES_URL).mock(side_effect=answer)
+
+    routes = await _laramie_to_rawlins(client, _Towns(None))
+
+    assert [r.label for r in routes] == ["via I-80 W"]
+
+
+class _BrokenTowns:
+    async def town_near(self, point: LatLng) -> str | None:
+        raise ProviderUnavailableError("HERE search", "down")
+
+
+@respx.mock
+async def test_a_failed_town_lookup_falls_back_to_the_road_name(
+    client: httpx.AsyncClient,
+) -> None:
+    _here_with_detours("here_routes_laramie_rawlins_first_only.json")
+    provider = HereRouteProvider(
+        client, api_key="test-key", towns=_BrokenTowns(), retry_backoff_s=0.0
+    )
+
+    routes = await provider.routes(
+        LARAMIE, RAWLINS, gross_weight_lb=80_000, departure_utc=DEPARTURE
+    )
+
+    assert routes[1].label == "Detour via US-287 N"

@@ -1,29 +1,42 @@
-"""HERE Routing v8 truck routes as domain Routes (ADR 0007)."""
+"""HERE Routing v8 truck routes as domain Routes, topped up with Detour Routes (ADR 0005, 0007)."""
 
+import asyncio
+import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Protocol
 
 import httpx
 from pydantic import ValidationError
 
 from domain.geo import LatLng
 from domain.route import Route
-from providers.errors import ProviderUnavailableError, RouteNotFoundError
+from providers.errors import ProviderError, ProviderUnavailableError, RouteNotFoundError
+from providers.here.detours import detour_waypoints, farthest_point, select_distinct
 from providers.here.parsing import ParsedRoute, parse_route
 from providers.here.schema import RoutesResponse
-from providers.http import get_json
+from providers.http import Params, get_json
+
+logger = logging.getLogger(__name__)
 
 HERE_ROUTES_URL = "https://router.hereapi.com/v8/routes"
 SERVICE = "HERE routing"
 KG_PER_LB = 0.45359237
+WANTED_ROUTES = 3
+
+
+class TownLookup(Protocol):
+    async def town_near(self, point: LatLng) -> str | None:
+        """A short place name ("Rawlins, WY") near ``point``, or ``None``."""
+        ...
 
 
 def _coordinates(point: LatLng) -> str:
     return f"{point.lat},{point.lng}"
 
 
-def _labels(routes: Sequence[ParsedRoute]) -> list[str]:
-    """ "via <road>" from each route's main road not already naming an earlier route."""
+def _road_labels(routes: Sequence[ParsedRoute]) -> list[str]:
+    """Labels like "via I-80 W": each route's main road not already naming an earlier one."""
     taken: list[str] = []
     for index, route in enumerate(routes):
         road = next((r for r in route.roads if f"via {r}" not in taken), None)
@@ -32,38 +45,31 @@ def _labels(routes: Sequence[ParsedRoute]) -> list[str]:
 
 
 class HereRouteProvider:
-    """``RouteProvider`` backed by HERE Routing v8 with ``transportMode=truck``."""
+    """``RouteProvider`` backed by HERE Routing v8 with ``transportMode=truck``.
+
+    Asks HERE for two alternatives; if fewer than three distinct Routes come back, routes
+    through points offset from the main Route's midpoint and keeps the distinct, sensible
+    results as Detour Routes named after the town they pass (via ``towns``).
+    """
 
     def __init__(
-        self, client: httpx.AsyncClient, api_key: str, *, retry_backoff_s: float = 0.5
+        self,
+        client: httpx.AsyncClient,
+        api_key: str,
+        *,
+        towns: TownLookup | None = None,
+        retry_backoff_s: float = 0.5,
     ) -> None:
         self._client = client
         self._api_key = api_key
+        self._towns = towns
         self._retry_backoff_s = retry_backoff_s
 
-    async def _fetch(
-        self,
-        origin: LatLng,
-        destination: LatLng,
-        *,
-        gross_weight_lb: int,
-        departure_utc: datetime,
-    ) -> list[ParsedRoute]:
-        params = {
-            "transportMode": "truck",
-            "origin": _coordinates(origin),
-            "destination": _coordinates(destination),
-            "departureTime": departure_utc.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "alternatives": "2",
-            "return": "polyline,summary",
-            "spans": "length,duration,routeNumbers,speedLimit",
-            "vehicle[grossWeight]": str(round(gross_weight_lb * KG_PER_LB)),
-            "apiKey": self._api_key,
-        }
+    async def _fetch(self, params: Params) -> list[ParsedRoute]:
         body = await get_json(
             self._client,
             HERE_ROUTES_URL,
-            params,
+            {**params, "apiKey": self._api_key},
             service=SERVICE,
             retry_backoff_s=self._retry_backoff_s,
         )
@@ -73,6 +79,33 @@ class HereRouteProvider:
         except ValidationError, ValueError:
             raise ProviderUnavailableError(SERVICE, "unreadable routes response") from None
 
+    async def _detour_through(self, trip: Params, via: LatLng) -> ParsedRoute | None:
+        try:
+            found = await self._fetch({**trip, "via": _coordinates(via), "alternatives": "0"})
+        except ProviderError as error:
+            logger.info("detour through %s skipped: %s", via, error)
+            return None
+        return found[0] if found else None
+
+    async def _detours(self, trip: Params, kept: Sequence[ParsedRoute]) -> list[ParsedRoute]:
+        waypoints = detour_waypoints(kept[0].polyline)
+        found = await asyncio.gather(*(self._detour_through(trip, w) for w in waypoints))
+        candidates = [route for route in found if route is not None]
+        return select_distinct(candidates, accepted=kept, limit=WANTED_ROUTES - len(kept))
+
+    async def _detour_label(
+        self, detour: ParsedRoute, main: ParsedRoute, taken: Sequence[str]
+    ) -> str:
+        town = None
+        if self._towns is not None:
+            try:
+                town = await self._towns.town_near(farthest_point(detour.polyline, main.polyline))
+            except ProviderError as error:
+                logger.info("detour town lookup failed: %s", error)
+        road = next((r for r in detour.roads if f"via {r}" not in taken), None)
+        place = town or road
+        return f"Detour via {place}" if place else "Detour Route"
+
     async def routes(
         self,
         origin: LatLng,
@@ -81,18 +114,38 @@ class HereRouteProvider:
         gross_weight_lb: int,
         departure_utc: datetime,
     ) -> Sequence[Route]:
-        parsed = await self._fetch(
-            origin, destination, gross_weight_lb=gross_weight_lb, departure_utc=departure_utc
-        )
-        if not parsed:
+        trip = {
+            "transportMode": "truck",
+            "origin": _coordinates(origin),
+            "destination": _coordinates(destination),
+            "departureTime": departure_utc.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "return": "polyline,summary",
+            "spans": "length,duration,routeNumbers,speedLimit",
+            "vehicle[grossWeight]": str(round(gross_weight_lb * KG_PER_LB)),
+        }
+        found = await self._fetch({**trip, "alternatives": "2"})
+        if not found:
             raise RouteNotFoundError(SERVICE, "no truck route between these places")
+        kept = select_distinct(found, limit=WANTED_ROUTES)
+        detours = await self._detours(trip, kept) if len(kept) < WANTED_ROUTES else []
+
+        labels = _road_labels(kept)
+        detour_labels = await asyncio.gather(
+            *(self._detour_label(d, kept[0], labels) for d in detours)
+        )
         return [
             Route(
                 id=f"route-{index}",
                 label=label,
-                is_detour=False,
+                is_detour=is_detour,
                 polyline=route.polyline,
                 drive_profile=route.drive_profile,
             )
-            for index, (route, label) in enumerate(zip(parsed, _labels(parsed), strict=True), 1)
+            for index, (route, label, is_detour) in enumerate(
+                [
+                    *((r, label, False) for r, label in zip(kept, labels, strict=True)),
+                    *((d, label, True) for d, label in zip(detours, detour_labels, strict=True)),
+                ],
+                start=1,
+            )
         ]

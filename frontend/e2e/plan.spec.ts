@@ -293,15 +293,11 @@ test("the map's ⓘ control credits every data source, with working links", asyn
 }) => {
 	const id = await createScenarioPlan(request, "wyoming-high-wind");
 	await openPlan(page, `/plan/${id}`);
-	// Loaded: the credits start collapsed, so a click now opens them.
-	await expect(page.locator(".maplibregl-map")).toHaveAttribute(
-		"data-routes-drawn",
-		"dark",
-	);
+	// Collapsed to the ⓘ until it is clicked.
+	await expect(page.getByRole("link", { name: "OpenFreeMap" })).toHaveCount(0);
+	await page.getByRole("button", { name: "Map credits" }).click();
 
-	await page.getByLabel("Toggle attribution").click();
-
-	const credits = page.locator(".maplibregl-ctrl-attrib");
+	const credits = page.getByRole("dialog", { name: "Map credits" });
 	for (const [name, href] of [
 		["Weather data by Open-Meteo.com", "https://open-meteo.com/"],
 		["Routes and places by HERE", "https://www.here.com/"],

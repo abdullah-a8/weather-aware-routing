@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaseMap } from "./base-map";
@@ -8,7 +9,7 @@ import { TooltipProvider } from "./ui/tooltip";
 /** The props BaseMap last gave the map. */
 const mapProps = vi.hoisted(() => ({
 	current: {} as {
-		attributionControl?: { compact?: boolean; customAttribution?: string };
+		attributionControl?: unknown;
 	},
 }));
 
@@ -48,43 +49,42 @@ describe("BaseMap", () => {
 		).toBeInTheDocument();
 	});
 
-	it("credits every data source, linked, in the map's compact attribution control", () => {
+	it("credits every data source behind an ⓘ in the control stack, collapsed until clicked", async () => {
 		renderMap();
+		// MapLibre's own control is off: the ⓘ here carries every credit.
+		expect(mapProps.current.attributionControl).toBe(false);
+		expect(screen.queryByRole("link")).not.toBeInTheDocument();
+		const controls = screen.getByTestId("map-controls");
+		const button = within(controls).getByRole("button", {
+			name: "Map credits",
+		});
+		expect(button).toHaveAttribute("aria-expanded", "false");
 
-		const { attributionControl } = mapProps.current;
-		expect(attributionControl?.compact).toBe(true);
-		const credits = document.createElement("div");
-		credits.innerHTML = attributionControl?.customAttribution ?? "";
-		const link = (name: string) => within(credits).getByRole("link", { name });
-		expect(link("Weather data by Open-Meteo.com")).toHaveAttribute(
-			"href",
-			"https://open-meteo.com/",
-		);
-		expect(link("Routes and places by HERE")).toHaveAttribute(
-			"href",
-			"https://www.here.com/",
-		);
-		expect(link("OpenFreeMap")).toHaveAttribute(
-			"href",
-			"https://openfreemap.org/",
-		);
-		expect(link("© OpenMapTiles")).toHaveAttribute(
-			"href",
-			"https://www.openmaptiles.org/",
-		);
-		expect(link("© OpenStreetMap contributors")).toHaveAttribute(
-			"href",
-			"https://www.openstreetmap.org/copyright",
-		);
+		await userEvent.hover(button);
+		expect(await screen.findByText("Map credits")).toBeVisible();
+		await userEvent.click(button);
+
+		const credits = await screen.findByRole("dialog", { name: "Map credits" });
 		const links = within(credits).getAllByRole("link");
 		// In this order, each opening in a new tab.
-		expect(links.map((a) => a.textContent)).toEqual([
-			"Weather data by Open-Meteo.com",
-			"Routes and places by HERE",
-			"OpenFreeMap",
-			"© OpenMapTiles",
-			"© OpenStreetMap contributors",
+		expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+			["Weather data by Open-Meteo.com", "https://open-meteo.com/"],
+			["Routes and places by HERE", "https://www.here.com/"],
+			["OpenFreeMap", "https://openfreemap.org/"],
+			["© OpenMapTiles", "https://www.openmaptiles.org/"],
+			[
+				"© OpenStreetMap contributors",
+				"https://www.openstreetmap.org/copyright",
+			],
 		]);
-		for (const a of links) expect(a).toHaveAttribute("target", "_blank");
+		for (const a of links) {
+			expect(a).toHaveAttribute("target", "_blank");
+			expect(a).toHaveAttribute("rel", "noreferrer");
+		}
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
 	});
 });

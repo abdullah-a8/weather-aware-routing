@@ -7,8 +7,8 @@ import {
 	FALLBACK_STYLES,
 	OPENFREEMAP_STYLES,
 	watchBasemap,
-	withoutSourceCredits,
 } from "./basemap";
+import { MapCredits } from "./map-credits";
 import { useAppTheme } from "./theme-provider";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -17,26 +17,6 @@ export const CONTINENTAL_US: [[number, number], [number, number]] = [
 	[-124.8, 24.5],
 	[-66.9, 49.4],
 ];
-
-const credit = (href: string, text: string) =>
-	`<a href="${href}" target="_blank" rel="noreferrer">${text}</a>`;
-
-/**
- * Every credit the data providers require, shown in the map's ⓘ control, one
- * per line. One string, so MapLibre keeps this order (it sorts separate
- * entries by length). The basemap's own credit is blanked
- * (withoutSourceCredits) so this list stands alone, on the fallback too.
- */
-const CREDITS = [
-	credit("https://open-meteo.com/", "Weather data by Open-Meteo.com"),
-	credit("https://www.here.com/", "Routes and places by HERE"),
-	credit("https://openfreemap.org/", "OpenFreeMap"),
-	credit("https://www.openmaptiles.org/", "© OpenMapTiles"),
-	credit(
-		"https://www.openstreetmap.org/copyright",
-		"© OpenStreetMap contributors",
-	),
-].join("");
 
 type Bounds = [[number, number], [number, number]];
 
@@ -66,12 +46,13 @@ export function BaseMap({
 				bounds={bounds}
 				fitBoundsOptions={{ padding: 24 }}
 				minZoom={2}
-				attributionControl={{ compact: true, customAttribution: CREDITS }}
-				transformStyle={withoutSourceCredits}
+				// The ⓘ in the control stack carries every credit (MapCredits).
+				attributionControl={false}
 				className="bg-muted"
 			>
 				<MapControls position="top-right" showZoom showCompass>
 					<ThemeToggle />
+					<MapCredits />
 				</MapControls>
 				<BasemapTidy />
 				<BasemapWatch basemap={basemap} onFail={() => setBasemap("fallback")} />
@@ -82,26 +63,18 @@ export function BaseMap({
 }
 
 /**
- * Starts the credits collapsed (they still open from the "i" button) so they
- * don't sit under map overlays, and quietly fills icons the OpenFreeMap
- * styles reference but don't ship, which would otherwise warn in the console.
+ * Quietly fills icons the OpenFreeMap styles reference but don't ship, which
+ * would otherwise warn in the console.
  */
 function BasemapTidy() {
 	const { map } = useMap();
 	useEffect(() => {
 		if (!map) return;
-		const collapse = () =>
-			map
-				.getContainer()
-				.querySelector(".maplibregl-ctrl-attrib")
-				?.classList.remove("maplibregl-compact-show");
 		map.setMissingStyleImageResolver((id) => {
 			if (!map.hasImage(id))
 				map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
 		});
-		map.once("load", collapse);
 		return () => {
-			map.off("load", collapse);
 			map.setMissingStyleImageResolver(null);
 		};
 	}, [map]);

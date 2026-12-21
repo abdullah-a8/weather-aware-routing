@@ -1,8 +1,4 @@
-import type {
-	Map as MapLibreMap,
-	SourceSpecification,
-	StyleSpecification,
-} from "maplibre-gl";
+import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import type { Theme } from "@/lib/risk";
 
 /** OpenFreeMap needs no key (CARTO's styles now do). */
@@ -37,26 +33,6 @@ export const FALLBACK_STYLES: Record<Theme, StyleSpecification> = {
 	dark: plainStyle("#1b1e22"),
 	light: plainStyle("#eef0ec"),
 };
-
-/**
- * Blanks the credit each basemap source gives itself (a source's own credit
- * wins over its TileJSON's), so the map's attribution control shows only the
- * app's list, which credits the basemap too, in one voice and without
- * repeats. A MapLibre `transformStyle`: it runs on every style, theme
- * switches included.
- */
-export function withoutSourceCredits(
-	_previous: StyleSpecification | undefined,
-	next: StyleSpecification,
-): StyleSpecification {
-	const sources = Object.fromEntries(
-		Object.entries(next.sources).map(([id, source]) => [
-			id,
-			{ ...source, attribution: "" } as SourceSpecification,
-		]),
-	);
-	return { ...next, sources };
-}
 
 /**
  * Calls `onFail` if the style now loading fails (a fetch error) or hasn't

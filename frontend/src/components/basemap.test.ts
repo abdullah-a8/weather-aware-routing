@@ -1,7 +1,7 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeMap } from "@/test/fake-map";
-import { FALLBACK_STYLES, watchBasemap, withoutSourceCredits } from "./basemap";
+import { FALLBACK_STYLES, watchBasemap } from "./basemap";
 
 let map: FakeMap;
 const asMap = () => map as unknown as MapLibreMap;
@@ -56,39 +56,5 @@ describe("FALLBACK_STYLES", () => {
 			expect(style.sprite).toBeUndefined();
 			expect(style.layers.map((layer) => layer.type)).toEqual(["background"]);
 		}
-	});
-});
-
-describe("withoutSourceCredits", () => {
-	it("blanks each source's own credit, which the map's control already carries", () => {
-		const style = withoutSourceCredits(undefined, {
-			version: 8,
-			sources: {
-				openmaptiles: {
-					type: "vector",
-					url: "https://tiles.openfreemap.org/planet",
-				},
-				ne2_shaded: {
-					type: "raster",
-					tiles: ["https://tiles.openfreemap.org/ne2sr/{z}/{x}/{y}.png"],
-					attribution: "Natural Earth",
-				},
-			},
-			layers: [],
-		});
-
-		expect(style.sources).toEqual({
-			openmaptiles: {
-				type: "vector",
-				url: "https://tiles.openfreemap.org/planet",
-				attribution: "",
-			},
-			ne2_shaded: {
-				type: "raster",
-				tiles: ["https://tiles.openfreemap.org/ne2sr/{z}/{x}/{y}.png"],
-				attribution: "",
-			},
-		});
-		expect(style.layers).toEqual([]);
 	});
 });

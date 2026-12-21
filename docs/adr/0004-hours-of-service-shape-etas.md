@@ -1,0 +1,3 @@
+# Hours of Service rest stops are part of every ETA by default
+
+The spec asks for weather at the truck's estimated arrival time, and a 900-mile trip cannot legally be driven without stopping. Continuous-driving ETAs would put late checkpoints hours too early, and so read the wrong forecast hour. With Hours of Service on (the default), ETAs include 30-minute breaks and 10-hour rests, placed exactly where each limit is reached on the Route. The driver is assumed to start fully rested, and the 70-hour cycle is ignored. The Recommendation's time tiebreak uses Trip Time. A toggle turns this off to give the spec's literal drive-time ETAs.

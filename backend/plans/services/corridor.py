@@ -1,19 +1,29 @@
 """The Corridor payload: each grid point's weather and Risk Level for Forecast Hours 0...48."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
 from domain.corridor import FORECAST_HOURS, CorridorFrame, corridor_frames
 from domain.forecast import HourlyForecast
 from domain.grid import CORRIDOR_STEP_DEG, GridCell
 from plans.schemas.corridor import CorridorCellOut, CorridorOut
+from plans.services.rounding import rain_value, snow_value, wind_value
+
+type _Rounder = Callable[[float | None, int], float | None]
 
 
-def _column(frames: Sequence[CorridorFrame], value: str, digits: int) -> list[float | None]:
+def _plain(value: float | None, digits: int) -> float | None:
+    return None if value is None else round(value, digits)
+
+
+def _column(
+    frames: Sequence[CorridorFrame], value: str, digits: int, rounder: _Rounder = _plain
+) -> list[float | None]:
+    """One variable for every Forecast Hour; Risk Factors are rounded within their band."""
     column: list[float | None] = []
     for frame in frames:
         reading: float | None = getattr(frame.conditions, value) if frame.conditions else None
-        column.append(None if reading is None else round(reading, digits))
+        column.append(rounder(reading, digits))
     return column
 
 
@@ -24,10 +34,10 @@ def _cell(
     return CorridorCellOut(
         lat=cell.centre.lat,
         lng=cell.centre.lng,
-        wind_mph=_column(frames, "wind_mph", 1),
+        wind_mph=_column(frames, "wind_mph", 1, wind_value),
         gust_mph=_column(frames, "gust_mph", 1),
-        rain_in_per_h=_column(frames, "rain_in_per_h", 2),
-        snow_in_per_h=_column(frames, "snow_in_per_h", 2),
+        rain_in_per_h=_column(frames, "rain_in_per_h", 2, rain_value),
+        snow_in_per_h=_column(frames, "snow_in_per_h", 2, snow_value),
         level=[None if f.level is None else int(f.level) for f in frames],
     )
 

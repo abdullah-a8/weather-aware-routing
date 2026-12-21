@@ -2,7 +2,8 @@
 
 Values are rounded for display only (everything was decided on unrounded numbers): miles
 and coverage to 0.01 mi, wind and temperature to 0.1, rain and snow to 0.001 in/h,
-coordinates to 5 decimals (about 1 m), durations to whole seconds.
+coordinates to 5 decimals (about 1 m), durations to whole seconds. Wind, rain and snow keep
+more digits where rounding would carry them across a Risk Level edge (``rounding``).
 """
 
 from collections.abc import Callable, Mapping
@@ -24,6 +25,7 @@ from plans.schemas.plan import (
     RouteSummaryOut,
 )
 from plans.services.geometry import DEFAULT_TOLERANCE_M, simplify
+from plans.services.rounding import rain_value, snow_value, wind_value
 
 type ZoneLookup = Callable[[LatLng], str]
 
@@ -54,10 +56,10 @@ def _checkpoint(evaluated: EvaluatedCheckpoint, zone_at: ZoneLookup) -> Checkpoi
         coverage_mi=round(checkpoint.coverage_mi, 2),
         eta_utc=checkpoint.eta_utc,
         time_zone=zone_at(checkpoint.location),
-        wind_mph=_opt(conditions.wind_mph, 1) if conditions else None,
+        wind_mph=wind_value(conditions.wind_mph, 1) if conditions else None,
         gust_mph=_opt(conditions.gust_mph, 1) if conditions else None,
-        rain_in_per_h=_opt(conditions.rain_in_per_h, 3) if conditions else None,
-        snow_in_per_h=_opt(conditions.snow_in_per_h, 3) if conditions else None,
+        rain_in_per_h=rain_value(conditions.rain_in_per_h, 3) if conditions else None,
+        snow_in_per_h=snow_value(conditions.snow_in_per_h, 3) if conditions else None,
         temperature_f=_opt(conditions.temperature_f, 1) if conditions else None,
         weather_code=conditions.weather_code if conditions else None,
         levels=FactorLevels(

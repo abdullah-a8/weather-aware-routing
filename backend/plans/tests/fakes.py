@@ -82,6 +82,8 @@ class FakeForecasts:
     error: Exception | None = None
     missing: Callable[[LatLng], bool] | None = None
     hours: int = 72
+    series: HourlyForecast | None = None
+    """The weather everywhere instead of calm."""
     calls: list[ForecastCall] = field(default_factory=list[ForecastCall])
 
     async def hourly_forecasts(
@@ -91,7 +93,5 @@ class FakeForecasts:
         if self.error is not None:
             raise self.error
         missing = self.missing
-        return [
-            None if missing is not None and missing(p) else calm_series(hours=self.hours)
-            for p in locations
-        ]
+        series = self.series or calm_series(hours=self.hours)
+        return [None if missing is not None and missing(p) else series for p in locations]

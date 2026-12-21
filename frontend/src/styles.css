@@ -21,6 +21,12 @@ body {
 }
 
 @theme inline {
+  --color-risk-low: var(--risk-low);
+  --color-risk-moderate: var(--risk-moderate);
+  --color-risk-high: var(--risk-high);
+  --color-risk-severe: var(--risk-severe);
+  --color-risk-no-travel: var(--risk-no-travel);
+  --color-risk-unknown: var(--risk-unknown);
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -96,6 +102,13 @@ body {
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Risk scale: keep in sync with src/lib/risk.ts (a test enforces it). */
+  --risk-low: #008cba;
+  --risk-moderate: #e3b831;
+  --risk-high: #e57c20;
+  --risk-severe: #cc3526;
+  --risk-no-travel: #8a1586;
+  --risk-unknown: #b5b7ba;
 }
 
 .dark {
@@ -130,6 +143,12 @@ body {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --risk-low: #52c1e1;
+  --risk-moderate: #f2dd5a;
+  --risk-high: #f59740;
+  --risk-severe: #ed4c3a;
+  --risk-no-travel: #b334ad;
+  --risk-unknown: #5c5e60;
 }
 
 @layer base {

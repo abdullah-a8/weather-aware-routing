@@ -31,12 +31,39 @@ export class FakeMap {
 	paint = new Map<string, Record<string, unknown>>();
 	listeners: { type: string; layer?: string; listener: Listener }[] = [];
 	canvas = { style: { cursor: "" } };
+	/** What floats over the map, as MapLayout's page would hold it (see `floatOver`). */
+	page: { querySelector: (selector: string) => unknown } | null = null;
 	container = {
 		clientHeight: 800,
 		clientWidth: 1000,
 		querySelector: () => null,
 		dataset: {} as Record<string, string | undefined>,
+		getBoundingClientRect: () => ({
+			left: 0,
+			top: 0,
+			right: this.container.clientWidth,
+			bottom: this.container.clientHeight,
+		}),
+		closest: () => this.page,
 	};
+
+	/**
+	 * Floats the panel column (its right edge, in px) and the forecast bar
+	 * (its top edge) over the map, as MapLayout does from tablets up.
+	 */
+	floatOver({ panelRight, barTop }: { panelRight?: number; barTop?: number }) {
+		const rect = (box: Partial<DOMRect>) => ({
+			getBoundingClientRect: () => box,
+		});
+		this.page = {
+			querySelector: (selector: string) =>
+				selector === "[data-floating-panel]" && panelRight !== undefined
+					? rect({ right: panelRight })
+					: selector === "[data-forecast-bar]" && barTop !== undefined
+						? rect({ top: barTop })
+						: null,
+		};
+	}
 	zoom = 5;
 	easeTo = vi.fn();
 	fitBounds = vi.fn();

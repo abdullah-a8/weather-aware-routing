@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { BaseMap, CONTINENTAL_US } from "@/components/base-map";
+import { mapCovers } from "@/components/map-sheet";
 import {
 	MapMarker,
 	MarkerContent,
@@ -74,7 +75,8 @@ function FitToPlaces({ origin, destination }: TripMapProps) {
 		const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
 			.matches;
 		const duration = animate ? 900 : 0;
-		// On phones the bottom sheet covers the lower part of the map.
+		// On phones the bottom sheet covers the lower part of the map; from
+		// tablets up the panel floats over its left.
 		const padding = window.matchMedia(MOBILE).matches
 			? {
 					top: 56,
@@ -82,7 +84,12 @@ function FitToPlaces({ origin, destination }: TripMapProps) {
 					left: 48,
 					bottom: map.getContainer().clientHeight * SHEET_SHARE + 12,
 				}
-			: { top: 80, right: 104, bottom: 80, left: 80 };
+			: {
+					top: 80,
+					right: 104,
+					bottom: 80,
+					left: mapCovers(map.getContainer()).left + 80,
+				};
 
 		if (places.length === 2) {
 			const lngs = places.map((p) => p.lng);

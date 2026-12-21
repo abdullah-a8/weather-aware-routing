@@ -127,7 +127,8 @@ describe("RouteLayers", () => {
 		);
 	});
 
-	it("highlights a hovered Checkpoint, and flies to a pinned one", () => {
+	it("highlights a hovered Checkpoint, and flies to a pinned one, centred beside the floating panel", () => {
+		map.floatOver({ panelRight: 396, barTop: 690 });
 		render(
 			withStore(
 				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
@@ -147,6 +148,7 @@ describe("RouteLayers", () => {
 		expect(map.easeTo).toHaveBeenCalledWith(
 			expect.objectContaining({
 				center: [I70.checkpoints[3].lng, I70.checkpoints[3].lat],
+				padding: { top: 72, right: 72, bottom: 134, left: 460 },
 			}),
 		);
 
@@ -364,14 +366,28 @@ describe("FitToRoutes", () => {
 		expect(bottoms).toEqual([600, 216, 600]);
 	});
 
-	it("leaves a tablet's narrow map room for the endpoint labels and the two-row forecast controls", () => {
-		map.container.clientWidth = 368;
+	it("frames them in the map left beside the floating panel and above the forecast bar", () => {
+		map.container.clientWidth = 1024;
+		map.container.clientHeight = 768;
+		map.floatOver({ panelRight: 396, barTop: 648 });
+		render(withStore(<FitToRoutes plan={PLAN} />));
+
+		// Half an endpoint label clear of each, more under the zoom buttons.
+		expect(map.fitBounds.mock.calls[0][1].padding).toEqual({
+			top: 72,
+			right: 72,
+			bottom: 144,
+			left: 460,
+		});
+	});
+
+	it("keeps a plain margin where nothing floats over the map", () => {
 		render(withStore(<FitToRoutes plan={PLAN} />));
 
 		expect(map.fitBounds.mock.calls[0][1].padding).toEqual({
 			top: 72,
 			right: 72,
-			bottom: 190,
+			bottom: 72,
 			left: 72,
 		});
 	});

@@ -1,0 +1,46 @@
+import { render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeMap } from "@/test/fake-map";
+import { TripMap } from "./trip-map";
+
+const context = vi.hoisted(() => ({
+	value: null as unknown as Record<string, unknown>,
+}));
+vi.mock("@/components/ui/map", async () => ({
+	...(await import("@/test/map-mock")),
+	useMap: () => context.value,
+}));
+
+const DENVER = { label: "Denver, CO", lat: 39.74, lng: -104.99 };
+const SLC = { label: "Salt Lake City, UT", lat: 40.76, lng: -111.89 };
+let map: FakeMap;
+
+beforeEach(() => {
+	map = new FakeMap();
+	context.value = { map, isLoaded: true, resolvedTheme: "dark" };
+	vi.stubGlobal(
+		"matchMedia",
+		vi.fn(() => ({ matches: false })),
+	);
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe("TripMap", () => {
+	it("frames the Origin and Destination in the map left beside the floating panel", () => {
+		map.floatOver({ panelRight: 396 });
+		render(<TripMap origin={DENVER} destination={SLC} />);
+
+		expect(map.fitBounds).toHaveBeenCalledWith(
+			[
+				[-111.89, 39.74],
+				[-104.99, 40.76],
+			],
+			expect.objectContaining({
+				padding: { top: 80, right: 104, bottom: 80, left: 476 },
+			}),
+		);
+	});
+});

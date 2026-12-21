@@ -302,10 +302,32 @@ test("an unknown Plan link says it was not found", async ({ page }) => {
 	await expect(page.getByRole("link", { name: "Plan a trip" })).toBeVisible();
 });
 
+/**
+ * The endpoint labels sit in the map left in view: inside the map, right of
+ * the floating panel and above the forecast bar.
+ */
+async function expectEndpointsInView(page: Page) {
+	const map = page.locator(".maplibregl-map");
+	const bounds = await map.boundingBox();
+	const panel = await page.locator("[data-floating-panel]").boundingBox();
+	const bar = await page
+		.getByRole("group", { name: "Forecast controls" })
+		.boundingBox();
+	if (!bounds || !panel || !bar) throw new Error("the map is not laid out");
+	for (const place of ["Denver, CO", "Salt Lake City, UT"]) {
+		const box = await map.getByText(place, { exact: true }).boundingBox();
+		if (!box) throw new Error(`${place} is not laid out`);
+		expect(box.x).toBeGreaterThanOrEqual(panel.x + panel.width);
+		expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+		expect(box.y).toBeGreaterThanOrEqual(bounds.y);
+		expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+	}
+}
+
 test.describe("on a 768 × 1024 tablet", () => {
 	test.use({ viewport: { width: 768, height: 1024 } });
 
-	test("the Forecast Hour label is whole and the endpoint labels sit inside the map", async ({
+	test("the Forecast Hour label is whole and the endpoint labels sit in the map beside the panel", async ({
 		page,
 		request,
 	}) => {
@@ -319,14 +341,44 @@ test.describe("on a 768 × 1024 tablet", () => {
 		expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
 			true,
 		);
+		// The bar spans the bottom here; the panel stops above it.
+		const panel = await page.locator("[data-floating-panel]").boundingBox();
+		const bar = await page
+			.getByRole("group", { name: "Forecast controls" })
+			.boundingBox();
+		if (!panel || !bar) throw new Error("not laid out");
+		expect(panel.y + panel.height).toBeLessThanOrEqual(bar.y);
 
-		const bounds = await map.boundingBox();
-		if (!bounds) throw new Error("the map is not laid out");
-		for (const place of ["Denver, CO", "Salt Lake City, UT"]) {
-			const box = await map.getByText(place, { exact: true }).boundingBox();
-			if (!box) throw new Error(`${place} is not laid out`);
-			expect(box.x).toBeGreaterThanOrEqual(bounds.x);
-			expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
-		}
+		await expectEndpointsInView(page);
 	});
 });
+
+for (const [width, height] of [
+	[1024, 768],
+	[1440, 900],
+]) {
+	test.describe(`on a ${width} × ${height} screen`, () => {
+		test.use({ viewport: { width, height } });
+
+		test("the forecast bar starts beside the panel and the endpoint labels sit in the map left in view", async ({
+			page,
+			request,
+		}) => {
+			const id = await createScenarioPlan(request, "wyoming-high-wind");
+			await openPlan(page, `/plan/${id}`);
+			await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+				"data-routes-drawn",
+				"dark",
+			);
+
+			const panel = await page.locator("[data-floating-panel]").boundingBox();
+			const bar = await page
+				.getByRole("group", { name: "Forecast controls" })
+				.boundingBox();
+			if (!panel || !bar) throw new Error("not laid out");
+			expect(bar.x).toBeGreaterThanOrEqual(panel.x + panel.width);
+
+			await expectEndpointsInView(page);
+		});
+	});
+}

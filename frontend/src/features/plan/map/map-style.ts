@@ -1,5 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { SheetState } from "@/components/map-sheet";
+import { mapCovers, type SheetState } from "@/components/map-sheet";
 import type { Theme } from "@/lib/risk";
 
 /** One GeoJSON source per concern, each with its own layers. */
@@ -62,10 +62,18 @@ export function isPhone(): boolean {
 	return window.matchMedia(MOBILE).matches;
 }
 
+/** Room for half an endpoint label beside the panel (labels centre on their point). */
+const LABEL_CLEARANCE = 64;
+/** Above the forecast bar: endpoint labels sit above their point. */
+const BAR_CLEARANCE = 24;
+/** Where nothing floats over that edge; on the right, clear of the zoom buttons too. */
+const MARGIN = 72;
+
 /**
- * Room to leave around fitted content: the forecast controls along the
- * bottom, the legend top-left, the zoom buttons top-right, and on phones the
- * bottom sheet.
+ * Room to leave around fitted content: on phones the bottom sheet and the
+ * forecast controls above it; from tablets up, the floating panel on the
+ * left and the forecast bar along the bottom, as far as each reaches into
+ * the map, and the map controls top-right.
  */
 export function mapPadding(map: MapLibreMap, sheet: SheetState = "open") {
 	if (isPhone()) {
@@ -75,8 +83,11 @@ export function mapPadding(map: MapLibreMap, sheet: SheetState = "open") {
 				: SHEET_PEEK_PX;
 		return { top: 56, right: 48, left: 24, bottom: covered + 104 };
 	}
-	// Side margins wide enough for half an endpoint label. A narrow map
-	// (tablets) has its forecast controls in two rows.
-	const narrow = map.getContainer().clientWidth < 700;
-	return { top: 72, right: 72, bottom: narrow ? 190 : 150, left: 72 };
+	const covers = mapCovers(map.getContainer());
+	return {
+		top: MARGIN,
+		right: MARGIN,
+		bottom: covers.bottom ? covers.bottom + BAR_CLEARANCE : MARGIN,
+		left: covers.left ? covers.left + LABEL_CLEARANCE : MARGIN,
+	};
 }

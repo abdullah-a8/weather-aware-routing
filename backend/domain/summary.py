@@ -23,12 +23,6 @@ class RouteSummary:
     unknown_mi: float
     average_risk: float | None
 
-    def miles_at(self, level: RiskLevel) -> float:
-        """Risk Miles at ``level``."""
-        return (self.low_mi, self.moderate_mi, self.high_mi, self.severe_mi, self.no_travel_mi)[
-            level
-        ]
-
 
 def summarize(
     coverage_levels: Iterable[tuple[float, RiskLevel | None]],

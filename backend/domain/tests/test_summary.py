@@ -68,15 +68,3 @@ def test_a_route_with_no_known_weather_has_no_average_risk() -> None:
 
     assert summary.average_risk is None
     assert summary.unknown_mi == 40.0
-
-
-def test_miles_at_a_level_reads_the_matching_total() -> None:
-    summary = summarize(
-        [(float(level.value + 1), level) for level in RiskLevel],
-        distance_mi=15.0,
-        drive_s=1.0,
-        trip_s=1.0,
-        arrival_utc=ARRIVAL,
-    )
-
-    assert [summary.miles_at(level) for level in RiskLevel] == [1.0, 2.0, 3.0, 4.0, 5.0]

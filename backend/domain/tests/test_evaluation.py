@@ -177,3 +177,28 @@ def test_evaluating_several_routes_attaches_the_recommendation() -> None:
     assert plan.recommendation.route_id == "calm"
     assert plan.recommendation.deciding_criterion is Criterion.NO_TRAVEL_MILES
     assert plan.recommendation.no_safe_route is False
+
+
+def test_an_eta_a_fraction_of_a_second_past_the_hour_reads_the_next_hours_rain() -> None:
+    # Arrival 01:00:00.400 lies in the hour ending 02:00, which carries the heavy rain.
+    route = Route(
+        id="a",
+        label="Route a",
+        is_detour=False,
+        polyline=(LatLng(40.0, -100.0), LatLng(40.0 + 10.0 / MI_PER_DEGREE_LAT, -100.0)),
+        drive_profile=(ProfilePoint(0.0, 0.0), ProfilePoint(10.0, H + 0.4)),
+    )
+    rain = HourlyForecast(
+        hours_utc=tuple(DEPART + timedelta(hours=i) for i in range(3)),
+        wind_mph=(5.0,) * 3,
+        gust_mph=(None,) * 3,
+        rain_in_per_h=(0.0, 0.0, 0.3),
+        snow_in_per_h=(0.0,) * 3,
+        temperature_f=(None,) * 3,
+        weather_code=(None,) * 3,
+    )
+
+    arrival = evaluate_route(route, _trip(), lambda _: rain).checkpoints[-1]
+
+    assert arrival.checkpoint.eta_utc == DEPART + timedelta(hours=1, milliseconds=400)
+    assert arrival.level is RiskLevel.HIGH

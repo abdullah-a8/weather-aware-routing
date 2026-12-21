@@ -101,8 +101,9 @@ def schedule_route(route: Route, trip: TripParameters) -> ScheduledRoute:
     drive = schedule_drive(geometry.total_drive_s, hours_of_service=trip.hours_of_service)
 
     def moment(elapsed_s: float) -> datetime:
-        # Whole seconds: float noise must not tip an ETA on an hour stamp into the next hour.
-        return trip.departure_utc + timedelta(seconds=round(elapsed_s))
+        # To the millisecond: float noise (far smaller) must not tip an ETA on an hour stamp
+        # into the next hour, while a real fraction of a second past it still does.
+        return trip.departure_utc + timedelta(seconds=round(elapsed_s, 3))
 
     checkpoints = tuple(
         ScheduledCheckpoint(

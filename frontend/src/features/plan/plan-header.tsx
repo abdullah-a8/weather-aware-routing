@@ -21,7 +21,7 @@ import { formatZonedDateTime } from "@/lib/time";
 /**
  * The Trip this Plan answers, when its forecast is from (when it was fetched;
  * for older Plans, when the Plan was built; for a Scenario, the recorded
- * date), and what to do next.
+ * date; or that there was none), and what to do next.
  */
 export function PlanHeader({ plan }: { plan: Plan }) {
 	const { trip, scenario } = plan;
@@ -100,19 +100,42 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 					</span>
 				</p>
 			) : (
-				<p className="text-xs text-muted-foreground">
-					Forecast from{" "}
-					<span className="text-foreground">
-						{formatZonedDateTime(
-							plan.forecast_fetched_at ?? plan.created_at,
-							browserZone(),
-						)}
-					</span>
-				</p>
+				<ForecastDate plan={plan} />
 			)}
 
 			<PlanActions plan={plan} />
 		</header>
+	);
+}
+
+/**
+ * When a live Plan's forecast is from. A Plan built with no forecast at all
+ * says so rather than dating a forecast it never had.
+ */
+function ForecastDate({ plan }: { plan: Plan }) {
+	if (
+		plan.forecast_fetched_at === null &&
+		plan.forecast_status === "unavailable"
+	) {
+		return (
+			<p className="text-xs text-muted-foreground">
+				No forecast was available when this Plan was built,{" "}
+				<span className="text-foreground">
+					{formatZonedDateTime(plan.created_at, browserZone())}
+				</span>
+			</p>
+		);
+	}
+	return (
+		<p className="text-xs text-muted-foreground">
+			Forecast from{" "}
+			<span className="text-foreground">
+				{formatZonedDateTime(
+					plan.forecast_fetched_at ?? plan.created_at,
+					browserZone(),
+				)}
+			</span>
+		</p>
 	);
 }
 

@@ -3,18 +3,26 @@
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
 from plans.models import Plan
+from plans.schemas.plan import ForecastStatus
 from plans.services.building import PlanProviders, create_plan
 from plans.services.forecast_cache import CachingForecastProvider
 from plans.services.plans import find_plan, plan_json, plan_payload
 from plans.services.scenario_plans import create_scenario_plan
-from plans.tests.fakes import LIVE_TRIP, NOW, FakeForecasts, FakeRoutes
+from plans.tests.fakes import (
+    DEPARTURE_UTC,
+    LIVE_TRIP,
+    NOW,
+    FakeForecasts,
+    FakeRoutes,
+    calm_series,
+)
 from providers.errors import ProviderUnavailableError
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -45,6 +53,30 @@ async def test_a_plan_is_as_old_as_the_oldest_forecast_it_used() -> None:
     payload = plan_payload(plan)
     assert payload.forecast_fetched_at == OLDER  # Denver's end of the Route, west of 100°W
     assert payload.created_at == NOW
+
+
+@dataclass
+class _StaleWestForecasts(FakeForecasts):
+    """Calm weather east of 100°W fetched at ``NEWER``; west of it, a series fetched at
+    ``OLDER`` that ended days before the Departure Time, so it gives no usable weather."""
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> list[HourlyForecast | None]:
+        self.calls.append((list(locations), start_utc, end_utc))
+        long_gone = replace(calm_series(DEPARTURE_UTC - timedelta(days=10)), fetched_at=OLDER)
+        current = replace(calm_series(), fetched_at=NEWER)
+        return [long_gone if p.lng < -100 else current for p in locations]
+
+
+async def test_a_forecast_that_gave_no_usable_weather_does_not_date_the_plan() -> None:
+    plan = await create_plan(
+        LIVE_TRIP, PlanProviders(routes=FakeRoutes(), forecasts=_StaleWestForecasts()), now=NOW
+    )
+
+    payload = plan_payload(plan)
+    assert payload.forecast_status is ForecastStatus.PARTIAL  # Denver's end is Unknown
+    assert payload.forecast_fetched_at == NEWER
 
 
 class _Clock:

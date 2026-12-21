@@ -273,6 +273,23 @@ describe("Plan view", () => {
 				"Forecast from Mon 21 Dec, 10:30 AM UTC",
 			);
 		});
+
+		it("says no forecast was available instead of dating one the Plan never had", async () => {
+			await served({
+				...LIVE,
+				id: "outage",
+				created_at: "2026-12-21T10:30:00Z",
+				forecast_fetched_at: null,
+				forecast_status: "unavailable",
+			});
+
+			expect(
+				await screen.findByText(/^No forecast was available/),
+			).toHaveTextContent(
+				"No forecast was available when this Plan was built, Mon 21 Dec, 10:30 AM UTC",
+			);
+			expect(screen.queryByText(/^Forecast from/)).not.toBeInTheDocument();
+		});
 	});
 
 	it("has no forecast warning when every Checkpoint has a forecast", async () => {

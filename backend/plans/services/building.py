@@ -12,7 +12,7 @@ each Route and the rest left Unknown, with no new Corridor locations.
 
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -62,10 +62,9 @@ class _Forecasts:
     def at(self, point: LatLng) -> HourlyForecast | None:
         return self.by_cell.get(snap(point, FORECAST_STEP_DEG).id)
 
-    @property
-    def oldest_fetch(self) -> datetime | None:
-        """When the oldest of these forecasts was fetched; ``None`` if none says."""
-        times = [f.fetched_at for f in self.by_cell.values() if f and f.fetched_at]
+    def oldest_fetch(self, used: Iterable[LatLng]) -> datetime | None:
+        """When the oldest forecast of the ``used`` places was fetched; ``None`` if none says."""
+        times = [f.fetched_at for f in map(self.at, used) if f and f.fetched_at]
         return min(times, default=None)
 
 
@@ -211,24 +210,34 @@ def _snapshots(
 ) -> tuple[str, str]:
     """The Plan and Corridor payloads as JSON, evaluated against ``forecasts``."""
     evaluation = evaluate_routes(build.routes, build.parameters, forecasts.at)
-    plan = PlanOut(
-        id=plan_id,
-        created_at=build.now,
-        # A Scenario's forecast date is its scenario label's; its replay time means nothing.
-        forecast_fetched_at=None if build.scenario else forecasts.oldest_fetch,
-        trip=_trip_out(build.trip, build.departure, build.zone),
-        scenario=build.scenario,
-        forecast_status=_forecast_status(evaluation),
-        no_safe_route=evaluation.recommendation.no_safe_route,
-        recommendation=recommendation_out(evaluation),
-        routes=routes_out(evaluation, time_zone_at),
-    )
     corridor_payload = corridor_out(
         plan_id,
         [(cell, forecasts.at(cell.centre)) for cell in needs.corridor],
         step_deg=needs.corridor_step_deg,
         departure_utc=build.departure,
         load_weight_lb=build.trip.load_weight_lb,
+    )
+    # Only forecasts that gave weather date the Plan: a known Checkpoint, or a Corridor point
+    # with a Risk Level in some Forecast Hour.
+    used = [
+        *(c.checkpoint.location for r in evaluation.routes for c in r.checkpoints if c.risk),
+        *(
+            cell.centre
+            for cell, out in zip(needs.corridor, corridor_payload.cells, strict=True)
+            if any(level is not None for level in out.level)
+        ),
+    ]
+    plan = PlanOut(
+        id=plan_id,
+        created_at=build.now,
+        # A Scenario's forecast date is its scenario label's; its replay time means nothing.
+        forecast_fetched_at=None if build.scenario else forecasts.oldest_fetch(used),
+        trip=_trip_out(build.trip, build.departure, build.zone),
+        scenario=build.scenario,
+        forecast_status=_forecast_status(evaluation),
+        no_safe_route=evaluation.recommendation.no_safe_route,
+        recommendation=recommendation_out(evaluation),
+        routes=routes_out(evaluation, time_zone_at),
     )
     return plan.model_dump_json(), corridor_payload.model_dump_json()
 

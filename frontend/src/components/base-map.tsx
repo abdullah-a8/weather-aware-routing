@@ -1,13 +1,13 @@
 import { MapIcon } from "lucide-react";
-import { Component, type ReactNode, useEffect } from "react";
+import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { MapControls, Map as MapView, useMap } from "@/components/ui/map";
+import {
+	BASEMAP_TIMEOUT_MS,
+	FALLBACK_STYLES,
+	OPENFREEMAP_STYLES,
+	watchBasemap,
+} from "./basemap";
 import { useAppTheme } from "./theme-provider";
-
-/** OpenFreeMap needs no key (CARTO's styles now do). */
-export const OPENFREEMAP_STYLES = {
-	dark: "https://tiles.openfreemap.org/styles/dark",
-	light: "https://tiles.openfreemap.org/styles/positron",
-} as const;
 
 /** The lower 48 as [[west, south], [east, north]]. */
 export const CONTINENTAL_US: [[number, number], [number, number]] = [
@@ -22,9 +22,13 @@ const CREDITS =
 
 type Bounds = [[number, number], [number, number]];
 
+type Basemap = "openfreemap" | "fallback";
+
 /**
  * The themed basemap every screen draws on. Children are map layers/markers.
- * `bounds` is the first view (the lower 48 unless given).
+ * `bounds` is the first view (the lower 48 unless given). If OpenFreeMap's
+ * style can't be loaded, the map carries on over a plain background and says
+ * so, so the Routes and the heatmap never wait on it.
  */
 export function BaseMap({
 	children,
@@ -34,12 +38,13 @@ export function BaseMap({
 	bounds?: Bounds;
 }) {
 	const { theme } = useAppTheme();
+	const [basemap, setBasemap] = useState<Basemap>("openfreemap");
 
 	return (
 		<MapErrorBoundary>
 			<MapView
 				theme={theme}
-				styles={OPENFREEMAP_STYLES}
+				styles={basemap === "fallback" ? FALLBACK_STYLES : OPENFREEMAP_STYLES}
 				bounds={bounds}
 				fitBoundsOptions={{ padding: 24 }}
 				minZoom={2}
@@ -48,6 +53,7 @@ export function BaseMap({
 			>
 				<MapControls position="top-right" showZoom showCompass />
 				<BasemapTidy />
+				<BasemapWatch basemap={basemap} onFail={() => setBasemap("fallback")} />
 				{children}
 			</MapView>
 		</MapErrorBoundary>
@@ -79,6 +85,45 @@ function BasemapTidy() {
 		};
 	}, [map]);
 	return null;
+}
+
+/**
+ * Watches each basemap style while it loads (the first one, and each theme
+ * switch) and falls back when it fails; marks the map container with the
+ * basemap in use (`data-basemap`), and shows a small notice on the fallback.
+ */
+function BasemapWatch({
+	basemap,
+	onFail,
+}: {
+	basemap: Basemap;
+	onFail: () => void;
+}) {
+	const { map, isLoaded } = useMap();
+	const failed = useRef(onFail);
+	failed.current = onFail;
+
+	// Not loaded: the first style, or a theme switch's, is on its way.
+	useEffect(() => {
+		if (!map || isLoaded || basemap === "fallback") return;
+		return watchBasemap(map, () => failed.current(), BASEMAP_TIMEOUT_MS);
+	}, [map, isLoaded, basemap]);
+
+	useEffect(() => {
+		if (!map) return;
+		const { dataset } = map.getContainer();
+		dataset.basemap = basemap;
+		return () => {
+			delete dataset.basemap;
+		};
+	}, [map, basemap]);
+
+	if (basemap !== "fallback") return null;
+	return (
+		<output className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full border bg-background/92 px-3 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur-md">
+			Basemap unavailable — showing routes without it
+		</output>
+	);
 }
 
 class MapErrorBoundary extends Component<

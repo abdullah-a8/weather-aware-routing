@@ -1,26 +1,15 @@
 node_modules
-.DS_Store
 dist
-dist-ssr
 *.local
 .env
-.nitro
+.DS_Store
+# TanStack Router plugin scratch files
 .tanstack
-.wrangler
-.output
-.vinxi
-__unconfig*
-todos.json
 
-# Playwright
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
-/playwright/.auth/
-
-# Local tooling output
+# Test and tooling output
 coverage
-playwright-report
 test-results
+playwright-report
+blob-report
+playwright/.cache
 .pnpm-store

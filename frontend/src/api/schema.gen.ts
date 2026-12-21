@@ -34,7 +34,7 @@ export interface paths {
         /**
          * Suggest
          * @description US towns and addresses matching `q`. Under three characters (after trimming) the
-         *     answer is empty and nothing is looked up. 60 searches a minute per client.
+         *     answer is empty and nothing is looked up. 60 searches a minute per client by default.
          */
         get: operations["plans_api_places_suggest"];
         put?: never;
@@ -59,7 +59,7 @@ export interface paths {
          * @description Evaluate a Trip against live HERE routes and Open-Meteo forecasts and save the Plan.
          *
          *     422 `validation_error` names the field to fix; 422 `no_route_found`; 429 `rate_limited`
-         *     (10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A
+         *     (by default 10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A
          *     forecast outage still answers 201, with Unknown Checkpoints and `forecast_status`.
          */
         post: operations["plans_api_plans_create"];
@@ -120,7 +120,8 @@ export interface paths {
         put?: never;
         /**
          * Rerun
-         * @description A new Plan for the same Trip with the latest forecasts.
+         * @description A new Plan for the same Trip with the latest forecasts, fetched anew (never from the
+         *     forecast cache).
          *
          *     409 `scenario_plan_rerun` for a Scenario Plan, whose forecast is a recording.
          */
@@ -287,7 +288,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "validation_error" | "bad_request" | "not_found" | "scenario_plan_rerun" | "rate_limited" | "no_route_found" | "routing_unavailable" | "place_search_unavailable" | "forecast_busy" | "internal_error";
+        ErrorCode: "validation_error" | "bad_request" | "not_found" | "method_not_allowed" | "scenario_plan_rerun" | "rate_limited" | "no_route_found" | "routing_unavailable" | "place_search_unavailable" | "forecast_busy" | "internal_error";
         /** ErrorOut */
         ErrorOut: {
             code: components["schemas"]["ErrorCode"];
@@ -305,8 +306,9 @@ export interface components {
         };
         /**
          * ForecastStatus
-         * @description Whether every forecast the Plan needed could be fetched (``partial``/``unavailable``
-         *     mean some or all Checkpoints are Unknown because of a forecast outage).
+         * @description Whether the Checkpoints got their weather: ``complete`` when none is Unknown,
+         *     ``unavailable`` when all are, ``partial`` otherwise (a forecast outage, or ETAs beyond
+         *     the forecast range).
          * @enum {string}
          */
         ForecastStatus: "complete" | "partial" | "unavailable";
@@ -347,7 +349,10 @@ export interface components {
             /** Lng */
             lng: number;
         };
-        /** PlanIn */
+        /**
+         * PlanIn
+         * @description A live Trip. Scenarios are replayed through `POST /scenarios/{slug}/plans` only.
+         */
         PlanIn: {
             departure_time: components["schemas"]["LocalMinute"];
             destination: components["schemas"]["PlaceIn"];

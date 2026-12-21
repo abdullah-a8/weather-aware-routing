@@ -1,7 +1,7 @@
 import pytest
 
 from domain.geo import LatLng
-from providers.here.polyline import decode_polyline
+from providers.here.polyline import decode_polyline, encode_polyline
 
 
 def test_decodes_the_reference_vector_from_the_here_specification() -> None:
@@ -26,3 +26,9 @@ def test_drops_a_third_dimension() -> None:
 def test_rejects_garbage() -> None:
     with pytest.raises(ValueError, match="polyline"):
         decode_polyline("!!!")
+
+
+def test_encoding_round_trips_at_five_decimal_places() -> None:
+    points = (LatLng(39.73846, -104.99024), LatLng(41.31144, -105.59111), LatLng(40.7608, -111.891))
+
+    assert decode_polyline(encode_polyline(points)) == points

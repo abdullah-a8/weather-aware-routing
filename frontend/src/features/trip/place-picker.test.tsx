@@ -19,9 +19,16 @@ const DENTON = {
 	lng: -97.1331,
 };
 
+const DALLAS = {
+	id: "here:dallas",
+	label: "Dallas, TX, United States",
+	lat: 32.7767,
+	lng: -96.797,
+};
+
 let fetchMock: ReturnType<typeof vi.fn>;
 
-function respondWith(handler: (q: string) => Response) {
+function respondWith(handler: (q: string) => Response | Promise<Response>) {
 	fetchMock = vi.fn(async (request: Request) => {
 		const q = new URL(request.url).searchParams.get("q") ?? "";
 		return handler(q);
@@ -132,6 +139,52 @@ describe("PlacePicker", () => {
 
 		expect(onChange).toHaveBeenLastCalledWith(null);
 		expect(input).toHaveValue("Denver, CO, United State");
+	});
+
+	it("never offers the previous text's places while the new text is searched", async () => {
+		let answerDallas = () => {};
+		respondWith((q) =>
+			q === "Dallas"
+				? new Promise<Response>((resolve) => {
+						answerDallas = () =>
+							resolve(
+								new Response(JSON.stringify({ suggestions: [DALLAS] }), {
+									headers: { "Content-Type": "application/json" },
+								}),
+							);
+					})
+				: suggestions(),
+		);
+		const user = userEvent.setup();
+		const { input, onChange } = renderPicker();
+
+		await user.type(input, "Denv");
+		await screen.findByRole("option", { name: /Denver/ });
+		await user.clear(input);
+		await user.type(input, "Dallas");
+
+		// While typing settles and while Dallas loads: no Denver, a loading row.
+		expect(screen.queryByRole("option")).not.toBeInTheDocument();
+		expect(screen.getByText("Searching…")).toBeInTheDocument();
+		await waitFor(() =>
+			expect(fetchMock).toHaveBeenCalledWith(
+				expect.objectContaining({ url: expect.stringContaining("q=Dallas") }),
+			),
+		);
+		expect(screen.queryByRole("option")).not.toBeInTheDocument();
+		await user.keyboard("{ArrowDown}{Enter}");
+		expect(onChange).not.toHaveBeenCalledWith(
+			expect.objectContaining({ label: DENVER.label }),
+		);
+		// Enter closed the list without a choice; the typed text stays.
+		expect(input).toHaveValue("Dallas");
+
+		answerDallas();
+		await user.keyboard("{ArrowDown}");
+		await user.click(await screen.findByRole("option", { name: /Dallas/ }));
+		expect(onChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ label: DALLAS.label }),
+		);
 	});
 
 	it("says when nothing matches", async () => {

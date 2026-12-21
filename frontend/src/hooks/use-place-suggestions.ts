@@ -20,7 +20,9 @@ export type PlaceSuggestions = {
 
 /**
  * US place suggestions for free text: debounced, at least three characters,
- * cached per text, keeping the previous list on screen while the next loads.
+ * cached per text. Only suggestions for the text as it is now are returned:
+ * while typing settles or the next search loads there are none (and
+ * `isSearching`), so an older list can never be picked.
  * A superseded request is aborted (TanStack Query cancels it once unobserved).
  */
 export function usePlaceSuggestions(query: string): PlaceSuggestions {
@@ -45,8 +47,10 @@ export function usePlaceSuggestions(query: string): PlaceSuggestions {
 	});
 
 	const tooShort = text.length < PLACE_QUERY_MIN_LENGTH;
+	const answersText =
+		!tooShort && text === settled && !result.isPlaceholderData;
 	return {
-		suggestions: !tooShort && enabled ? (result.data?.suggestions ?? []) : [],
+		suggestions: answersText ? (result.data?.suggestions ?? []) : [],
 		tooShort,
 		isSearching: !tooShort && (text !== settled || result.isFetching),
 		error: !tooShort && result.error instanceof ApiError ? result.error : null,

@@ -78,6 +78,9 @@ export function PlacePicker({
 			}}
 			inputValue={text}
 			onInputValueChange={(next, { reason }) => {
+				// Closing the list with nothing chosen would wipe the typed text
+				// (Enter or Escape while a search loads); keep it to search on.
+				if (reason === "input-clear" && !value) return;
 				setText(next);
 				if (reason !== "item-press" && value && next !== value.label) {
 					report(null);

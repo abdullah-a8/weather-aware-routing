@@ -319,6 +319,11 @@ test("the map fills the screen and the Plan panel floats over its top-left corne
 	expect(panel.width).toBeLessThanOrEqual(384);
 	// The list of compact cards leaves the map below the panel in view.
 	expect(panel.y + panel.height).toBeLessThan(700);
+	// The map's controls stand at the same 12 px inset, top-right.
+	const zoom = await page
+		.getByRole("button", { name: "Zoom in" })
+		.boundingBox();
+	expect(zoom && [zoom.x + zoom.width, zoom.y]).toEqual([1440 - 12, 12]);
 
 	// Taller than the screen (a Route's timeline), the panel stops 12 px
 	// short and scrolls inside.
@@ -334,9 +339,19 @@ test("the map's ⓘ control credits every data source, with working links", asyn
 }) => {
 	const id = await createScenarioPlan(request, "wyoming-high-wind");
 	await openPlan(page, `/plan/${id}`);
-	// Collapsed to the ⓘ until it is clicked.
+	// Collapsed to the ⓘ until it is clicked, small in the map's bottom-right
+	// corner, at the panel's inset and clear of the forecast bar.
 	await expect(page.getByRole("link", { name: "OpenFreeMap" })).toHaveCount(0);
-	await page.getByRole("button", { name: "Map credits" }).click();
+	const button = page.getByRole("button", { name: "Map credits" });
+	const box = await button.boundingBox();
+	const bar = await page
+		.getByRole("group", { name: "Forecast controls" })
+		.boundingBox();
+	if (!box || !bar) throw new Error("not laid out");
+	expect(Math.round(box.x + box.width)).toBe(1440 - 12);
+	expect(Math.round(box.y + box.height)).toBe(900 - 12);
+	expect(box.x).toBeGreaterThan(bar.x + bar.width);
+	await button.click();
 
 	const credits = page.getByRole("dialog", { name: "Map credits" });
 	for (const [name, href] of [
@@ -414,6 +429,13 @@ test.describe("on a 768 × 1024 tablet", () => {
 			.boundingBox();
 		if (!panel || !bar) throw new Error("not laid out");
 		expect(panel.y + panel.height).toBeLessThanOrEqual(bar.y);
+		// The map's ⓘ credits stand at the right inset just above the bar.
+		const credits = await page
+			.getByRole("button", { name: "Map credits" })
+			.boundingBox();
+		if (!credits) throw new Error("not laid out");
+		expect(Math.round(credits.x + credits.width)).toBe(768 - 12);
+		expect(Math.round(credits.y + credits.height)).toBe(Math.round(bar.y) - 12);
 
 		await expectEndpointsInView(page);
 	});
@@ -470,6 +492,15 @@ for (const [width, height] of [
 				.boundingBox();
 			if (!panel || !bar) throw new Error("not laid out");
 			expect(bar.x).toBeGreaterThanOrEqual(panel.x + panel.width);
+			// The map's ⓘ credits, at the right inset, never on the bar.
+			const credits = await page
+				.getByRole("button", { name: "Map credits" })
+				.boundingBox();
+			if (!credits) throw new Error("not laid out");
+			expect(Math.round(credits.x + credits.width)).toBe(width - 12);
+			expect(
+				credits.y + credits.height <= bar.y || credits.x >= bar.x + bar.width,
+			).toBe(true);
 
 			await expectEndpointsInView(page);
 		});

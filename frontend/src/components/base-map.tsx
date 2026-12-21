@@ -2,6 +2,7 @@ import { MapsIcon } from "@hugeicons/core-free-icons";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { MapControls, Map as MapView, useMap } from "@/components/ui/map";
+import { usePhone } from "@/hooks/use-phone";
 import {
 	BASEMAP_TIMEOUT_MS,
 	FALLBACK_STYLES,
@@ -37,6 +38,7 @@ export function BaseMap({
 }) {
 	const { theme } = useAppTheme();
 	const [basemap, setBasemap] = useState<Basemap>("openfreemap");
+	const phone = usePhone();
 
 	return (
 		<MapErrorBoundary>
@@ -50,22 +52,37 @@ export function BaseMap({
 				attributionControl={false}
 				className="bg-muted"
 			>
-				{/* Phones zoom by pinching: their short map keeps the stack short,
-				    clear of the forecast bar above the sheet. */}
+				{/* At the panel's inset from tablets up. Phones zoom by pinching:
+				    their short map keeps the stack short, clear of the forecast
+				    bar above the sheet, and the credits join it there. */}
 				<MapControls
 					position="top-right"
 					showZoom
 					showCompass
-					className="max-md:[&>[data-control=zoom]]:hidden"
+					className="md:top-(--panel-inset) md:right-(--panel-inset) max-md:[&>[data-control=zoom]]:hidden"
 				>
 					<ThemeToggle />
-					<MapCredits />
+					{phone && <MapCredits />}
 				</MapControls>
+				{!phone && <CornerCredits />}
 				<BasemapTidy />
 				<BasemapWatch basemap={basemap} onFail={() => setBasemap("fallback")} />
 				{children}
 			</MapView>
 		</MapErrorBoundary>
+	);
+}
+
+/**
+ * From tablets up the credits wait small and quiet in the map's bottom-right
+ * corner, at the panel's inset; where a forecast bar reaches that corner
+ * (below about 1230 px, where it runs to the right inset), just above the bar.
+ */
+function CornerCredits() {
+	return (
+		<div className="absolute right-(--panel-inset) bottom-(--panel-inset) z-10 max-[76.75rem]:group-has-[[data-forecast-bar]]/main:bottom-[calc(var(--forecast-bar-height)+2*var(--panel-inset))]">
+			<MapCredits quiet />
+		</div>
 	);
 }
 

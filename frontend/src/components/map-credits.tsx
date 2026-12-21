@@ -12,6 +12,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 const LABEL = "Map credits";
 
@@ -25,11 +26,13 @@ const CREDITS = [
 ] as const;
 
 /**
- * The map's credits behind one round ⓘ in its control stack, top-right,
- * so they never sit under the forecast bar or a phone's sheet. A click
- * opens them on a floating card beside the stack.
+ * The map's credits behind one round ⓘ, never under the forecast bar or a
+ * phone's sheet: in a phone's control stack (opening beside it), or small and
+ * `quiet` in the map's bottom-right corner (opening above it). A click opens
+ * them on a floating card.
  */
-export function MapCredits() {
+export function MapCredits({ quiet = false }: { quiet?: boolean }) {
+	const side = quiet ? "top" : "left";
 	return (
 		<Popover>
 			<Tooltip>
@@ -41,7 +44,11 @@ export function MapCredits() {
 									variant="ghost"
 									size="icon"
 									aria-label={LABEL}
-									className="rounded-full bg-background shadow-(--shadow-float) hover:bg-accent dark:hover:bg-accent/40"
+									className={cn(
+										"rounded-full bg-background shadow-(--shadow-float) hover:bg-accent dark:hover:bg-accent/40",
+										quiet &&
+											"size-7 bg-background/85 text-muted-foreground backdrop-blur-sm hover:text-foreground",
+									)}
 								/>
 							}
 						/>
@@ -52,8 +59,8 @@ export function MapCredits() {
 				<TooltipContent side="left">{LABEL}</TooltipContent>
 			</Tooltip>
 			<PopoverContent
-				side="left"
-				align="start"
+				side={side}
+				align={quiet ? "end" : "start"}
 				sideOffset={8}
 				className="w-auto p-3"
 			>

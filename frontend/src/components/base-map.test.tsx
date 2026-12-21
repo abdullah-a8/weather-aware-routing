@@ -61,15 +61,34 @@ describe("BaseMap", () => {
 		).toBeInTheDocument();
 	});
 
-	it("credits every data source behind an ⓘ in the control stack, collapsed until clicked", async () => {
+	it("on a phone, keeps the ⓘ credits in the control stack", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((query: string) => ({
+				matches: query === "(max-width: 767px)",
+				addEventListener: () => {},
+				removeEventListener: () => {},
+			})),
+		);
+		renderMap();
+
+		const controls = screen.getByTestId("map-controls");
+		expect(
+			within(controls).getByRole("button", { name: "Map credits" }),
+		).toBeInTheDocument();
+		vi.unstubAllGlobals();
+	});
+
+	it("credits every data source behind an ⓘ in the map's corner, out of the control stack from tablets up, collapsed until clicked", async () => {
 		renderMap();
 		// MapLibre's own control is off: the ⓘ here carries every credit.
 		expect(mapProps.current.attributionControl).toBe(false);
 		expect(screen.queryByRole("link")).not.toBeInTheDocument();
 		const controls = screen.getByTestId("map-controls");
-		const button = within(controls).getByRole("button", {
-			name: "Map credits",
-		});
+		expect(
+			within(controls).queryByRole("button", { name: "Map credits" }),
+		).not.toBeInTheDocument();
+		const button = screen.getByRole("button", { name: "Map credits" });
 		expect(button).toHaveAttribute("aria-expanded", "false");
 
 		await userEvent.hover(button);

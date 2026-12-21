@@ -10,6 +10,7 @@ import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
 import { mapCovers } from "@/components/map-sheet";
 import { MapPopup, useMap } from "@/components/ui/map";
+import { isPhone } from "@/hooks/use-phone";
 import { formatDuration, formatMileCount } from "@/lib/format";
 import { formatZonedTime } from "@/lib/time";
 import { CheckpointHeading, CheckpointWeather } from "../checkpoint-facts";
@@ -21,7 +22,6 @@ import {
 	usePlanViewStore,
 } from "../plan-view-store";
 import { restStopName } from "../timeline";
-import { isPhone } from "./map-style";
 
 /** The card's width (w-64), for keeping it clear of the floating panel. */
 const CARD_WIDTH = 256;

@@ -7,6 +7,7 @@ import {
 	MarkerLabel,
 	useMap,
 } from "@/components/ui/map";
+import { isPhone } from "@/hooks/use-phone";
 import { shortPlaceLabel } from "@/lib/place";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 
@@ -54,7 +55,6 @@ export function PlaceMarker({
 	);
 }
 
-const MOBILE = "(max-width: 767px)";
 /** Share of the map the open bottom sheet covers on phones (see MapLayout). */
 const SHEET_SHARE = 0.62;
 
@@ -64,7 +64,7 @@ const SHEET_SHARE = 0.62;
  * the map controls; the lower 48 alone can come closer to the edges.
  */
 function framePadding(container: HTMLElement, places: boolean) {
-	if (window.matchMedia(MOBILE).matches) {
+	if (isPhone()) {
 		return {
 			top: 56,
 			right: 48,

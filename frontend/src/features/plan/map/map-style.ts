@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { mapCovers, type SheetState } from "@/components/map-sheet";
+import { isPhone } from "@/hooks/use-phone";
 import type { Theme } from "@/lib/risk";
 
 /** One GeoJSON source per concern, each with its own layers. */
@@ -51,16 +52,10 @@ export function reducedMotion(): boolean {
 	return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-const MOBILE = "(max-width: 767px)";
 /** Share of the map the open bottom sheet covers on phones (see MapLayout). */
 const SHEET_SHARE = 0.62;
 /** Height of the lowered bottom sheet (7rem, see MapLayout). */
 const SHEET_PEEK_PX = 112;
-
-/** A phone: the panel is a bottom sheet over the map. */
-export function isPhone(): boolean {
-	return window.matchMedia(MOBILE).matches;
-}
 
 /** Room for half an endpoint label beside the panel (labels centre on their point). */
 const LABEL_CLEARANCE = 64;

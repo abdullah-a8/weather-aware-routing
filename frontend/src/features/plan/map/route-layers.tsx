@@ -11,13 +11,13 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Plan, Route } from "@/api/types";
 import { useLowerSheet, useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
+import { isPhone } from "@/hooks/use-phone";
 import { riskColorExpression, type Theme } from "@/lib/risk";
 import { togglePin, UNPINNED, usePlanViewStore } from "../plan-view-store";
 import { checkpointLocator, riskStretchFeatures } from "../route-geometry";
 import { signalWhenDrawn } from "./drawn-signal";
 import {
 	firstLabelLayer,
-	isPhone,
 	LAYERS,
 	MAP_INK,
 	mapPadding,

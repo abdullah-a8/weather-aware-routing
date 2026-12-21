@@ -1,0 +1,346 @@
+import type { CorridorCell } from "@/api/types";
+import type { HeatmapLayer, RGBA } from "./scales";
+
+/**
+ * Turns the Corridor's coarse grid points into a smooth raster in Web
+ * Mercator, ready to paint onto a canvas MapLibre draws as an image.
+ *
+ * Everything that depends only on geometry (which cells sit around each
+ * pixel, and how much) is worked out once per Corridor; a frame is then a
+ * weighted sum per pixel, cheap enough to repaint on every slider tick.
+ *
+ * Continuous layers are interpolated bilinearly, which keeps each grid
+ * point's own value (no peak is smoothed below a threshold). Risk Levels are
+ * classes, so each pixel takes the class with the most kernel weight around
+ * it: an isolated No Travel point stays No Travel, with rounded edges.
+ * Outside the outermost points the field fades out within about one cell.
+ */
+export type FieldGrid = {
+	/** [west, south, east, north] of the raster. */
+	bounds: [number, number, number, number];
+	width: number;
+	height: number;
+	/** Pixel column and row containing a point. */
+	pixelOf: (lng: number, lat: number) => [number, number];
+	rowLatitude: (row: number) => number;
+	/** Bilinear value of a field at a point; NaN where no cell has one. */
+	sample: (values: Float32Array, lng: number, lat: number) => number;
+	/** Per pixel: the four surrounding cells (−1 when absent) and position among them. */
+	corners: Int32Array;
+	fractions: Float32Array;
+	/** Per pixel, a range into `kernelCells`/`kernelWeights` (CSR layout). */
+	kernelStart: Uint32Array;
+	kernelCells: Int32Array;
+	kernelWeights: Float32Array;
+	/** Per pixel opacity 0…1: how far inside the Corridor it is. */
+	coverage: Float32Array;
+};
+
+type Point = Pick<CorridorCell, "lat" | "lng">;
+
+const SIGMA = 0.5; // kernel width, in cells
+const RADIUS = 1.5; // kernel cut-off, in cells
+const MAX_PX_PER_DEG = 24;
+
+export function buildFieldGrid(
+	cells: readonly Point[],
+	step: number,
+	maxPixels = 60_000,
+): FieldGrid {
+	const lat0 = Math.min(...cells.map((c) => c.lat));
+	const lng0 = Math.min(...cells.map((c) => c.lng));
+	const index = new Map<string, number>();
+	cells.forEach((c, i) => {
+		index.set(
+			key(Math.round((c.lat - lat0) / step), Math.round((c.lng - lng0) / step)),
+			i,
+		);
+	});
+	const cellAt = (i: number, j: number) => index.get(key(i, j)) ?? -1;
+
+	const margin = step * 1.25;
+	const west = lng0 - margin;
+	const east = Math.max(...cells.map((c) => c.lng)) + margin;
+	const south = lat0 - margin;
+	const north = Math.max(...cells.map((c) => c.lat)) + margin;
+	const top = mercatorY(north);
+	const spanY = top - mercatorY(south);
+	const pxPerDeg = Math.min(
+		MAX_PX_PER_DEG,
+		Math.sqrt(maxPixels / ((east - west) * spanY)),
+	);
+	const width = Math.max(2, Math.round((east - west) * pxPerDeg));
+	const height = Math.max(2, Math.round(spanY * pxPerDeg));
+	const rowLatitude = (row: number) =>
+		latitudeOf(top - ((row + 0.5) / height) * spanY);
+	const columnLongitude = (column: number) =>
+		west + ((column + 0.5) / width) * (east - west);
+
+	const fullWeight = kernelTotal();
+	const pixels = width * height;
+	const corners = new Int32Array(pixels * 4);
+	const fractions = new Float32Array(pixels * 2);
+	const coverage = new Float32Array(pixels);
+	const kernelStart = new Uint32Array(pixels + 1);
+	const kernelCells: number[] = [];
+	const kernelWeights: number[] = [];
+
+	for (let y = 0; y < height; y += 1) {
+		const gi = (rowLatitude(y) - lat0) / step;
+		for (let x = 0; x < width; x += 1) {
+			const p = y * width + x;
+			const gj = (columnLongitude(x) - lng0) / step;
+			const i0 = Math.floor(gi);
+			const j0 = Math.floor(gj);
+			corners[p * 4] = cellAt(i0, j0);
+			corners[p * 4 + 1] = cellAt(i0, j0 + 1);
+			corners[p * 4 + 2] = cellAt(i0 + 1, j0);
+			corners[p * 4 + 3] = cellAt(i0 + 1, j0 + 1);
+			fractions[p * 2] = gi - i0;
+			fractions[p * 2 + 1] = gj - j0;
+
+			kernelStart[p] = kernelCells.length;
+			let total = 0;
+			for (
+				let i = Math.ceil(gi - RADIUS);
+				i <= Math.floor(gi + RADIUS);
+				i += 1
+			) {
+				for (
+					let j = Math.ceil(gj - RADIUS);
+					j <= Math.floor(gj + RADIUS);
+					j += 1
+				) {
+					const c = cellAt(i, j);
+					const d2 = (gi - i) ** 2 + (gj - j) ** 2;
+					if (c < 0 || d2 > RADIUS * RADIUS) continue;
+					const w = Math.exp(-d2 / (2 * SIGMA * SIGMA));
+					kernelCells.push(c);
+					kernelWeights.push(w);
+					total += w;
+				}
+			}
+			coverage[p] = smoothstep(0.3, 0.75, total / fullWeight);
+		}
+	}
+	kernelStart[pixels] = kernelCells.length;
+
+	const grid: FieldGrid = {
+		bounds: [west, south, east, north],
+		width,
+		height,
+		pixelOf: (lng, lat) => [
+			clamp(Math.floor(((lng - west) / (east - west)) * width), 0, width - 1),
+			clamp(
+				Math.floor(((top - mercatorY(lat)) / spanY) * height),
+				0,
+				height - 1,
+			),
+		],
+		rowLatitude,
+		sample: (values, lng, lat) => {
+			const gi = (lat - lat0) / step;
+			const gj = (lng - lng0) / step;
+			const i0 = Math.floor(gi);
+			const j0 = Math.floor(gj);
+			return bilinear(
+				values,
+				[
+					cellAt(i0, j0),
+					cellAt(i0, j0 + 1),
+					cellAt(i0 + 1, j0),
+					cellAt(i0 + 1, j0 + 1),
+				],
+				gi - i0,
+				gj - j0,
+			);
+		},
+		corners,
+		fractions,
+		kernelStart,
+		kernelCells: Int32Array.from(kernelCells),
+		kernelWeights: Float32Array.from(kernelWeights),
+		coverage,
+	};
+	return grid;
+}
+
+const COLUMNS = {
+	risk: "level",
+	wind: "wind_mph",
+	rain: "rain_in_per_h",
+	snow: "snow_in_per_h",
+} as const satisfies Record<HeatmapLayer, keyof CorridorCell>;
+
+/**
+ * Each cell's value of a layer at a Forecast Hour, blending the two whole
+ * hours around a moment between them. Unknown (either hour missing) is NaN.
+ */
+export function cellValuesAt(
+	cells: readonly CorridorCell[],
+	layer: HeatmapLayer,
+	hour: number,
+	out = new Float32Array(cells.length),
+): Float32Array {
+	const column = COLUMNS[layer];
+	const lastHour = (cells[0]?.[column].length ?? 1) - 1;
+	const clamped = clamp(hour, 0, lastHour);
+	const h0 = Math.floor(clamped);
+	const h1 = Math.min(h0 + 1, lastHour);
+	const t = clamped - h0;
+	for (let i = 0; i < cells.length; i += 1) {
+		const series = cells[i][column];
+		const a = series[h0];
+		const b = series[h1];
+		out[i] =
+			a === null || b === null || a === undefined || b === undefined
+				? Number.NaN
+				: a + (b - a) * t;
+	}
+	return out;
+}
+
+/** Paints a continuous layer (wind, rain, snow) into RGBA pixels. */
+export function renderField(
+	grid: FieldGrid,
+	values: Float32Array,
+	palette: (value: number) => RGBA,
+	out: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(
+		grid.width * grid.height * 4,
+	),
+): Uint8ClampedArray<ArrayBuffer> {
+	const { corners, fractions, coverage } = grid;
+	const four = [0, 0, 0, 0];
+	for (let p = 0; p < grid.width * grid.height; p += 1) {
+		four[0] = corners[p * 4];
+		four[1] = corners[p * 4 + 1];
+		four[2] = corners[p * 4 + 2];
+		four[3] = corners[p * 4 + 3];
+		const value =
+			coverage[p] === 0
+				? Number.NaN
+				: bilinear(values, four, fractions[p * 2], fractions[p * 2 + 1]);
+		paint(out, p, value, coverage[p], palette);
+	}
+	return out;
+}
+
+/** Paints Risk Levels (0…4, blended between hours) as smooth-edged classes. */
+export function renderLevels(
+	grid: FieldGrid,
+	levels: Float32Array,
+	palette: (value: number) => RGBA,
+	out: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(
+		grid.width * grid.height * 4,
+	),
+): Uint8ClampedArray<ArrayBuffer> {
+	const { kernelStart, kernelCells, kernelWeights, coverage } = grid;
+	const votes = new Float32Array(5);
+	for (let p = 0; p < grid.width * grid.height; p += 1) {
+		votes.fill(0);
+		let any = false;
+		for (let k = kernelStart[p]; k < kernelStart[p + 1]; k += 1) {
+			const level = levels[kernelCells[k]];
+			if (Number.isNaN(level)) continue;
+			const low = Math.floor(level);
+			const t = level - low;
+			votes[low] += kernelWeights[k] * (1 - t);
+			if (t > 0) votes[low + 1] += kernelWeights[k] * t;
+			any = true;
+		}
+		let best = 0;
+		for (let c = 1; c < 5; c += 1) if (votes[c] > votes[best]) best = c;
+		paint(out, p, any ? best : Number.NaN, coverage[p], palette);
+	}
+	return out;
+}
+
+export function renderLayer(
+	grid: FieldGrid,
+	layer: HeatmapLayer,
+	values: Float32Array,
+	palette: (value: number) => RGBA,
+	out?: Uint8ClampedArray<ArrayBuffer>,
+): Uint8ClampedArray<ArrayBuffer> {
+	return layer === "risk"
+		? renderLevels(grid, values, palette, out)
+		: renderField(grid, values, palette, out);
+}
+
+function paint(
+	out: Uint8ClampedArray,
+	p: number,
+	value: number,
+	coverage: number,
+	palette: (value: number) => RGBA,
+) {
+	const o = p * 4;
+	if (Number.isNaN(value) || coverage === 0) {
+		out[o + 3] = 0;
+		return;
+	}
+	const [r, g, b, a] = palette(value);
+	out[o] = r;
+	out[o + 1] = g;
+	out[o + 2] = b;
+	out[o + 3] = a * coverage;
+}
+
+/** Bilinear interpolation over the corners present; NaN when none has a value. */
+function bilinear(
+	values: Float32Array,
+	[c00, c01, c10, c11]: readonly number[],
+	fi: number,
+	fj: number,
+): number {
+	let sum = 0;
+	let weight = 0;
+	const add = (cell: number, w: number) => {
+		if (cell < 0 || w === 0) return;
+		const v = values[cell];
+		if (Number.isNaN(v)) return;
+		sum += v * w;
+		weight += w;
+	};
+	add(c00, (1 - fi) * (1 - fj));
+	add(c01, (1 - fi) * fj);
+	add(c10, fi * (1 - fj));
+	add(c11, fi * fj);
+	return weight === 0 ? Number.NaN : sum / weight;
+}
+
+/** Kernel weight at a cell centre with every neighbour present. */
+function kernelTotal(): number {
+	let total = 0;
+	const r = Math.floor(RADIUS);
+	for (let i = -r; i <= r; i += 1) {
+		for (let j = -r; j <= r; j += 1) {
+			const d2 = i * i + j * j;
+			if (d2 <= RADIUS * RADIUS) total += Math.exp(-d2 / (2 * SIGMA * SIGMA));
+		}
+	}
+	return total;
+}
+
+function key(i: number, j: number): string {
+	return `${i},${j}`;
+}
+
+/** Web Mercator y, in degree-like units (equal to longitude degrees at the equator). */
+function mercatorY(lat: number): number {
+	const phi = (lat * Math.PI) / 180;
+	return (Math.log(Math.tan(Math.PI / 4 + phi / 2)) * 180) / Math.PI;
+}
+
+function latitudeOf(y: number): number {
+	return (Math.atan(Math.sinh((y * Math.PI) / 180)) * 180) / Math.PI;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+	const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+	return t * t * (3 - 2 * t);
+}
+
+function clamp(value: number, low: number, high: number): number {
+	return Math.min(high, Math.max(low, value));
+}

@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { createScenarioPlan, expect, test } from "./fixtures";
 
 test("on a phone: replay a Scenario, pick a Route, lower the sheet and change the layer", async ({
 	page,
@@ -35,4 +35,41 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 	await expect(layer).toBeEnabled();
 	await layer.selectOption("wind");
 	await expect(layer).toHaveValue("wind");
+});
+
+test.describe("on a 390 × 844 phone", () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test("a Checkpoint pinned from the raised sheet shows its whole popup clear of the forecast controls", async ({
+		page,
+		request,
+	}) => {
+		const id = await createScenarioPlan(request, "wyoming-high-wind");
+		await page.goto(`/plan/${id}`);
+		await expect(
+			page.getByRole("button", { name: "Lower the panel" }),
+		).toHaveAttribute("aria-expanded", "true");
+		await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+			"data-routes-drawn",
+			"dark",
+		);
+
+		await page
+			.getByRole("region", { name: "Checkpoint timeline for via I-70 W" })
+			.getByRole("button", { name: /^Mile 25, / })
+			.click();
+
+		const popup = page.locator(".maplibregl-popup-content");
+		await expect(popup).toContainText("ETA 8:39 AM MDT");
+		const controls = page.getByRole("group", { name: "Forecast controls" });
+		// The popup glides into place with the map: wait for it to settle.
+		await expect(async () => {
+			const p = await popup.boundingBox();
+			const c = await controls.boundingBox();
+			const map = await page.locator(".maplibregl-map").boundingBox();
+			if (!p || !c || !map) throw new Error("not laid out yet");
+			expect(p.y).toBeGreaterThanOrEqual(map.y);
+			expect(p.y + p.height).toBeLessThanOrEqual(c.y);
+		}).toPass({ timeout: 5_000 });
+	});
 });

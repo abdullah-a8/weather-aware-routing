@@ -2,7 +2,11 @@ import { act, render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Corridor, Plan } from "@/api/types";
-import { MapSheetContext, type SheetState } from "@/components/map-sheet";
+import {
+	LowerSheetContext,
+	MapSheetContext,
+	type SheetState,
+} from "@/components/map-sheet";
 import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
 import { FakeMap, FakeMarker } from "@/test/fake-map";
 import wyomingCorridor from "@/test/fixtures/wyoming-high-wind.corridor.json";
@@ -158,6 +162,33 @@ describe("RouteLayers", () => {
 		expect(store.get().pinned).toBeNull();
 	});
 
+	it("on a phone, lowers the raised sheet for a pinned Checkpoint and centres it in the map left above it", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		const lowerSheet = vi.fn();
+		render(
+			withStore(
+				<MapSheetContext value="open">
+					<LowerSheetContext value={lowerSheet}>
+						<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />
+					</LowerSheetContext>
+				</MapSheetContext>,
+			),
+		);
+
+		act(() => store.set({ pinned: 1 }));
+
+		expect(lowerSheet).toHaveBeenCalledTimes(1);
+		// The lowered sheet is 7rem: 112 px, plus the forecast controls above it.
+		expect(map.easeTo).toHaveBeenCalledWith(
+			expect.objectContaining({
+				padding: expect.objectContaining({ bottom: 216 }),
+			}),
+		);
+	});
+
 	it("unpins a pinned Checkpoint clicked again", () => {
 		render(
 			withStore(
@@ -280,8 +311,8 @@ describe("TruckMarker", () => {
 
 describe("FitToRoutes", () => {
 	it("frames every Route once", () => {
-		const view = render(<FitToRoutes plan={PLAN} />);
-		view.rerender(<FitToRoutes plan={PLAN} />);
+		const view = render(withStore(<FitToRoutes plan={PLAN} />));
+		view.rerender(withStore(<FitToRoutes plan={PLAN} />));
 
 		expect(map.fitBounds).toHaveBeenCalledTimes(1);
 		const [[west, south], [east, north]] = map.fitBounds.mock.calls[0][0];
@@ -296,11 +327,12 @@ describe("FitToRoutes", () => {
 			"matchMedia",
 			vi.fn(() => ({ matches: true })),
 		);
-		const inSheet = (sheet: SheetState) => (
-			<MapSheetContext value={sheet}>
-				<FitToRoutes plan={PLAN} />
-			</MapSheetContext>
-		);
+		const inSheet = (sheet: SheetState) =>
+			withStore(
+				<MapSheetContext value={sheet}>
+					<FitToRoutes plan={PLAN} />
+				</MapSheetContext>,
+			);
 		const view = render(inSheet("open"));
 		view.rerender(inSheet("peek"));
 		view.rerender(inSheet("open"));
@@ -310,6 +342,24 @@ describe("FitToRoutes", () => {
 		);
 		// The 800 px map: the open sheet covers 62% of it, the lowered one 7rem.
 		expect(bottoms).toEqual([600, 216, 600]);
+	});
+
+	it("keeps a pinned Checkpoint in view instead of refitting when the sheet moves", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		const inSheet = (sheet: SheetState) =>
+			withStore(
+				<MapSheetContext value={sheet}>
+					<FitToRoutes plan={PLAN} />
+				</MapSheetContext>,
+			);
+		const view = render(inSheet("open"));
+		act(() => store.set({ pinned: 2 }));
+		view.rerender(inSheet("peek"));
+
+		expect(map.fitBounds).toHaveBeenCalledTimes(1);
 	});
 });
 

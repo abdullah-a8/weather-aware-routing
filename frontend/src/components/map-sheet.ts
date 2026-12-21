@@ -9,3 +9,10 @@ export const MapSheetContext = createContext<SheetState>("open");
 export function useMapSheet(): SheetState {
 	return useContext(MapSheetContext);
 }
+
+/** Lowers the phone bottom sheet to a peek; provided by MapLayout. */
+export const LowerSheetContext = createContext<() => void>(() => {});
+
+export function useLowerSheet(): () => void {
+	return useContext(LowerSheetContext);
+}

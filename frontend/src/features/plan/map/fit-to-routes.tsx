@@ -2,21 +2,29 @@ import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
 import { useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
+import { usePlanViewStore } from "../plan-view-store";
 import { mapPadding, reducedMotion } from "./map-style";
 
 /**
  * Frames every Route of the Plan once, clear of the panel overlays, and again
- * when a phone's bottom sheet is raised or lowered. A theme switch reloads the
- * style but keeps the view, so it does not refit.
+ * when a phone's bottom sheet is raised or lowered, unless a Checkpoint is
+ * pinned. A theme switch reloads the style but keeps the view, so it does not
+ * refit.
  */
 export function FitToRoutes({ plan }: { plan: Plan }) {
 	const { map, isLoaded } = useMap();
 	const sheet = useMapSheet();
+	const store = usePlanViewStore();
 	const framed = useRef<string | null>(null);
 
 	useEffect(() => {
 		const key = `${plan.id}:${sheet}`;
 		if (!map || !isLoaded || framed.current === key) return;
+		// Pinning lowers the sheet and brings its Checkpoint into view: keep it.
+		if (framed.current !== null && store.get().pinned !== null) {
+			framed.current = key;
+			return;
+		}
 		// The first frame is instant; later ones glide with the sheet.
 		const duration = framed.current === null || reducedMotion() ? 0 : 300;
 		framed.current = key;
@@ -39,7 +47,7 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 			],
 			{ padding: mapPadding(map, sheet), maxZoom: 9, duration },
 		);
-	}, [map, isLoaded, plan, sheet]);
+	}, [map, isLoaded, plan, sheet, store]);
 
 	return null;
 }

@@ -68,9 +68,10 @@ export function ForecastControls({
 						: null;
 
 	return (
-		<div
+		<fieldset
+			aria-label="Forecast controls"
 			className={cn(
-				"flex flex-col gap-1.5 rounded-xl border bg-background/92 p-2 shadow-lg backdrop-blur-md sm:gap-2 sm:p-2.5",
+				"flex min-w-0 flex-col gap-1.5 rounded-xl border bg-background/92 p-2 shadow-lg backdrop-blur-md sm:gap-2 sm:p-2.5",
 				className,
 			)}
 		>
@@ -155,7 +156,7 @@ export function ForecastControls({
 				))}
 			</div>
 			{note && <p className="text-xs text-muted-foreground">{note}</p>}
-		</div>
+		</fieldset>
 	);
 }
 

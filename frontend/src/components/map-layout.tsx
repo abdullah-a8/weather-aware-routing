@@ -1,6 +1,6 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { AppHeader } from "./app-header";
-import { MapSheetContext } from "./map-sheet";
+import { LowerSheetContext, MapSheetContext } from "./map-sheet";
 
 type MapLayoutProps = {
 	/** Accessible name of the panel, e.g. "Trip". */
@@ -16,6 +16,7 @@ type MapLayoutProps = {
  */
 export function MapLayout({ label, panel, map }: MapLayoutProps) {
 	const [sheetOpen, setSheetOpen] = useState(true);
+	const lowerSheet = useCallback(() => setSheetOpen(false), []);
 
 	return (
 		<div className="flex h-dvh flex-col overflow-hidden">
@@ -44,7 +45,7 @@ export function MapLayout({ label, panel, map }: MapLayoutProps) {
 				</section>
 				<div className="absolute inset-0 md:relative">
 					<MapSheetContext value={sheetOpen ? "open" : "peek"}>
-						{map}
+						<LowerSheetContext value={lowerSheet}>{map}</LowerSheetContext>
 					</MapSheetContext>
 				</div>
 			</main>

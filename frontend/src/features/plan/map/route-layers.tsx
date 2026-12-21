@@ -9,6 +9,7 @@ import type {
 } from "maplibre-gl";
 import { useEffect, useMemo, useRef } from "react";
 import type { Plan, Route } from "@/api/types";
+import { useLowerSheet, useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
 import { riskColorExpression, type Theme } from "@/lib/risk";
 import { togglePin, usePlanViewStore } from "../plan-view-store";
@@ -16,6 +17,7 @@ import { checkpointLocator, riskStretchFeatures } from "../route-geometry";
 import { signalWhenDrawn } from "./drawn-signal";
 import {
 	firstLabelLayer,
+	isPhone,
 	LAYERS,
 	MAP_INK,
 	mapPadding,
@@ -42,9 +44,11 @@ export function RouteLayers({
 }: RouteLayersProps) {
 	const { map, isLoaded, resolvedTheme } = useMap();
 	const store = usePlanViewStore();
+	const sheet = useMapSheet();
+	const lowerSheet = useLowerSheet();
 	const data = useMemo(() => buildData(plan, selected), [plan, selected]);
-	const latest = useRef({ data, onSelectRoute, selected });
-	latest.current = { data, onSelectRoute, selected };
+	const latest = useRef({ data, onSelectRoute, selected, sheet, lowerSheet });
+	latest.current = { data, onSelectRoute, selected, sheet, lowerSheet };
 
 	// Sources and layers, re-added whenever the style (theme) reloads.
 	useEffect(() => {
@@ -104,12 +108,16 @@ export function RouteLayers({
 				mark(pinned, "pinned", false);
 				mark(next.pinned, "pinned", true);
 				pinned = next.pinned;
-				const checkpoint = latest.current.selected.checkpoints[pinned ?? -1];
+				const { selected, sheet, lowerSheet } = latest.current;
+				const checkpoint = selected.checkpoints[pinned ?? -1];
 				if (checkpoint) {
+					// A phone's raised sheet leaves too little map for the popup.
+					const phone = isPhone();
+					if (phone) lowerSheet();
 					map.easeTo({
 						center: [checkpoint.lng, checkpoint.lat],
 						zoom: Math.max(map.getZoom(), 7),
-						padding: mapPadding(map),
+						padding: mapPadding(map, phone ? "peek" : sheet),
 						duration: reducedMotion() ? 0 : 700,
 					});
 				}

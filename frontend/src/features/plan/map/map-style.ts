@@ -57,13 +57,18 @@ const SHEET_SHARE = 0.62;
 /** Height of the lowered bottom sheet (7rem, see MapLayout). */
 const SHEET_PEEK_PX = 112;
 
+/** A phone: the panel is a bottom sheet over the map. */
+export function isPhone(): boolean {
+	return window.matchMedia(MOBILE).matches;
+}
+
 /**
  * Room to leave around fitted content: the forecast controls along the
  * bottom, the legend top-left, the zoom buttons top-right, and on phones the
  * bottom sheet.
  */
 export function mapPadding(map: MapLibreMap, sheet: SheetState = "open") {
-	if (window.matchMedia(MOBILE).matches) {
+	if (isPhone()) {
 		const covered =
 			sheet === "open"
 				? map.getContainer().clientHeight * SHEET_SHARE

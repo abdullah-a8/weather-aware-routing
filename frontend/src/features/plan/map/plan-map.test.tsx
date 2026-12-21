@@ -19,6 +19,7 @@ import {
 import { FitToRoutes } from "./fit-to-routes";
 import { LAYERS, SOURCES } from "./map-style";
 import { PlanPopup } from "./plan-popup";
+import { RouteLabels } from "./route-labels";
 import { RouteLayers } from "./route-layers";
 import { TruckMarker } from "./truck-marker";
 
@@ -58,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 function withStore(children: ReactNode) {
@@ -407,6 +409,38 @@ describe("PlanPopup", () => {
 		render(withStore(<PlanPopup route={I70} />));
 
 		expect(screen.getByTestId("map-popup")).not.toHaveAttribute("data-anchor");
+	});
+});
+
+describe("RouteLabels", () => {
+	it("keeps the basemap's own labels out from under each Route's label, by holding its box in the map's label placement", () => {
+		// Each label button 120 × 22 px, centred on its point at (500, 400).
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+			new DOMRect(440, 389, 120, 22),
+		);
+		render(
+			<RouteLabels plan={PLAN} selectedId={I70.id} onSelectRoute={() => {}} />,
+		);
+		expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(2);
+
+		// One room per Route, all placed after the basemap's labels.
+		const rooms = map.layers.slice(map.layerIds().indexOf("place-labels") + 1);
+		expect(rooms).toHaveLength(3);
+		for (const room of rooms)
+			expect(room).toMatchObject({
+				type: "symbol",
+				layout: {
+					"icon-offset": [-60, -11],
+					"icon-allow-overlap": true,
+					"icon-ignore-placement": false,
+				},
+				paint: { "icon-opacity": 0 },
+			});
+		expect(map.addImage).toHaveBeenCalledTimes(3);
+		expect(map.addImage).toHaveBeenCalledWith(
+			expect.any(String),
+			expect.objectContaining({ width: 120, height: 22 }),
+		);
 	});
 });
 

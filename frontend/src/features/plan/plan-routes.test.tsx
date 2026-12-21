@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { renderPlan, WYOMING } from "@/test/render-plan";
+import type { Plan } from "@/api/types";
+import { FRANCINE, LIVE, renderPlan, WYOMING } from "@/test/render-plan";
 
 vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
 vi.mock("@/devtools", () => ({ default: () => null }));
@@ -250,5 +251,57 @@ describe("Route detail", () => {
 		expect(timeline.getAllByRole("listitem")).toHaveLength(24);
 		expect(timeline.getByText("30-minute break")).toBeInTheDocument();
 		expect(timeline.getByText("Thu 12 Mar")).toBeInTheDocument();
+	});
+
+	it("marks a Detour Route and says when it has no Rest Stops", async () => {
+		const { user } = await renderPlan(`/plan/${FRANCINE.id}`);
+		await screen.findByRole("heading", { level: 1 });
+		await user.click(cardButton(/Detour via Lecompte, LA/));
+
+		const detail = article(/Detour via Lecompte, LA/);
+		expect(within(detail).getByText("Detour")).toBeInTheDocument();
+		expect(
+			within(detail).getByText("Rest stops").closest("div"),
+		).toHaveTextContent(/^Rest stopsNone$/);
+	});
+
+	it("says a Route's Avg. risk is unknown when none of it has a forecast", async () => {
+		const blind: Plan = {
+			...LIVE,
+			id: "blind",
+			routes: LIVE.routes.map((r) =>
+				r.id === "route-3"
+					? { ...r, summary: { ...r.summary, average_risk: null } }
+					: r,
+			),
+		};
+		const { user } = await renderPlan("/plan/blind", ({ path }) =>
+			path === "/api/plans/blind" ? Response.json(blind) : undefined,
+		);
+		await screen.findByRole("heading", { level: 1 });
+		await user.click(cardButton(/via US-40 W/));
+
+		expect(
+			within(article(/via US-40 W/))
+				.getByText("Avg. risk")
+				.closest("div"),
+		).toHaveTextContent(/^Avg\. riskUnknown$/);
+	});
+});
+
+describe("No Safe Route", () => {
+	it("marks the Route with the fewest No Travel miles in grey, on its card and its detail", async () => {
+		const unsafe: Plan = { ...LIVE, id: "unsafe", no_safe_route: true };
+		const { user } = await renderPlan("/plan/unsafe", ({ path }) =>
+			path === "/api/plans/unsafe" ? Response.json(unsafe) : undefined,
+		);
+		await screen.findByRole("heading", { level: 1 });
+
+		const card = article(/via I-70 W/);
+		expect(card).toHaveTextContent("Fewest No Travel miles");
+		expect(card).not.toHaveTextContent("Recommended");
+
+		await user.click(cardButton(/via I-70 W/));
+		expect(article(/via I-70 W/)).toHaveTextContent("Fewest No Travel miles");
 	});
 });

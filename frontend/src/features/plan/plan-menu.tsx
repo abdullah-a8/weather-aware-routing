@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/tooltip";
 import { describePlanError } from "@/features/trip/plan-errors";
 import { useRerunPlan } from "@/hooks/use-create-plan";
+import { usePhone } from "@/hooks/use-phone";
 import { forecastNote } from "./forecast-note";
 
 const LABEL = "More";
@@ -36,6 +37,7 @@ export function PlanMenu({ plan }: { plan: Plan }) {
 	const router = useRouter();
 	const rerun = useRerunPlan();
 	const note = forecastNote(plan);
+	const phone = usePhone();
 
 	// One toast follows the refresh from start to end. The new Plan opens only
 	// once it exists, and only if the driver is still on this one: having gone
@@ -88,7 +90,14 @@ export function PlanMenu({ plan }: { plan: Plan }) {
 				</TooltipTrigger>
 				<TooltipContent side="bottom">{LABEL}</TooltipContent>
 			</Tooltip>
-			<MenuContent>
+			{/* From tablets up it opens beside the panel, over the map, rather
+			    than down over the status chips; a phone's sheet is the full
+			    width, so there it drops below the button. */}
+			<MenuContent
+				side={phone ? "bottom" : "right"}
+				align={phone ? "end" : "start"}
+				sideOffset={phone ? 6 : 20}
+			>
 				<MenuItem
 					onClick={() =>
 						copyLink(`${window.location.origin}${router.state.location.href}`)

@@ -35,7 +35,7 @@ function MenuContent({
 				<MenuPrimitive.Popup
 					data-slot="menu-content"
 					className={cn(
-						"flex max-h-(--available-height) min-w-56 origin-(--transform-origin) flex-col overflow-y-auto rounded-2xl bg-popover p-1.5 text-sm text-popover-foreground shadow-(--shadow-float) outline-none transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0",
+						"flex max-h-(--available-height) min-w-40 origin-(--transform-origin) flex-col overflow-y-auto rounded-2xl bg-popover p-1.5 text-sm text-popover-foreground shadow-(--shadow-float) outline-none transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0",
 						className,
 					)}
 					{...props}

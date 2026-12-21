@@ -164,15 +164,12 @@ function RestStopCard({
 			}
 			onClose={onClose}
 		>
-			<p className="text-balance text-muted-foreground tabular-nums">
-				Mile {formatMileCount(stop.mile)} · from{" "}
-				<span className="whitespace-nowrap">
-					{formatZonedTime(stop.start_utc, stop.time_zone)}
-				</span>{" "}
-				for{" "}
-				<span className="whitespace-nowrap">
-					{formatDuration(stop.duration_s)}
-				</span>
+			<p className="-mt-1 text-muted-foreground tabular-nums">
+				Mile {formatMileCount(stop.mile)}
+			</p>
+			<p className="font-medium tabular-nums">
+				From {formatZonedTime(stop.start_utc, stop.time_zone)} for{" "}
+				{formatDuration(stop.duration_s)}
 			</p>
 		</Card>
 	);

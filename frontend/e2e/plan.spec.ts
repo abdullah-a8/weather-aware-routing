@@ -111,7 +111,7 @@ test("opening a Route selects it in the link and shows its Checkpoint timeline",
 	await rest.click();
 	await expect(rest).toHaveAttribute("aria-pressed", "true");
 	await expect(page.locator(".maplibregl-popup")).toContainText(
-		"Mile 528 · from 4:00 PM MDT for 30 min",
+		"Mile 528From 4:00 PM MDT for 30 min",
 	);
 });
 
@@ -263,7 +263,7 @@ test("a Rest Stop previews its card on hover, pins it on click and closes on a c
 
 	await stop.hover();
 	await expect(popup).toContainText("30-minute break");
-	await expect(popup).toContainText("Mile 474 · from 4:00 PM MDT for 30 min");
+	await expect(popup).toContainText("Mile 474From 4:00 PM MDT for 30 min");
 	await page.mouse.move(1400, 700);
 	await expect(popup).toHaveCount(0);
 

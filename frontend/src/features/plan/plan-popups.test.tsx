@@ -61,7 +61,9 @@ describe("Rest Stop popups", () => {
 
 		const card = popup();
 		expect(card).toHaveTextContent("30-minute break");
-		expect(card).toHaveTextContent("Mile 474 · from 4:00 PM MDT for 30 min");
+		expect(card).toHaveTextContent(
+			/^30-minute breakMile 474From 4:00 PM MDT for 30 min$/,
+		);
 		// A preview has nothing to close.
 		expect(
 			within(card as HTMLElement).queryByRole("button", { name: "Close" }),
@@ -154,7 +156,7 @@ describe("A Rest Stop's timeline row", () => {
 		await openI70(user);
 
 		await user.hover(restRow());
-		expect(popup()).toHaveTextContent("Mile 474 · from 4:00 PM MDT for 30 min");
+		expect(popup()).toHaveTextContent("From 4:00 PM MDT for 30 min");
 		await user.unhover(restRow());
 		expect(popup()).not.toBeInTheDocument();
 

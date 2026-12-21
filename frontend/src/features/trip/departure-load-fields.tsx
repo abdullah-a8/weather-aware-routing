@@ -39,7 +39,7 @@ export function DepartureLoadFields({ control }: DepartureLoadFieldsProps) {
 
 	return (
 		<div className="flex flex-col gap-1.5">
-			<div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+			<div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
 				<Hinted hint={departureHint}>
 					<label htmlFor="departure_time" className="sr-only">
 						Departure Time

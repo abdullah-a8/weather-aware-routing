@@ -114,6 +114,15 @@ describe("on a phone", () => {
 		expect(resting()).toHaveTextContent("half");
 	});
 
+	it("raises it to full height for a text field, which the keyboard would cover", async () => {
+		const user = userEvent.setup();
+		render(layout());
+
+		await user.click(screen.getByRole("textbox", { name: "Origin" }));
+
+		expect(resting()).toHaveTextContent("full");
+	});
+
 	it("is never dismissed by Escape", async () => {
 		const user = userEvent.setup();
 		render(layout());

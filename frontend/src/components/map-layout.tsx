@@ -1,5 +1,6 @@
 import { Drawer } from "@base-ui/react/drawer";
 import {
+	type FocusEvent,
 	type KeyboardEvent,
 	type ReactNode,
 	useCallback,
@@ -30,6 +31,8 @@ export type SheetPoints = { peek: number; half: number; initial: SheetSnap };
  */
 const FULL = 0.9;
 const SNAPS: SheetSnap[] = ["peek", "half", "full"];
+const TEXT_FIELD =
+	"textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button])";
 
 /** What the handle does next, cycling up and back to a peek. */
 const NEXT: Record<SheetSnap, { snap: SheetSnap; label: string }> = {
@@ -94,11 +97,26 @@ export function MapLayout({
 		}
 	}, [phone, snap]);
 
+	// Focus on what the sheet hides, or in a text field (a phone's keyboard
+	// will cover the lower screen), raises it to full height. Not what rides
+	// on it: the forecast bar is in view until then.
+	const raiseForFocus = (event: FocusEvent<HTMLElement>) => {
+		const target = event.target;
+		if (!phone || snap === "full" || rider?.contains(target)) return;
+		const typing = target.matches(TEXT_FIELD);
+		const hidden =
+			target.matches(":focus-visible") &&
+			target.getBoundingClientRect().bottom > window.innerHeight;
+		if (typing || hidden) setSnap("full");
+	};
+
 	const sheetState = phone ? snap : undefined;
 	return (
 		<main
 			data-sheet={sheetState}
-			className="group/main relative h-dvh overflow-hidden"
+			// Clipped, not hidden: focus on what a phone's sheet hides must not
+			// scroll the page to it.
+			className="group/main relative h-dvh overflow-clip"
 		>
 			<div ref={host} />
 			<Drawer.Root
@@ -130,6 +148,7 @@ export function MapLayout({
 							data-sheet={sheetState}
 							// From tablets up the column never moves.
 							data-base-ui-swipe-ignore={phone ? undefined : ""}
+							onFocus={raiseForFocus}
 							className="pointer-events-auto absolute inset-x-0 bottom-0 flex h-[90%] flex-col rounded-t-2xl bg-background shadow-(--shadow-float) outline-none [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] transition-transform duration-200 ease-out data-swiping:duration-0 md:inset-x-auto md:top-(--panel-inset) md:bottom-auto md:left-(--panel-inset) md:h-auto md:max-h-[calc(100%-2*var(--panel-inset))] md:w-(--panel-width) md:rounded-2xl md:[transform:none] md:transition-none md:max-lg:group-has-[[data-forecast-bar]]/main:max-h-[calc(100%-3*var(--panel-inset)-var(--forecast-bar-height))]"
 						>
 							{phone && <SheetHandle snap={snap} onSnap={setSnap} />}

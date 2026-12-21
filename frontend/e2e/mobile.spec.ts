@@ -239,6 +239,33 @@ test.describe("on a 390 × 844 phone", () => {
 		}).toPass({ timeout: 5_000 });
 	});
 
+	test("tabbing to a card the sheet hides raises it fully instead of scrolling the page", async ({
+		page,
+		request,
+	}) => {
+		await openScenarioPlan(page, request);
+		const sheet = page.getByRole("region", { name: "Plan" });
+		const second = sheet
+			.getByRole("article", { name: /via US-40 W/ })
+			.getByRole("button", { name: /via US-40 W/ });
+		await sheet
+			.getByRole("article", { name: /via I-70 W/ })
+			.getByRole("button", { name: /via I-70 W/ })
+			.focus();
+		for (let i = 0; i < 6; i++) {
+			if (await second.evaluate((node) => node === document.activeElement))
+				break;
+			await page.keyboard.press("Tab");
+		}
+
+		await expect(second).toBeFocused();
+		await expect(handle(page, AT_FULL)).toBeVisible();
+		expect(await page.locator("main").evaluate((main) => main.scrollTop)).toBe(
+			0,
+		);
+		await expect(second).toBeInViewport();
+	});
+
 	test("with the sheet at half, the map's controls stay clear of the forecast bar and of toasts", async ({
 		page,
 		request,

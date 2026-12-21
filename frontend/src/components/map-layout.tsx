@@ -23,7 +23,7 @@ export function MapLayout({ label, panel, map }: MapLayoutProps) {
 				<section
 					aria-label={label}
 					data-sheet={sheetOpen ? "open" : "peek"}
-					className="absolute inset-x-0 bottom-0 z-10 flex h-[min(70%,40rem)] flex-col rounded-t-2xl border-t bg-background shadow-[0_-12px_32px_-12px_rgb(0_0_0/0.45)] transition-[height] duration-300 ease-out data-[sheet=peek]:h-28 md:static md:z-auto md:h-auto! md:rounded-none md:border-t-0 md:border-r md:shadow-none"
+					className="absolute inset-x-0 bottom-0 z-10 flex h-[62%] flex-col rounded-t-2xl border-t bg-background shadow-[0_-12px_32px_-12px_rgb(0_0_0/0.45)] transition-[height] duration-300 ease-out data-[sheet=peek]:h-28 md:static md:z-auto md:h-auto! md:rounded-none md:border-t-0 md:border-r md:shadow-none"
 				>
 					<button
 						type="button"

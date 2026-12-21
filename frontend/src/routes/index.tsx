@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
+import { TripMap } from "@/features/trip/trip-map";
 
 export const Route = createFileRoute("/")({ component: Planner });
 
@@ -22,7 +23,7 @@ function Planner() {
 					<Attribution className="mt-auto" />
 				</div>
 			}
-			map={<div className="size-full bg-muted" />}
+			map={<TripMap origin={null} destination={null} />}
 		/>
 	);
 }

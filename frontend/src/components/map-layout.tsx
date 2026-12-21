@@ -13,7 +13,8 @@ type MapLayoutProps = {
  * The app frame: the map fills the screen. From tablets up the panel floats
  * over its top-left corner as a column that scrolls inside (sized by the
  * `--panel-*` tokens; the map frames its content beside it). Below 1024 px a
- * forecast bar spans the bottom, so the column stops above it. On phones the
+ * forecast bar spans the bottom, so the column stops above it (the bar
+ * publishes its height as `--forecast-bar-height`). On phones the
  * panel is a bottom sheet that can be lowered to see more of the map.
  */
 export function MapLayout({ label, panel, map }: MapLayoutProps) {

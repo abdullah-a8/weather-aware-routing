@@ -353,6 +353,33 @@ test.describe("on a 768 × 1024 tablet", () => {
 	});
 });
 
+test.describe("on a 768 × 1024 tablet, with no Corridor weather", () => {
+	test.use({ viewport: { width: 768, height: 1024 } });
+
+	test("the panel still stops above the forecast bar, which has grown a line for its note", async ({
+		page,
+		request,
+	}) => {
+		await page.route("**/api/plans/*/corridor", async (route) => {
+			const response = await route.fetch();
+			const corridor = await response.json();
+			await route.fulfill({ response, json: { ...corridor, cells: [] } });
+		});
+		const id = await createScenarioPlan(request, "wyoming-high-wind");
+		await openPlan(page, `/plan/${id}`);
+		await expect(
+			page.getByText("Corridor weather is unavailable for this Plan."),
+		).toBeVisible();
+
+		const panel = await page.locator("[data-floating-panel]").boundingBox();
+		const bar = await page
+			.getByRole("group", { name: "Forecast controls" })
+			.boundingBox();
+		if (!panel || !bar) throw new Error("not laid out");
+		expect(panel.y + panel.height).toBeLessThanOrEqual(bar.y);
+	});
+});
+
 for (const [width, height] of [
 	[1024, 768],
 	[1440, 900],

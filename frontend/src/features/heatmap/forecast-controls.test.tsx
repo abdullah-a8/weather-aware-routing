@@ -86,3 +86,27 @@ it("explains the Risk layer and Off in tooltips instead of native titles", async
 	await userEvent.hover(off);
 	expect(await screen.findByText("Hide the heatmap")).toBeVisible();
 });
+
+it("tells the page its height, so the floating panel can stop above it, and takes it back when it goes", () => {
+	vi.spyOn(
+		HTMLFieldSetElement.prototype,
+		"getBoundingClientRect",
+	).mockReturnValue({ height: 108 } as DOMRect);
+	const { container, unmount } = render(
+		<PlanViewProvider store={createPlanViewStore()}>
+			<ForecastControls
+				departureUtc="2026-03-12T14:00:00Z"
+				originZone="America/Denver"
+				weather="ready"
+			/>
+		</PlanViewProvider>,
+		{ container: document.body.appendChild(document.createElement("main")) },
+	);
+	const page = container as HTMLElement;
+
+	expect(page.style.getPropertyValue("--forecast-bar-height")).toBe("108px");
+	unmount();
+	expect(page.style.getPropertyValue("--forecast-bar-height")).toBe("");
+	page.remove();
+	vi.restoreAllMocks();
+});

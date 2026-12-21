@@ -61,8 +61,6 @@
      start beside it. */
   --panel-inset: 0.75rem;
   --panel-width: 22rem;
-  /* The Plan's forecast bar below 1024 px, where it spans under the column. */
-  --forecast-bar-height: 6.75rem;
 
   --background: oklch(0.985 0.003 110);
   --foreground: oklch(0.22 0.012 250);

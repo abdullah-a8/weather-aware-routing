@@ -1,6 +1,6 @@
 import { Slider } from "@base-ui/react/slider";
 import { PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
-import { useEffect } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -67,7 +67,9 @@ export function ForecastControls({
 	// Whole hours only: the label changes about three times a second in playback.
 	const wholeHour = usePlanView((s) => Math.round(s.hour));
 	const label = forecastHourLabel(departureUtc, wholeHour, originZone);
+	const bar = useRef<HTMLFieldSetElement>(null);
 	usePlayback();
+	usePublishedHeight(bar);
 	const note =
 		weather === "loading"
 			? "Loading Corridor weather…"
@@ -81,6 +83,7 @@ export function ForecastControls({
 
 	return (
 		<fieldset
+			ref={bar}
 			aria-label="Forecast controls"
 			data-forecast-bar
 			className={cn(
@@ -247,6 +250,32 @@ function MobileLayerSelect({
  * Advances the Forecast Hour while playing: smoothly, in fractions of an
  * hour; or, with reduced motion, a whole hour at a time. Stops at 48 h.
  */
+/**
+ * Keeps the bar's height on the page as `--forecast-bar-height`: below
+ * 1024 px the floating panel stops above the bar (MapLayout), however many
+ * lines the bar has.
+ */
+function usePublishedHeight(bar: RefObject<HTMLElement | null>) {
+	useLayoutEffect(() => {
+		const element = bar.current;
+		const page = element?.closest("main");
+		if (!element || !page) return;
+		const publish = () =>
+			page.style.setProperty(
+				"--forecast-bar-height",
+				`${element.getBoundingClientRect().height}px`,
+			);
+		publish();
+		const observer =
+			typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
+		observer?.observe(element);
+		return () => {
+			observer?.disconnect();
+			page.style.removeProperty("--forecast-bar-height");
+		};
+	}, [bar]);
+}
+
 function usePlayback() {
 	const store = usePlanViewStore();
 	const playing = usePlanView((s) => s.playing);

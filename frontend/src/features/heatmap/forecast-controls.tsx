@@ -1,6 +1,12 @@
 import { Slider } from "@base-ui/react/slider";
 import { PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import {
+	Fragment,
+	type RefObject,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+} from "react";
 import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -148,27 +154,55 @@ export function ForecastControls({
 				</div>
 			</div>
 			<HourSlider label={label} />
-			<div
-				aria-hidden="true"
-				className="relative mx-2 h-3.5 text-[0.6875rem] text-muted-foreground"
-			>
-				{TICKS.map((tick) => (
-					<span
-						key={tick}
-						className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
-						style={{ left: `${(tick / LAST_HOUR) * 100}%` }}
-					>
-						<span className="h-1 w-px bg-current" />
-						{tick % 12 === 0 && (
-							<span className="leading-none whitespace-nowrap tabular-nums">
-								{tick} h
-							</span>
-						)}
-					</span>
-				))}
-			</div>
+			<HourScale />
 			{note && <p className="text-xs text-muted-foreground">{note}</p>}
 		</fieldset>
+	);
+}
+
+/**
+ * Under the slider: a quiet mark every 6 hours and, a little below and
+ * clear of them, a name every 12 ("0h" … "48h"), the first and last flush
+ * with the slider's ends.
+ */
+function HourScale() {
+	return (
+		<div
+			aria-hidden="true"
+			data-hour-scale
+			className="relative mx-2 h-[1.1875rem] text-[0.6875rem] leading-none text-muted-foreground tabular-nums"
+		>
+			{TICKS.map((tick) => {
+				const left = `${(tick / LAST_HOUR) * 100}%`;
+				const end =
+					tick === 0 ? "start" : tick === LAST_HOUR ? "end" : undefined;
+				return (
+					<Fragment key={tick}>
+						<span
+							data-hour-tick
+							className="absolute top-0 h-1 w-px -translate-x-1/2 bg-muted-foreground/35"
+							style={{ left }}
+						/>
+						{tick % 12 === 0 && (
+							<span
+								data-hour-label={end ?? ""}
+								className={cn(
+									"absolute top-2 whitespace-nowrap",
+									end === "start"
+										? ""
+										: end === "end"
+											? "-translate-x-full"
+											: "-translate-x-1/2",
+								)}
+								style={{ left }}
+							>
+								{tick}h
+							</span>
+						)}
+					</Fragment>
+				);
+			})}
+		</div>
 	);
 }
 

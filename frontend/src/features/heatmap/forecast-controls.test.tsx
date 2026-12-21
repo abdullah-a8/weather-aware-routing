@@ -87,6 +87,26 @@ it("explains the Risk layer and Off in tooltips instead of native titles", async
 	expect(await screen.findByText("Hide the heatmap")).toBeVisible();
 });
 
+it("marks every 6 hours under the slider and names every 12, short, the ends flush with its ends", () => {
+	renderControls(false);
+	const scale = screen
+		.getByRole("group", { name: "Forecast controls" })
+		.querySelector<HTMLElement>("[data-hour-scale]");
+	if (!scale) throw new Error("no hour scale");
+
+	const labels = [...scale.querySelectorAll("[data-hour-label]")];
+	expect(labels.map((label) => label.textContent)).toEqual([
+		"0h",
+		"12h",
+		"24h",
+		"36h",
+		"48h",
+	]);
+	expect(labels[0]).toHaveAttribute("data-hour-label", "start");
+	expect(labels[4]).toHaveAttribute("data-hour-label", "end");
+	expect(scale.querySelectorAll("[data-hour-tick]")).toHaveLength(9);
+});
+
 it("chooses the layer from one segmented control at every width, no native select", async () => {
 	const store = createPlanViewStore();
 	render(

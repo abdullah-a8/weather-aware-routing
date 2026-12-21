@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { BaseMap, CONTINENTAL_US } from "@/components/base-map";
+import { useLabelRoom } from "@/components/label-room";
 import { mapCovers } from "@/components/map-sheet";
 import {
 	MapMarker,
@@ -36,20 +37,24 @@ export function PlaceMarker({
 	place: MapPlace;
 	kind: "origin" | "destination";
 }) {
+	const marker = useRef<HTMLDivElement>(null);
+	useLabelRoom([place.lng, place.lat], marker);
 	return (
 		<MapMarker longitude={place.lng} latitude={place.lat}>
 			<MarkerContent>
-				{kind === "origin" ? (
-					<OriginGlyph className="size-4 shadow-[0_0_0_2px_var(--background)]" />
-				) : (
-					<DestinationGlyph className="size-3.5 shadow-[0_0_0_2px_var(--background)]" />
-				)}
-				<MarkerLabel
-					position="top"
-					className="mb-2 rounded-md border bg-background px-1.5 py-0.5 font-sans text-xs font-semibold shadow-sm"
-				>
-					{shortPlaceLabel(place.label)}
-				</MarkerLabel>
+				<div ref={marker} className="relative">
+					{kind === "origin" ? (
+						<OriginGlyph className="size-4 shadow-[0_0_0_2px_var(--background)]" />
+					) : (
+						<DestinationGlyph className="size-3.5 shadow-[0_0_0_2px_var(--background)]" />
+					)}
+					<MarkerLabel
+						position="top"
+						className="mb-2 rounded-md border bg-background px-1.5 py-0.5 font-sans text-xs font-semibold shadow-sm"
+					>
+						{shortPlaceLabel(place.label)}
+					</MarkerLabel>
+				</div>
 			</MarkerContent>
 		</MapMarker>
 	);

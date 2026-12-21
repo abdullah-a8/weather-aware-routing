@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeMap } from "@/test/fake-map";
 import { TripMap } from "./trip-map";
@@ -26,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 describe("TripMap", () => {
@@ -74,5 +75,51 @@ describe("TripMap", () => {
 				padding: { top: 24, right: 56, bottom: 24, left: 388 },
 			}),
 		);
+	});
+
+	it("keeps the basemap's own labels out from under a place's label, by holding its box in the map's label placement", () => {
+		// On screen, the place's point at (500, 400): its glyph centred on
+		// it, its label 100 × 22 px above.
+		map.projected = { x: 500, y: 400 };
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+			function (this: HTMLElement) {
+				if (this.dataset.testid === "marker-label")
+					return new DOMRect(450, 362, 100, 22);
+				if (this.closest("[data-testid=marker-label]"))
+					return new DOMRect(0, 0, 0, 0);
+				return new DOMRect(492, 392, 16, 16);
+			},
+		);
+		const { rerender } = render(<TripMap origin={DENVER} destination={null} />);
+		expect(screen.getByTestId("marker-label")).toHaveTextContent("Denver, CO");
+
+		// Placed after the basemap's labels, so it wins any overlap with them.
+		const room = map.layers.at(-1);
+		expect(map.layerIds().indexOf("place-labels")).toBeLessThan(
+			map.layers.length - 1,
+		);
+		expect(room).toMatchObject({
+			type: "symbol",
+			layout: {
+				"icon-anchor": "top-left",
+				"icon-offset": [-50, -38],
+				"icon-allow-overlap": true,
+				"icon-ignore-placement": false,
+			},
+			paint: { "icon-opacity": 0 },
+		});
+		const image = (room?.layout as Record<string, unknown>)["icon-image"];
+		expect(map.addImage).toHaveBeenCalledWith(
+			image,
+			expect.objectContaining({ width: 100, height: 46 }),
+		);
+		expect(map.getSource(room?.source as string)?.data).toMatchObject({
+			geometry: { type: "Point", coordinates: [-104.99, 39.74] },
+		});
+
+		rerender(<TripMap origin={null} destination={null} />);
+		expect(map.getLayer(room?.id as string)).toBeUndefined();
+		expect(map.getSource(room?.source as string)).toBeUndefined();
+		expect(map.removeImage).toHaveBeenCalledWith(image);
 	});
 });

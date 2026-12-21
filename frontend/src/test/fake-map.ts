@@ -185,8 +185,14 @@ export class FakeMap {
 	getZoom = () => this.zoom;
 	triggerRepaint = vi.fn();
 	setMissingStyleImageResolver = vi.fn();
-	hasImage = () => false;
-	addImage = vi.fn();
+	images = new Set<string>();
+	hasImage = (id: string) => this.images.has(id);
+	addImage = vi.fn((id: string) => {
+		this.images.add(id);
+	});
+	removeImage = vi.fn((id: string) => {
+		this.images.delete(id);
+	});
 
 	/** Fires a map event, as for a pointer over `layer` (or the map). */
 	fire(

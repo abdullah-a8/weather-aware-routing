@@ -285,23 +285,52 @@ describe("TripForm", () => {
 		expect(tareWeight()).toBeVisible();
 	});
 
-	it("tells how heavy the Load Weight may be with the Tare Weight set", async () => {
+	it("tells how heavy the Load may be with the Tare set, in a tooltip", async () => {
 		const { user } = renderForm();
-
+		expect(loadWeight()).toHaveAttribute("placeholder", "Load");
 		expect(loadWeight()).toHaveAccessibleDescription(
-			expect.stringContaining(
-				"Up to 45,000 lb with the 35,000 lb Tare Weight.",
-			),
+			"Cargo only. Up to 45,000 lb with a 35,000 lb tare. Heavier loads raise wind risk.",
 		);
+
+		await user.hover(loadWeight());
+		expect(
+			await findTooltip(
+				"Cargo only. Up to 45,000 lb with a 35,000 lb tare. Heavier loads raise wind risk.",
+			),
+		).toBeVisible();
 
 		await user.click(settings());
 		await user.clear(tareWeight());
 		await user.type(tareWeight(), "30000");
 
 		expect(loadWeight()).toHaveAccessibleDescription(
-			expect.stringContaining(
-				"Up to 50,000 lb with the 30,000 lb Tare Weight.",
-			),
+			"Cargo only. Up to 50,000 lb with a 30,000 lb tare. Heavier loads raise wind risk.",
+		);
+	});
+
+	it("says the Departure Time is in the Origin's local time, in a tooltip", async () => {
+		const { user } = renderForm();
+		const departs = screen.getByLabelText("Departure Time");
+		expect(departs).toHaveAccessibleDescription("In the Origin's local time");
+
+		await user.hover(departs);
+
+		expect(await findTooltip("In the Origin's local time")).toBeVisible();
+	});
+
+	it("shows the Departure Time and Load errors under their row, each describing its field", async () => {
+		const { user } = renderForm();
+
+		fireEvent.change(screen.getByLabelText("Departure Time"), {
+			target: { value: "" },
+		});
+		await user.click(submit());
+
+		expect(screen.getByLabelText("Departure Time")).toHaveAccessibleDescription(
+			"In the Origin's local time Pick a departure time",
+		);
+		expect(loadWeight()).toHaveAccessibleDescription(
+			expect.stringMatching(/Enter the load in pounds$/),
 		);
 	});
 

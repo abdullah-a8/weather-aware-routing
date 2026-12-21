@@ -10,20 +10,13 @@ import type {
 import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { formatPounds } from "@/lib/format";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { DepartureLoadFields } from "./departure-load-fields";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 import { PlacePicker } from "./place-picker";
 import {
 	createTripSchema,
 	defaultTripValues,
-	departureWindow,
 	MAX_GROSS_LB,
 	type TripFieldName,
 	type TripFormValues,
@@ -31,7 +24,6 @@ import {
 	type ValidTrip,
 } from "./trip-schema";
 import { type SettingsFocus, TripSettings } from "./trip-settings";
-import { WeightInput } from "./weight-input";
 
 const tripSchema = createTripSchema();
 
@@ -185,9 +177,7 @@ export function TripForm({
 					</IconButton>
 				</div>
 
-				<DepartureField control={control} />
-
-				<LoadWeightField control={control} />
+				<DepartureLoadFields control={control} />
 			</fieldset>
 
 			{/* Sticky so the primary action never scrolls out of reach. */}
@@ -252,69 +242,6 @@ function PlaceField({
 						aria-describedby={`${name}-error`}
 					/>
 					<FieldError id={`${name}-error`} errors={[fieldState.error]} />
-				</Field>
-			)}
-		/>
-	);
-}
-
-function LoadWeightField({ control }: { control: TripControl }) {
-	const tare = useWatch({ control, name: "tare_weight_lb" });
-	const allowance =
-		tare !== null && tare < MAX_GROSS_LB
-			? ` Up to ${formatPounds(MAX_GROSS_LB - tare)} lb with the ${formatPounds(tare)} lb Tare Weight.`
-			: "";
-	return (
-		<Controller
-			control={control}
-			name="load_weight_lb"
-			render={({ field, fieldState }) => (
-				<Field data-invalid={fieldState.invalid || undefined}>
-					<FieldLabel htmlFor="load_weight_lb">Load Weight</FieldLabel>
-					<WeightInput
-						id="load_weight_lb"
-						ref={field.ref}
-						value={field.value}
-						onChange={field.onChange}
-						onBlur={field.onBlur}
-						placeholder="e.g. 42,000"
-						aria-invalid={fieldState.invalid || undefined}
-						aria-describedby="load_weight_lb-help load_weight_lb-error"
-					/>
-					<FieldDescription id="load_weight_lb-help">
-						The cargo alone.{allowance} Heavier loads raise the wind Risk Level.
-					</FieldDescription>
-					<FieldError id="load_weight_lb-error" errors={[fieldState.error]} />
-				</Field>
-			)}
-		/>
-	);
-}
-
-function DepartureField({ control }: { control: TripControl }) {
-	const { earliest, latest } = departureWindow(new Date());
-	return (
-		<Controller
-			control={control}
-			name="departure_time"
-			render={({ field, fieldState }) => (
-				<Field data-invalid={fieldState.invalid || undefined}>
-					<FieldLabel htmlFor="departure_time">Departure Time</FieldLabel>
-					<Input
-						id="departure_time"
-						type="datetime-local"
-						step={60}
-						min={earliest}
-						max={latest}
-						{...field}
-						aria-invalid={fieldState.invalid || undefined}
-						aria-describedby="departure_time-help departure_time-error"
-						className="h-9 tabular-nums"
-					/>
-					<FieldDescription id="departure_time-help">
-						In the Origin's local time.
-					</FieldDescription>
-					<FieldError id="departure_time-error" errors={[fieldState.error]} />
 				</Field>
 			)}
 		/>

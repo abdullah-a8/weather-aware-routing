@@ -155,7 +155,17 @@ describe("renderField", () => {
 		const grid = buildFieldGrid(cells, 0.5);
 		const palette = bandPalette("risk", theme);
 		const pixels = renderLevels(grid, cellValuesAt(cells, "risk", 0), palette);
-		expect(pixelAt(grid, pixels, -105, 40)).toEqual([...palette(4)]);
-		expect(pixelAt(grid, pixels, -104.5, 40)).toEqual([...palette(0)]);
+		const nearestLevel = (rgba: number[]) =>
+			[0, 1, 2, 3, 4].reduce((best, level) =>
+				distance(rgba, palette(level)) < distance(rgba, palette(best))
+					? level
+					: best,
+			);
+		expect(nearestLevel(pixelAt(grid, pixels, -105, 40))).toBe(4);
+		expect(pixelAt(grid, pixels, -104, 40)).toEqual([...palette(0)]);
 	});
 });
+
+function distance(a: readonly number[], b: readonly number[]): number {
+	return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}

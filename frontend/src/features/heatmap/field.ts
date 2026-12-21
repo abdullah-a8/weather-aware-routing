@@ -38,8 +38,14 @@ export type FieldGrid = {
 
 type Point = Pick<CorridorCell, "lat" | "lng">;
 
-const SIGMA = 0.5; // kernel width, in cells: wide enough to round class edges, narrow enough that a lone grid point keeps its class
-const RADIUS = 1.8; // kernel cut-off, in cells
+const SIGMA = 0.7; // kernel width, in cells
+const RADIUS = 2.1; // kernel cut-off, in cells
+/**
+ * Risk Level votes are weighted towards the worse levels, so where the grid
+ * is mixed the map errs on the side of danger and a lone No Travel point
+ * among Low ones still shows as No Travel.
+ */
+const DANGER_BIAS = [1, 1.35, 1.7, 2.05, 2.4];
 const MAX_PX_PER_DEG = 32;
 
 export function buildFieldGrid(
@@ -264,6 +270,7 @@ export function renderLevels(
 			if (t > 0) votes[low + 1] += kernelWeights[k] * t;
 			any = true;
 		}
+		for (let c = 0; c < 5; c += 1) votes[c] *= DANGER_BIAS[c];
 		let best = 0;
 		for (let c = 1; c < 5; c += 1) if (votes[c] > votes[best]) best = c;
 		if (!any) {

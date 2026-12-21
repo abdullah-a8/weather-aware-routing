@@ -114,9 +114,19 @@ def _series_from_json(data: _Json) -> HourlyForecast:
     )
 
 
+type ServableWindow = Callable[[datetime, datetime], tuple[datetime, datetime]]
+"""The part of a requested window a provider can serve (e.g. cut at its forecast horizon)."""
+
+
+def _whole_window(start: datetime, end: datetime) -> tuple[datetime, datetime]:
+    return start, end
+
+
 class CachingForecastProvider:
     """``ForecastProvider`` serving fresh cached cells and fetching the rest in one call.
 
+    A cached series covers a request if it spans the part of the window ``servable`` says the
+    wrapped provider can serve, so a series ending at the forecast horizon still counts.
     With ``refresh`` (re-running a Plan) nothing cached before the request counts as fresh:
     every cell is fetched anew and stored for later requests.
     """
@@ -125,11 +135,13 @@ class CachingForecastProvider:
         self,
         inner: ForecastProvider,
         *,
+        servable: ServableWindow = _whole_window,
         fresh_for: timedelta = FRESH_FOR,
         refresh: bool = False,
         now: Callable[[], datetime] = _utc_now,
     ) -> None:
         self._inner = inner
+        self._servable = servable
         self._fresh_for = fresh_for
         self._refresh = refresh
         self._now = now
@@ -179,14 +191,13 @@ class CachingForecastProvider:
             return []
         now = self._now()
         fresh_since = now if self._refresh else now - self._fresh_for
-        found = await self._cached((c.id for c in unique), start_utc, end_utc, fresh_since)
+        first, last = self._servable(start_utc, end_utc)
+        found = await self._cached((c.id for c in unique), first, last, fresh_since)
         missing = [cell for cell in unique if cell.id not in found]
         if missing:
             async with _fetch_lock():
                 # A request that held the lock may have fetched some of them meanwhile.
-                found |= await self._cached(
-                    (c.id for c in missing), start_utc, end_utc, fresh_since
-                )
+                found |= await self._cached((c.id for c in missing), first, last, fresh_since)
                 missing = [cell for cell in missing if cell.id not in found]
                 if missing:
                     found |= await self._fetch(missing, start_utc, end_utc, self._now())

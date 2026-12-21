@@ -170,8 +170,10 @@ class OpenMeteoForecastProvider:
         self._now = now
         self._policy = RequestPolicy(timeout_s=endpoint.timeout_s, retry_backoff_s=retry_backoff_s)
 
-    def _servable(self, start: datetime, end: datetime) -> tuple[datetime, datetime]:
-        """The part of ``start``...``end`` the API will serve (it rejects anything outside)."""
+    def servable_window(self, start: datetime, end: datetime) -> tuple[datetime, datetime]:
+        """The hours of ``start``...``end`` this API serves, widened to whole hours (it rejects
+        anything outside). Empty (start after end) if it serves none of them."""
+        start, end = _floor_hour(start), _ceil_hour(end)
         horizon_days = self._endpoint.horizon_days
         if horizon_days is None:
             return start, end
@@ -216,7 +218,7 @@ class OpenMeteoForecastProvider:
     async def hourly_forecasts(
         self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
     ) -> list[HourlyForecast | None]:
-        start, end = self._servable(_floor_hour(start_utc), _ceil_hour(end_utc))
+        start, end = self.servable_window(start_utc, end_utc)
         if start > end or not locations:
             return [None] * len(locations)
         chunks = [

@@ -30,10 +30,11 @@ def live_plan_providers(*, refresh_forecasts: bool = False) -> PlanProviders:
     ``refresh_forecasts`` fetches every forecast anew instead of reading fresh cache entries."""
     client = shared_client()
     key = _here_api_key(routing.SERVICE)
+    open_meteo = OpenMeteoForecastProvider(client)
     return PlanProviders(
         routes=HereRouteProvider(client, key, towns=HerePlaceSearch(client, key)),
         forecasts=CachingForecastProvider(
-            OpenMeteoForecastProvider(client), refresh=refresh_forecasts
+            open_meteo, servable=open_meteo.servable_window, refresh=refresh_forecasts
         ),
     )
 

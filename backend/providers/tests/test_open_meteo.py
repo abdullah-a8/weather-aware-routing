@@ -168,6 +168,47 @@ async def test_a_window_past_the_forecast_horizon_is_cut_to_what_open_meteo_serv
     assert params["end_hour"] == "2027-01-05T23:00"
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "servable"),
+    [
+        (
+            _hour(21, 12) + timedelta(minutes=20),
+            _hour(21, 14) + timedelta(minutes=1),
+            (_hour(21, 12), _hour(21, 15)),
+        ),
+        (  # 16 forecast days from 21 Dec end on 5 Jan 23:00 UTC.
+            _hour(4, 0, month=1, year=2027),
+            _hour(8, 0, month=1, year=2027),
+            (_hour(4, 0, month=1, year=2027), _hour(5, 23, month=1, year=2027)),
+        ),
+        (  # About three months back is the earliest it serves.
+            _hour(1, 0, month=9),
+            _hour(21, 12),
+            (_hour(20, 0, month=9), _hour(21, 12)),
+        ),
+    ],
+)
+async def test_the_servable_window_is_whole_hours_within_what_open_meteo_serves(
+    client: httpx.AsyncClient,
+    start: datetime,
+    end: datetime,
+    servable: tuple[datetime, datetime],
+) -> None:
+    assert _provider(client).servable_window(start, end) == servable
+
+
+async def test_the_historical_api_serves_any_window_in_whole_hours(
+    client: httpx.AsyncClient,
+) -> None:
+    provider = _provider(client, endpoint=HISTORICAL_FORECAST_API)
+
+    window = provider.servable_window(
+        _hour(1, 0, year=2022) + timedelta(minutes=5), _hour(2, 0, year=2022) + timedelta(minutes=1)
+    )
+
+    assert window == (_hour(1, 0, year=2022), _hour(2, 1, year=2022))
+
+
 async def test_a_window_entirely_past_the_horizon_is_unknown_without_a_request(
     client: httpx.AsyncClient,
 ) -> None:

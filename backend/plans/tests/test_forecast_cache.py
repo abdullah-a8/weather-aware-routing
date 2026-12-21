@@ -1,14 +1,17 @@
 """The caching ForecastProvider: Postgres-backed by 0.25° cell, fresh for an hour (ADR 0006)."""
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import respx
 
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
 from plans.services.forecast_cache import CachingForecastProvider
+from plans.tests.upstream import mock_open_meteo
+from plans.wiring import live_plan_providers
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -224,6 +227,50 @@ async def test_coverage_is_judged_on_the_hours_returned_not_the_window_asked_for
     await _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
 
     assert inner.calls == [[RAWLINS], [RAWLINS]]  # the short series never counts as covering
+
+
+def _served_until(last: datetime) -> Callable[[datetime, datetime], tuple[datetime, datetime]]:
+    """A provider's servable window that stops at ``last`` (its forecast horizon)."""
+    return lambda start, end: (start, min(end, last))
+
+
+async def test_a_series_ending_at_the_horizon_covers_a_window_reaching_past_it() -> None:
+    inner = RecordingProvider()  # its series ends at END
+    cache = CachingForecastProvider(inner, now=Clock(NOW), servable=_served_until(END))
+    await cache.hourly_forecasts([RAWLINS], start_utc=START, end_utc=END + timedelta(hours=5))
+
+    forecasts = await cache.hourly_forecasts(
+        [RAWLINS], start_utc=START, end_utc=END + timedelta(hours=5)
+    )
+
+    assert len(inner.calls) == 1
+    assert forecasts == [_series(41.75)]
+
+
+async def test_a_series_short_of_the_horizon_is_still_refetched() -> None:
+    inner = RecordingProvider()  # its series ends at END, an hour short of what is served
+    cache = CachingForecastProvider(
+        inner, now=Clock(NOW), servable=_served_until(END + timedelta(hours=1))
+    )
+    await cache.hourly_forecasts([RAWLINS], start_utc=START, end_utc=END + timedelta(hours=5))
+
+    await cache.hourly_forecasts([RAWLINS], start_utc=START, end_utc=END + timedelta(hours=5))
+
+    assert len(inner.calls) == 2
+
+
+async def test_live_forecasts_past_the_horizon_are_fetched_once_while_fresh(
+    offline: respx.MockRouter,
+) -> None:
+    open_meteo = mock_open_meteo(offline)
+    today = datetime.now(UTC)
+    window = {"start_utc": today + timedelta(days=14), "end_utc": today + timedelta(days=18)}
+
+    for _ in range(2):
+        [forecast] = await live_plan_providers().forecasts.hourly_forecasts([RAWLINS], **window)
+        assert forecast is not None
+
+    assert open_meteo.call_count == 1
 
 
 class WeatherProvider:

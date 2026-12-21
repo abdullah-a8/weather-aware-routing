@@ -2,10 +2,12 @@ import type { Comparison, Recommendation, Route } from "@/api/types";
 import { formatDuration, formatMileCount, formatMiles } from "@/lib/format";
 
 export type RecommendationExplanation = {
-	/** One sentence: why this Route, e.g. "Recommended: no No Travel miles — I-80 W has 75 mi." */
+	/**
+	 * One sentence: why this Route. Against the fastest Route when that one was
+	 * passed over ("Recommended: I-70 W avoids 75 No Travel miles on I-80 W,
+	 * for 40 min more Trip Time."), else against the runner-up.
+	 */
 	headline: string;
-	/** What choosing it costs, when a faster Route was passed over. */
-	tradeOff: string | null;
 	/** Per other Route id: why it ranks below the recommended one. */
 	reasons: Record<string, string>;
 };
@@ -23,8 +25,9 @@ export function routeName(label: string): string {
 
 /**
  * Explains the Recommendation from the API's own comparisons. The headline
- * answers the driver's first question: if a faster Route was passed over, why
- * not that one; otherwise, what put this Route ahead of the runner-up.
+ * answers the driver's first question: if the fastest Route was passed over,
+ * why not that one and at what cost; otherwise, what put this Route ahead of
+ * the runner-up.
  */
 export function explainRecommendation(
 	recommendation: Recommendation,
@@ -36,33 +39,53 @@ export function explainRecommendation(
 		recommendation.comparisons.map((c) => [c.route_id, c]),
 	);
 	if (!recommended || comparisons.size === 0) {
-		return {
-			headline: "Recommended: the only Route found.",
-			tradeOff: null,
-			reasons: {},
-		};
+		return { headline: "Recommended: the only Route found.", reasons: {} };
 	}
 
 	const fastest = routes.reduce((a, b) => (b.trip_s < a.trip_s ? b : a));
 	const passedOver =
 		fastest.trip_s < recommended.trip_s ? comparisons.get(fastest.id) : null;
-	const runnerUp = comparisons.get(recommendation.ranking[1]);
-	const subject = passedOver ?? runnerUp ?? [...comparisons.values()][0];
-	const subjectRoute = byId.get(subject.route_id);
 	const recommendedName = routeName(recommended.label);
-
 	const reasons: Record<string, string> = {};
 	for (const comparison of comparisons.values()) {
 		reasons[comparison.route_id] = reason(comparison, recommendedName);
 	}
+	const versusFastest =
+		passedOver && againstFastest(passedOver, recommended, fastest);
+	if (versusFastest) {
+		return { headline: `Recommended: ${versusFastest}.`, reasons };
+	}
+	const subject =
+		comparisons.get(recommendation.ranking[1]) ?? [...comparisons.values()][0];
 	return {
-		headline: `Recommended: ${headline(subject, subjectRoute, recommended)}.`,
-		tradeOff:
-			passedOver && subjectRoute
-				? `Trip Time ${formatDuration(recommended.trip_s - fastest.trip_s)} longer than ${routeName(fastest.label)}.`
-				: null,
+		headline: `Recommended: ${headline(subject, byId.get(subject.route_id), recommended)}.`,
 		reasons,
 	};
+}
+
+/** "I-70 W avoids 75 No Travel miles on I-80 W, for 40 min more Trip Time". */
+function againstFastest(
+	comparison: Comparison,
+	recommended: Route,
+	fastest: Route,
+): string | null {
+	const {
+		criterion,
+		recommended_value: mine,
+		other_value: theirs,
+	} = comparison;
+	if (criterion === null || criterion === "trip_time") return null;
+	if (mine === null || theirs === null) return null;
+	const name = routeName(recommended.label);
+	const other = routeName(fastest.label);
+	const cost = `for ${formatDuration(recommended.trip_s - fastest.trip_s)} more Trip Time`;
+	if (criterion === "average_risk") {
+		return `${name} has a lower Average Risk than ${other} (${risk(mine)} against ${risk(theirs)}), ${cost}`;
+	}
+	const level = MILE_LEVELS[criterion];
+	return mine === 0
+		? `${name} avoids ${formatMileCount(theirs)} ${level} miles on ${other}, ${cost}`
+		: `${name} has fewer ${level} miles than ${other} (${formatMiles(mine)} against ${formatMiles(theirs)}), ${cost}`;
 }
 
 function headline(

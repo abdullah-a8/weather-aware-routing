@@ -49,14 +49,13 @@ function explain(
 }
 
 describe("explainRecommendation on the recorded Scenarios", () => {
-	it("Wyoming: answers why not the faster I-80, and what the detour costs", () => {
+	it("Wyoming: answers why not the faster I-80, and what that costs", () => {
 		const plan = wyoming as unknown as Plan;
 		const why = explainRecommendation(plan.recommendation, plan.routes);
 
 		expect(why.headline).toBe(
-			"Recommended: no No Travel miles — I-80 W has 75 mi.",
+			"Recommended: I-70 W avoids 75 No Travel miles on I-80 W, for 40 min more Trip Time.",
 		);
-		expect(why.tradeOff).toBe("Trip Time 40 min longer than I-80 W.");
 		expect(why.reasons).toEqual({
 			"route-1": "Ranked below I-70 W: 75 No Travel miles against none.",
 			"route-3": "Ranked below I-70 W: Average Risk 0.15 against 0.10.",
@@ -70,9 +69,71 @@ describe("explainRecommendation on the recorded Scenarios", () => {
 		expect(why.headline).toBe(
 			"Recommended: no No Travel miles — Detour via Lecompte, LA has 47.9 mi.",
 		);
-		expect(why.tradeOff).toBeNull();
 		expect(why.reasons["route-2"]).toBe(
 			"Ranked below I-10 E: 50 No Travel miles against none.",
+		);
+	});
+});
+
+describe("explainRecommendation when the fastest Route is passed over", () => {
+	// The runner-up is US-40 W, but the driver's question is "why not I-80?".
+	const passedOver = (comparison: Omit<Comparison, "route_id">) =>
+		explainRecommendation(
+			{
+				route_id: "a",
+				deciding_criterion: "average_risk",
+				ranking: ["a", "b", "c"],
+				comparisons: [
+					{
+						route_id: "b",
+						criterion: "average_risk",
+						recommended_value: 0.1,
+						other_value: 0.15,
+					},
+					{ route_id: "c", ...comparison },
+				],
+			},
+			[
+				route("a", "via I-70 W", 32_400, { average_risk: 0.1 }),
+				route("b", "via US-40 W", 36_000),
+				route("c", "via I-80 W", 28_800),
+			],
+		);
+
+	it("compares with the fastest Route, not the runner-up, and says what it costs", () => {
+		const why = passedOver({
+			criterion: "severe_miles",
+			recommended_value: 0,
+			other_value: 125,
+		});
+		expect(why.headline).toBe(
+			"Recommended: I-70 W avoids 125 Severe miles on I-80 W, for 1 h more Trip Time.",
+		);
+		expect(why.reasons).toEqual({
+			b: "Ranked below I-70 W: Average Risk 0.15 against 0.10.",
+			c: "Ranked below I-70 W: 125 Severe miles against none.",
+		});
+	});
+
+	it("when both have miles at the deciding level", () => {
+		const why = passedOver({
+			criterion: "high_miles",
+			recommended_value: 25,
+			other_value: 50,
+		});
+		expect(why.headline).toBe(
+			"Recommended: I-70 W has fewer High miles than I-80 W (25 mi against 50 mi), for 1 h more Trip Time.",
+		);
+	});
+
+	it("when Average Risk decides", () => {
+		const why = passedOver({
+			criterion: "average_risk",
+			recommended_value: 0.1,
+			other_value: 0.45,
+		});
+		expect(why.headline).toBe(
+			"Recommended: I-70 W has a lower Average Risk than I-80 W (0.10 against 0.45), for 1 h more Trip Time.",
 		);
 	});
 });
@@ -178,7 +239,6 @@ describe("explainRecommendation by deciding criterion", () => {
 		expect(why.headline).toBe(
 			"Recommended: same risk, 42 min faster than I-80 W.",
 		);
-		expect(why.tradeOff).toBeNull();
 		expect(why.reasons.b).toBe(
 			"Ranked below I-70 W: same risk, 42 min slower.",
 		);

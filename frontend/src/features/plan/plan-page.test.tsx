@@ -82,11 +82,8 @@ describe("Plan view", () => {
 		expect(
 			// Route names keep together with a non-breaking hyphen.
 			screen.getByText(
-				"Recommended: no No Travel miles — I\u201180 W has 75 mi.",
+				"Recommended: I\u201170 W avoids 75 No Travel miles on I\u201180 W, for 40 min more Trip Time.",
 			),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText("Trip Time 40 min longer than I-80 W."),
 		).toBeInTheDocument();
 		// A recorded forecast can't be refreshed.
 		expect(

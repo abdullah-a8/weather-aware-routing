@@ -42,11 +42,6 @@ export function RecommendationCallout({
 				</span>
 			</div>
 			<p className="text-pretty">{keepRouteNamesWhole(explanation.headline)}</p>
-			{explanation.tradeOff && (
-				<p className="-mt-1.5 text-xs text-muted-foreground">
-					{explanation.tradeOff}
-				</p>
-			)}
 		</section>
 	);
 }

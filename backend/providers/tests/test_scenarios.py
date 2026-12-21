@@ -132,6 +132,12 @@ async def test_francine_rain_makes_the_coastal_route_and_the_detour_no_travel() 
 
 
 @pytest.mark.parametrize("slug", ["wyoming-high-wind", "hurricane-francine-rain"])
+def test_every_recorded_route_pins_its_road_miles_to_the_polyline(slug: str) -> None:
+    for route in get_scenario(slug).routes:
+        assert all(point.vertex is not None for point in route.drive_profile), route.label
+
+
+@pytest.mark.parametrize("slug", ["wyoming-high-wind", "hurricane-francine-rain"])
 @pytest.mark.parametrize("interval_mi", [10.0, 25.0, 50.0])
 @pytest.mark.parametrize("hours_of_service", [True, False])
 async def test_every_checkpoint_has_a_recorded_forecast(

@@ -185,7 +185,7 @@ export function TripForm({
 									<ToggleGroupItem
 										key={mi}
 										value={String(mi)}
-										className="h-9 tabular-nums aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-foreground"
+										className="h-9 tabular-nums aria-pressed:bg-foreground aria-pressed:font-semibold aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
 									>
 										{mi} mi
 									</ToggleGroupItem>

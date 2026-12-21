@@ -3,6 +3,7 @@ import type { CorridorCell } from "@/api/types";
 import {
 	buildFieldGrid,
 	cellValuesAt,
+	hoursWithData,
 	renderField,
 	renderLevels,
 } from "./field";
@@ -233,6 +234,60 @@ describe("renderLevels", () => {
 		for (let dx = 0; dx <= 0.5; dx += 0.02) {
 			expect([0, 4]).toContain(nearestLevel(at(-105 + dx, 40)));
 		}
+	});
+});
+
+describe("a sparse Corridor", () => {
+	it("paints a lone grid point at full strength, at it and around it", () => {
+		const cells = [{ ...cell(40, -105, [0]), level: [4] }];
+		const grid = buildFieldGrid(cells, 0.5);
+		const pixels = renderLevels(
+			grid,
+			cellValuesAt(cells, "risk", 0),
+			bandPalette("risk", "dark"),
+			noDataColour("dark"),
+		);
+		// No Travel, dark theme: #b334ad at 46%.
+		expect(pixelAt(grid, pixels, -105, 40)).toEqual([179, 52, 173, 117]);
+		for (const [dx, dy] of [
+			[0.1, 0],
+			[0, -0.1],
+			[-0.07, 0.07],
+		]) {
+			const [r, g, b, a] = pixelAt(grid, pixels, -105 + dx, 40 + dy);
+			expect([r, g, b]).toEqual([179, 52, 173]);
+			expect(a).toBeGreaterThanOrEqual(110);
+		}
+	});
+
+	it("paints a one-point-wide line of grid points at full strength along it", () => {
+		const cells = [-106, -105.5, -105, -104.5, -104].map((lng) =>
+			cell(40, lng, [50]),
+		);
+		const grid = buildFieldGrid(cells, 0.5);
+		const pixels = renderField(
+			grid,
+			cellValuesAt(cells, "wind", 0),
+			bandPalette("wind", "dark"),
+			noDataColour("dark"),
+		);
+		expect(pixelAt(grid, pixels, -105, 40)).toEqual([
+			...bandPalette("wind", "dark")(50),
+		]);
+		expect(pixelAt(grid, pixels, -105.25, 40)).toEqual([
+			...bandPalette("wind", "dark")(50),
+		]);
+	});
+});
+
+describe("hoursWithData", () => {
+	it("says which Forecast Hours of a layer have any value", () => {
+		const cells = [
+			cell(40, -105, [null, 20, null]),
+			cell(40, -104.5, [null, null, 30]),
+		];
+		expect(hoursWithData(cells, "wind")).toEqual([false, true, true]);
+		expect(hoursWithData(cells, "rain")).toEqual([true, true, true]);
 	});
 });
 

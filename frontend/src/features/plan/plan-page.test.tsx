@@ -271,6 +271,27 @@ describe("Plan view states", () => {
 		).toBeInTheDocument();
 	});
 
+	it("says when the Corridor has no forecast for the hour in view", async () => {
+		const blank = {
+			...wyomingCorridor,
+			cells: wyomingCorridor.cells.map((c) => ({
+				...c,
+				wind_mph: c.wind_mph.map(() => null),
+				gust_mph: c.gust_mph.map(() => null),
+				rain_in_per_h: c.rain_in_per_h.map(() => null),
+				snow_in_per_h: c.snow_in_per_h.map(() => null),
+				level: c.level.map(() => null),
+			})),
+		};
+		renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
+			path.endsWith("/corridor") ? Response.json(blank) : undefined,
+		);
+
+		expect(
+			await screen.findByText("No forecast data for this hour."),
+		).toBeInTheDocument();
+	});
+
 	it("explains that Corridor weather is missing but keeps the Plan", async () => {
 		renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
 			path.endsWith("/corridor")

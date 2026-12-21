@@ -162,7 +162,12 @@ export function buildFieldGrid(
 					total += Math.exp(-d2 / (2 * SIGMA * SIGMA));
 				}
 			}
-			coverage[p] = smoothstep(0.3, 0.75, total / fullWeight);
+			// Fade out where the Corridor thins, but never near a grid point:
+			// a lone point or a one-point-wide line keeps its full colour.
+			coverage[p] = Math.max(
+				smoothstep(0.3, 0.75, total / fullWeight),
+				1 - smoothstep(0.5, 0.8, nearestCellDistance(cellAt, gi, gj)),
+			);
 		}
 	}
 
@@ -240,6 +245,18 @@ export function cellValuesAt(
 		else out[i] = b === null ? a : a + (b - a) * t;
 	}
 	return out;
+}
+
+/** Per Forecast Hour, whether any grid point has a value of `layer`. */
+export function hoursWithData(
+	cells: readonly CorridorCell[],
+	layer: HeatmapLayer,
+): boolean[] {
+	const column = COLUMNS[layer];
+	const hours = cells[0]?.[column].length ?? 0;
+	return Array.from({ length: hours }, (_, hour) =>
+		cells.some((cell) => cell[column][hour] != null),
+	);
 }
 
 /** Paints a continuous layer (wind, rain, snow) into RGBA pixels. */
@@ -426,6 +443,24 @@ function withGhosts(grid: FieldGrid, values: Float32Array): Float32Array {
 		nodeValues[cellCount + g] = weight === 0 ? Number.NaN : sum / weight;
 	}
 	return nodeValues;
+}
+
+/** Distance, in cells, from a lattice position to the nearest grid point (∞ if over 1.5). */
+function nearestCellDistance(
+	cellAt: (i: number, j: number) => number,
+	gi: number,
+	gj: number,
+): number {
+	const ri = Math.round(gi);
+	const rj = Math.round(gj);
+	let nearest = Number.POSITIVE_INFINITY;
+	for (let i = ri - 1; i <= ri + 1; i += 1) {
+		for (let j = rj - 1; j <= rj + 1; j += 1) {
+			if (cellAt(i, j) < 0) continue;
+			nearest = Math.min(nearest, Math.hypot(gi - i, gj - j));
+		}
+	}
+	return nearest;
 }
 
 /** Kernel weight at a cell centre with every neighbour present. */

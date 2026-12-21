@@ -9,7 +9,7 @@ import {
 } from "@/features/plan/plan-view-store";
 import { forecastHourLabel } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { HEATMAP_SCALES } from "./scales";
+import { HEATMAP_SCALES, type HeatmapLayer } from "./scales";
 
 export const LAST_HOUR = 48;
 /** Playback covers the 48 hours in 16 seconds. */
@@ -29,6 +29,8 @@ type ForecastControlsProps = {
 	originZone: string;
 	/** Corridor weather is still loading, or failed: layers can't be shown yet. */
 	weather: "loading" | "ready" | "failed";
+	/** Per layer, per Forecast Hour: whether any of the Corridor has a value. */
+	dataHours?: Record<HeatmapLayer, boolean[]>;
 	className?: string;
 };
 
@@ -41,6 +43,7 @@ export function ForecastControls({
 	departureUtc,
 	originZone,
 	weather,
+	dataHours,
 	className,
 }: ForecastControlsProps) {
 	const store = usePlanViewStore();
@@ -50,6 +53,14 @@ export function ForecastControls({
 	const wholeHour = usePlanView((s) => Math.round(s.hour));
 	const label = forecastHourLabel(departureUtc, wholeHour, originZone);
 	usePlayback();
+	const note =
+		weather === "loading"
+			? "Loading Corridor weather…"
+			: weather === "failed"
+				? "Corridor weather couldn't be loaded; the Routes are still accurate."
+				: layer !== "off" && dataHours?.[layer][wholeHour] === false
+					? "No forecast data for this hour."
+					: null;
 
 	return (
 		<div
@@ -138,13 +149,7 @@ export function ForecastControls({
 					</span>
 				))}
 			</div>
-			{weather !== "ready" && (
-				<p className="text-xs text-muted-foreground">
-					{weather === "loading"
-						? "Loading Corridor weather…"
-						: "Corridor weather couldn't be loaded; the Routes are still accurate."}
-				</p>
-			)}
+			{note && <p className="text-xs text-muted-foreground">{note}</p>}
 		</div>
 	);
 }

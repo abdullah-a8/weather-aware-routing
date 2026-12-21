@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { corridorQueryOptions } from "@/api/queries";
 import type { Plan, Route } from "@/api/types";
 import { BaseMap } from "@/components/base-map";
 import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
+import { hoursWithData } from "@/features/heatmap/field";
 import { ForecastControls } from "@/features/heatmap/forecast-controls";
 import { MapLegend } from "@/features/heatmap/map-legend";
 import { PlaceMarker } from "@/features/trip/trip-map";
@@ -28,6 +30,17 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 	// heatmap fades in when it lands.
 	const corridor = useQuery(corridorQueryOptions(plan.id));
 	const bounds = planBounds(plan);
+	const cells = corridor.data?.cells;
+	const dataHours = useMemo(
+		() =>
+			cells && {
+				risk: hoursWithData(cells, "risk"),
+				wind: hoursWithData(cells, "wind"),
+				rain: hoursWithData(cells, "rain"),
+				snow: hoursWithData(cells, "snow"),
+			},
+		[cells],
+	);
 
 	return (
 		<div className="relative size-full">
@@ -57,6 +70,7 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 				weather={
 					corridor.isSuccess ? "ready" : corridor.isError ? "failed" : "loading"
 				}
+				dataHours={dataHours}
 				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:inset-x-4 md:right-12 md:group-data-[sheet]/main:bottom-4 lg:right-auto lg:w-[min(40rem,calc(100%-9rem))]"
 			/>
 		</div>

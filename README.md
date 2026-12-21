@@ -15,7 +15,20 @@ Domain words in this README (Checkpoint, Coverage, Risk Miles...) are defined in
 
 ## Screenshots
 
-_Placeholder: Plan view (desktop), Corridor heatmap mid-playback, phone bottom sheet._
+The `wyoming-high-wind` Scenario: Denver to Salt Lake City with 45,000 lb during a March wind storm.
+
+![Plan view, dark theme: I-80 W selected, its Checkpoints coloured by Risk Level, with the Risk heatmap six hours after departure](docs/screenshots/plan-dark-risk.webp)
+*I-80 W selected: High, Severe and No Travel Checkpoints across southern Wyoming under the Risk heatmap at +6 h. The Recommendation, I-70 W, explains itself on the left.*
+
+![Plan view, light theme: the recommended I-70 W with the Wind heatmap six hours after departure](docs/screenshots/plan-light-wind.webp)
+*The recommended I-70 W in the light theme, with the Wind heatmap at +6 h and the Checkpoint timeline below its Route Summary.*
+
+![Trip planner, dark theme, filled from the Denver to Salt Lake City Sample Trip](docs/screenshots/planner-dark.webp)
+*The planner: Sample Trips, the recorded Scenarios, and the Trip form.*
+
+<img src="docs/screenshots/plan-phone.webp" width="300" alt="Plan view on a phone: the map with the Forecast Hour controls above a bottom sheet with the Plan">
+
+*On a phone the Plan sits in a bottom sheet under the map and its Forecast Hour controls.*
 
 ## Quick start
 

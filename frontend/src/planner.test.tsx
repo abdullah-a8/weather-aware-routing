@@ -45,6 +45,23 @@ afterEach(() => {
 });
 
 describe("Planner", () => {
+	it("leads the trip panel with the brand mark, which goes home, and no header bar", async () => {
+		const { user } = await renderPlanner(() => Response.json({}));
+
+		const panel = await screen.findByRole("region", { name: "Trip" });
+		const home = within(panel).getByRole("link", {
+			name: "Weather-Aware Routing",
+		});
+		expect(home).toHaveAttribute("href", "/");
+		// The only way home: no header bar repeats it.
+		expect(
+			screen.getAllByRole("link", { name: "Weather-Aware Routing" }),
+		).toHaveLength(1);
+
+		await user.hover(home);
+		expect(await screen.findByText("Weather-Aware Routing")).toBeVisible();
+	});
+
 	it("shows the chosen places on the map", async () => {
 		const { user } = await renderPlanner(() => Response.json({}));
 

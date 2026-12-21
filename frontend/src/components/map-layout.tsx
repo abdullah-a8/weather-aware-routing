@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useState } from "react";
-import { AppHeader } from "./app-header";
+import { BrandMark } from "./brand-mark";
 import { LowerSheetContext, MapSheetContext } from "./map-sheet";
 
 type MapLayoutProps = {
@@ -10,8 +10,8 @@ type MapLayoutProps = {
 };
 
 /**
- * The app frame: header, then a docked side panel beside a full-bleed map on
- * desktop. On small screens the map fills the screen and the panel becomes a
+ * The app frame: a docked side panel, led by the brand mark, beside a
+ * full-bleed map on desktop. On small screens the map fills the screen and the panel becomes a
  * bottom sheet that can be lowered to see more of the map.
  */
 export function MapLayout({ label, panel, map }: MapLayoutProps) {
@@ -20,7 +20,6 @@ export function MapLayout({ label, panel, map }: MapLayoutProps) {
 
 	return (
 		<div className="flex h-dvh flex-col overflow-hidden">
-			<AppHeader />
 			<main
 				data-sheet={sheetOpen ? "open" : "peek"}
 				className="group/main relative min-h-0 flex-1 md:grid md:grid-cols-[minmax(22rem,25rem)_1fr] md:grid-rows-[minmax(0,1fr)]"
@@ -40,6 +39,9 @@ export function MapLayout({ label, panel, map }: MapLayoutProps) {
 						<span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
 					</button>
 					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+						<div className="flex items-center px-4 pt-1 md:px-5 md:pt-4">
+							<BrandMark />
+						</div>
 						{panel}
 					</div>
 				</section>

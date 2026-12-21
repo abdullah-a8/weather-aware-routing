@@ -99,7 +99,7 @@ function Planner() {
 		<MapLayout
 			label="Trip"
 			panel={
-				<div className="flex min-h-full flex-col gap-6 px-5 pt-2 pb-5 md:pt-6">
+				<div className="flex min-h-full flex-col gap-6 px-4 pt-3 pb-5 md:px-5">
 					<header className="flex flex-col gap-1">
 						<h1 className="text-xl font-semibold tracking-tight">
 							Plan a trip

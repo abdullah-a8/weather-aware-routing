@@ -67,7 +67,7 @@ export function PlanView({
 			<MapLayout
 				label="Plan"
 				panel={
-					<div className="flex min-h-full flex-col gap-4 px-4 pt-2 pb-5 md:px-5 md:pt-5">
+					<div className="flex min-h-full flex-col gap-4 px-4 pt-3 pb-5 md:px-5">
 						<PlanHeader plan={plan} />
 						<PlanNotices plan={plan} />
 						<RecommendationCallout

@@ -10,7 +10,7 @@ export function PlanPanelSkeleton() {
 	return (
 		<div
 			aria-busy="true"
-			className="flex flex-col gap-4 px-4 pt-2 pb-5 md:px-5 md:pt-5"
+			className="flex flex-col gap-4 px-4 pt-3 pb-5 md:px-5"
 		>
 			<output className="sr-only">Loading the Plan…</output>
 			<div className="flex flex-col gap-2">
@@ -51,7 +51,7 @@ function PanelMessage({
 	action: ReactNode;
 }) {
 	return (
-		<div className="flex flex-col items-start gap-3 px-4 pt-6 pb-5 md:px-5 md:pt-10">
+		<div className="flex flex-col items-start gap-3 px-4 pt-4 pb-5 md:px-5 md:pt-6">
 			<span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
 				{icon}
 			</span>

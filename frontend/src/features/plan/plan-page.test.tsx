@@ -56,6 +56,19 @@ afterEach(() => {
 });
 
 describe("Plan view", () => {
+	it("shows the brand mark at the top of the Plan panel, leading home", async () => {
+		await renderPlan(`/plan/${WYOMING.id}`);
+
+		const panel = await screen.findByRole("region", { name: "Plan" });
+		expect(
+			within(panel).getByRole("link", { name: "Weather-Aware Routing" }),
+		).toHaveAttribute("href", "/");
+		// The only way home: no header bar repeats it.
+		expect(
+			screen.getAllByRole("link", { name: "Weather-Aware Routing" }),
+		).toHaveLength(1);
+	});
+
 	it("shows the Trip, the Scenario it replays and why the Recommendation won", async () => {
 		await renderPlan(`/plan/${WYOMING.id}`);
 

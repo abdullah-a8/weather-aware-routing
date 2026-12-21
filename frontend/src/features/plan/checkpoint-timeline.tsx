@@ -2,13 +2,17 @@ import { BedDoubleIcon, CoffeeIcon } from "lucide-react";
 import { type CSSProperties, memo, useEffect, useMemo, useRef } from "react";
 import type { Checkpoint, RestStop, Route } from "@/api/types";
 import { formatDuration, formatMileCount } from "@/lib/format";
-import { riskCssVar } from "@/lib/risk";
+import { riskCssVar, riskLabel } from "@/lib/risk";
 import { formatZonedTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { CheckpointHeading, CheckpointWeather } from "./checkpoint-facts";
 import { usePlanView, usePlanViewStore } from "./plan-view-store";
 import { RiskDot } from "./risk-chip";
-import { buildTimeline, restStopName } from "./timeline";
+import {
+	buildTimeline,
+	describeGoverningFactor,
+	restStopName,
+} from "./timeline";
 
 /**
  * Off-screen rows skip layout and paint, so a 10-mile Sampling Interval on a
@@ -91,6 +95,12 @@ const CheckpointRow = memo(function CheckpointRow({
 					ref={ref}
 					type="button"
 					aria-pressed={pinned}
+					aria-label={[
+						`Mile ${formatMileCount(checkpoint.mile)}`,
+						riskLabel(checkpoint.risk_level),
+						describeGoverningFactor(checkpoint) ?? "no forecast",
+						formatZonedTime(checkpoint.eta_utc, checkpoint.time_zone),
+					].join(", ")}
 					aria-describedby={`checkpoint-${index}-weather`}
 					onPointerEnter={() =>
 						store.set({ hovered: index, hoverFrom: "list" })

@@ -1,0 +1,298 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	createMemoryHistory,
+	createRouter,
+	RouterProvider,
+} from "@tanstack/react-router";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Plan } from "@/api/types";
+import { routeTree } from "@/routeTree.gen";
+import { type ApiCall, apiError, mockApi } from "@/test/api";
+import francine from "@/test/fixtures/hurricane-francine-rain.plan.json";
+import wyomingCorridor from "@/test/fixtures/wyoming-high-wind.corridor.json";
+import wyoming from "@/test/fixtures/wyoming-high-wind.plan.json";
+
+vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
+vi.mock("@/devtools", () => ({ default: () => null }));
+
+const WYOMING = wyoming as unknown as Plan;
+const FRANCINE = francine as unknown as Plan;
+/** The Wyoming Plan as if it had been planned live (re-runnable). */
+const LIVE: Plan = { ...WYOMING, id: "live", scenario: null };
+
+type Handler = (call: ApiCall) => Response | undefined;
+
+function renderPlan(path: string, extra: Handler = () => undefined) {
+	const plans = new Map([WYOMING, FRANCINE, LIVE].map((p) => [p.id, p]));
+	const api = mockApi((call) => {
+		const handled = extra(call);
+		if (handled) return handled;
+		const corridor = call.path.match(/^\/api\/plans\/([^/]+)\/corridor$/);
+		if (corridor) return Response.json(wyomingCorridor);
+		const plan = call.path.match(/^\/api\/plans\/([^/]+)$/);
+		const found = plan && plans.get(plan[1]);
+		if (found) return Response.json(found);
+		return apiError(404, "not_found", "No such Plan.");
+	});
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	const router = createRouter({
+		routeTree,
+		history: createMemoryHistory({ initialEntries: [path] }),
+		context: { queryClient },
+	});
+	render(
+		<QueryClientProvider client={queryClient}>
+			<RouterProvider router={router} />
+		</QueryClientProvider>,
+	);
+	return { router, user: userEvent.setup(), ...api };
+}
+
+const card = (name: RegExp) =>
+	screen
+		.getAllByRole("article")
+		.find(
+			(a) =>
+				within(a).queryByRole("button", { name, expanded: true }) ||
+				within(a).queryByRole("button", { name, expanded: false }),
+		);
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	localStorage.clear();
+});
+
+describe("Plan view", () => {
+	it("shows the Trip, the Scenario it replays and why the Recommendation won", async () => {
+		renderPlan(`/plan/${WYOMING.id}`);
+
+		const heading = await screen.findByRole("heading", { level: 1 });
+		expect(heading).toHaveTextContent("Denver, CO");
+		expect(heading).toHaveTextContent("Salt Lake City, UT");
+		expect(screen.getByText("Thu 12 Mar, 8:00 AM MDT")).toBeInTheDocument();
+		expect(screen.getByText("45,000 lb")).toBeInTheDocument();
+		expect(screen.getByText("80,000 lb gross")).toBeInTheDocument();
+		expect(
+			screen.getByText("Recorded storm · 12 Mar 2026"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Recommended: no No Travel miles — I-80 W has 75 mi."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Trip Time 40 min longer than I-80 W."),
+		).toBeInTheDocument();
+		// A recorded forecast can't be refreshed.
+		expect(
+			screen.queryByRole("button", { name: "Re-run with latest weather" }),
+		).not.toBeInTheDocument();
+		expect(document.title).toBe(
+			"Denver, CO → Salt Lake City, UT · Weather-Aware Routing",
+		);
+	});
+
+	it("lists the Route Summaries best first, the Recommendation open on its timeline", async () => {
+		renderPlan(`/plan/${WYOMING.id}`);
+		await screen.findByRole("heading", { level: 1 });
+
+		const routes = within(screen.getByRole("region", { name: "Routes" }));
+		const headings = routes
+			.getAllByRole("button", { expanded: true })
+			.concat(routes.getAllByRole("button", { expanded: false }))
+			.map((b) => b.id);
+		expect(headings).toEqual([
+			"route-route-2-heading",
+			"route-route-3-heading",
+			"route-route-1-heading",
+		]);
+
+		const i70 = card(/via I-70 W/);
+		expect(i70).toHaveTextContent("Recommended");
+		expect(i70).toHaveTextContent("525 mi");
+		expect(i70).toHaveTextContent("Thu 5:22 PM MDT");
+		const timeline = within(
+			screen.getByRole("list", { name: "Checkpoints on via I-70 W" }),
+		);
+		// 22 Checkpoints, one 30-minute break, one day heading.
+		expect(timeline.getAllByRole("listitem")).toHaveLength(24);
+		expect(timeline.getByText("30-minute break")).toBeInTheDocument();
+		expect(timeline.getByText("Thu 12 Mar")).toBeInTheDocument();
+
+		const i80 = card(/via I-80 W/);
+		expect(i80).toHaveTextContent("No Travel 75 mi");
+		expect(i80).toHaveTextContent(
+			"Ranked below I-70 W: 75 No Travel miles against none.",
+		);
+	});
+
+	it("selects a Route from its card and keeps the choice in the link", async () => {
+		const { router, user } = renderPlan(`/plan/${WYOMING.id}`);
+		await screen.findByRole("heading", { level: 1 });
+
+		await user.click(
+			screen.getByRole("button", { name: /via I-80 W/, expanded: false }),
+		);
+
+		await waitFor(() =>
+			expect(router.state.location.search).toEqual({ route: "route-1" }),
+		);
+		const timeline = screen.getByRole("list", {
+			name: "Checkpoints on via I-80 W",
+		});
+		expect(
+			within(timeline).getByText("Wind 47 mph · load rule"),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("list", { name: "Checkpoints on via I-70 W" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("pins a Checkpoint from the timeline and shows its facts over the map", async () => {
+		const { user } = renderPlan(`/plan/${WYOMING.id}`);
+		const row = await screen.findByRole("button", {
+			name: /^Mile 25, Moderate,/,
+		});
+
+		await user.hover(row);
+		// Hovering a row only highlights it on the map.
+		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
+
+		await user.click(row);
+		expect(row).toHaveAttribute("aria-pressed", "true");
+		const popup = screen.getByTestId("map-popup");
+		expect(popup).toHaveTextContent("ETA 8:39 AM MDT");
+		expect(popup).toHaveTextContent("Gust75 mph");
+	});
+
+	it("opens on the Route named in the link", async () => {
+		renderPlan(`/plan/${WYOMING.id}?route=route-3`);
+
+		expect(
+			await screen.findByRole("list", { name: "Checkpoints on via US-40 W" }),
+		).toBeInTheDocument();
+	});
+
+	it("marks a Detour Route", async () => {
+		renderPlan(`/plan/${FRANCINE.id}`);
+		await screen.findByRole("heading", { level: 1 });
+
+		expect(card(/Detour via Lecompte, LA/)).toHaveTextContent("Detour Route");
+	});
+
+	it("warns when no Route is safe and when forecasts were missing", async () => {
+		const unsafe: Plan = {
+			...LIVE,
+			id: "unsafe",
+			no_safe_route: true,
+			forecast_status: "partial",
+		};
+		renderPlan("/plan/unsafe", ({ path }) =>
+			path === "/api/plans/unsafe" ? Response.json(unsafe) : undefined,
+		);
+
+		expect(
+			await screen.findByText("No Safe Route at this Departure Time"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Some forecasts could not be fetched"),
+		).toBeInTheDocument();
+		expect(screen.getByText("Fewest No Travel miles")).toBeInTheDocument();
+	});
+});
+
+describe("Plan view states", () => {
+	it("says so when no Plan has the link", async () => {
+		renderPlan("/plan/nope");
+
+		expect(
+			await screen.findByRole("heading", { name: "Plan not found" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Plan a trip" })).toHaveAttribute(
+			"href",
+			"/",
+		);
+	});
+
+	it("offers to try again when the Plan can't be loaded", {
+		timeout: 10_000,
+	}, async () => {
+		let fail = true;
+		const { user } = renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
+			path === `/api/plans/${WYOMING.id}` && fail
+				? apiError(500, "internal_error", "Boom.")
+				: undefined,
+		);
+
+		// A server error is retried twice (1 s, then 2 s) before giving up.
+		await screen.findByRole(
+			"heading",
+			{ name: "Couldn't load this Plan" },
+			{ timeout: 5000 },
+		);
+		fail = false;
+		await user.click(screen.getByRole("button", { name: "Try again" }));
+
+		expect(
+			await screen.findByRole("heading", { level: 1, name: /Denver, CO/ }),
+		).toBeInTheDocument();
+	});
+
+	it("explains that Corridor weather is missing but keeps the Plan", async () => {
+		renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
+			path.endsWith("/corridor")
+				? apiError(500, "internal_error", "Boom.")
+				: undefined,
+		);
+
+		expect(
+			await screen.findByText(
+				"Corridor weather couldn't be loaded; the Routes are still accurate.",
+			),
+		).toBeInTheDocument();
+	});
+});
+
+describe("Re-run with latest weather", () => {
+	it("opens the new Plan", async () => {
+		const { router, user, calls } = renderPlan(
+			"/plan/live",
+			({ method, path }) =>
+				method === "POST" && path === "/api/plans/live/rerun"
+					? Response.json({ ...LIVE, id: "fresh" }, { status: 201 })
+					: undefined,
+		);
+
+		await user.click(
+			await screen.findByRole("button", { name: "Re-run with latest weather" }),
+		);
+
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe("/plan/fresh"),
+		);
+		expect(calls.some((c) => c.path === "/api/plans/fresh")).toBe(false);
+	});
+
+	it("explains when the Departure Time has passed", async () => {
+		const { user } = renderPlan("/plan/live", ({ method }) =>
+			method === "POST"
+				? apiError(
+						422,
+						"validation_error",
+						"The Departure Time is more than an hour in the past.",
+						{ field: "departure_time" },
+					)
+				: undefined,
+		);
+
+		await user.click(
+			await screen.findByRole("button", { name: "Re-run with latest weather" }),
+		);
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"This Departure Time has passed",
+		);
+	});
+});

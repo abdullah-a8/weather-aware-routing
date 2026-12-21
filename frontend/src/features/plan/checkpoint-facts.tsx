@@ -1,4 +1,5 @@
 import type { Checkpoint } from "@/api/types";
+import { Dotted } from "@/components/dot";
 import { formatMileCount } from "@/lib/format";
 import { formatZonedTime } from "@/lib/time";
 import { RiskChip } from "./risk-chip";
@@ -29,7 +30,9 @@ export function CheckpointFacts({ checkpoint }: { checkpoint: Checkpoint }) {
 				ETA {formatZonedTime(checkpoint.eta_utc, checkpoint.time_zone)}
 			</p>
 			{reason ? (
-				<p className="font-medium tabular-nums">{reason}</p>
+				<p className="font-medium tabular-nums">
+					<Dotted text={reason} />
+				</p>
 			) : (
 				<p className="text-muted-foreground">No forecast for this ETA</p>
 			)}

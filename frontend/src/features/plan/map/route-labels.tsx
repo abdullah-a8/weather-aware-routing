@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import type { Plan, Route } from "@/api/types";
+import { Dot } from "@/components/dot";
 import { useLabelRoom } from "@/components/label-room";
 import { MapMarker, MarkerContent } from "@/components/ui/map";
 import { usePhone } from "@/hooks/use-phone";
@@ -87,7 +88,7 @@ function RouteLabel({
 					data-variant={variant}
 					inert={faded}
 					className={cn(
-						"relative flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-sans text-xs font-semibold whitespace-nowrap shadow-sm transition-opacity duration-200 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+						"relative block rounded-md border px-1.5 py-0.5 font-sans text-xs font-semibold whitespace-nowrap shadow-sm transition-opacity duration-200 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
 						phone && "text-[11px]",
 						faded && "pointer-events-none opacity-0",
 						{
@@ -99,10 +100,7 @@ function RouteLabel({
 					)}
 				>
 					{routeName(route.label)}
-					{/* Spaced by the gap; the spaces keep the text readable copied. */}
-					<span aria-hidden="true" className="opacity-60">
-						{" · "}
-					</span>
+					<Dot />
 					<span className="font-medium tabular-nums">
 						{(phone ? formatDurationShort : formatDuration)(route.trip_s)}
 					</span>

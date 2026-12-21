@@ -3,7 +3,7 @@ import {
 	MoreHorizontalIcon,
 	RefreshIcon,
 } from "@hugeicons/core-free-icons";
-import { useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import type { Plan } from "@/api/types";
 import { Icon } from "@/components/icon";
@@ -20,24 +20,41 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { describePlanError } from "@/features/trip/plan-errors";
+import { useRerunPlan } from "@/hooks/use-create-plan";
 import { forecastNote } from "./forecast-note";
 
 const LABEL = "More";
-
-type PlanMenuProps = {
-	plan: Plan;
-	onRefresh: () => void;
-	refreshing: boolean;
-};
 
 /**
  * What can be done with the Plan as a whole, behind ⋯: share its link, and
  * for a live Plan refresh its forecast, with when the forecast is from. A
  * Scenario's forecast is recorded, so it has nothing to refresh.
  */
-export function PlanMenu({ plan, onRefresh, refreshing }: PlanMenuProps) {
+export function PlanMenu({ plan }: { plan: Plan }) {
 	const router = useRouter();
+	const navigate = useNavigate();
+	const rerun = useRerunPlan();
 	const note = forecastNote(plan);
+
+	// One toast follows the refresh from start to end. The new Plan opens only
+	// once it exists; a failure leaves the driver on this one.
+	function refresh() {
+		const next = rerun.mutateAsync(plan.id);
+		toast.promise(next, {
+			loading: "Refreshing forecast…",
+			success: "Forecast refreshed",
+			error: (error: unknown) => {
+				const { title, message } = describePlanError(error);
+				return { message: title, description: message };
+			},
+		});
+		next.then(
+			(fresh) =>
+				navigate({ to: "/plan/$planId", params: { planId: fresh.id } }),
+			() => {}, // Said in the toast.
+		);
+	}
 
 	return (
 		<Menu>
@@ -70,7 +87,7 @@ export function PlanMenu({ plan, onRefresh, refreshing }: PlanMenuProps) {
 					Copy link
 				</MenuItem>
 				{!plan.scenario && (
-					<MenuItem disabled={refreshing} onClick={onRefresh}>
+					<MenuItem disabled={rerun.isPending} onClick={refresh}>
 						<Icon icon={RefreshIcon} />
 						Refresh forecast
 					</MenuItem>

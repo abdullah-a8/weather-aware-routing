@@ -3,21 +3,18 @@ import {
 	CloudAngledZapIcon,
 	PencilEdit02Icon,
 } from "@hugeicons/core-free-icons";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
 import { BrandMark } from "@/components/brand-mark";
 import { HelpTip } from "@/components/help-tip";
 import { Icon } from "@/components/icon";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { describePlanError } from "@/features/trip/plan-errors";
-import { useRerunPlan } from "@/hooks/use-create-plan";
 import { formatCalendarDate, formatPounds } from "@/lib/format";
 import { shortPlaceLabel } from "@/lib/place";
 import { formatZonedDateTime } from "@/lib/time";
@@ -30,9 +27,6 @@ import { PlanMenu } from "./plan-menu";
  */
 export function PlanHeader({ plan }: { plan: Plan }) {
 	const { scenario } = plan;
-	const navigate = useNavigate();
-	const rerun = useRerunPlan();
-	const problem = rerun.error ? describePlanError(rerun.error) : null;
 
 	return (
 		<header className="flex flex-col gap-3">
@@ -58,19 +52,7 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 					</TooltipTrigger>
 					<TooltipContent side="bottom">Edit trip</TooltipContent>
 				</Tooltip>
-				<PlanMenu
-					plan={plan}
-					refreshing={rerun.isPending}
-					onRefresh={() =>
-						rerun.mutate(plan.id, {
-							onSuccess: (next) =>
-								navigate({
-									to: "/plan/$planId",
-									params: { planId: next.id },
-								}),
-						})
-					}
-				/>
+				<PlanMenu plan={plan} />
 			</div>
 
 			{scenario && (
@@ -86,13 +68,6 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 						</span>
 					</span>
 				</p>
-			)}
-
-			{problem && (
-				<Alert variant="destructive" className="border-destructive/40">
-					<AlertTitle>{problem.title}</AlertTitle>
-					<AlertDescription>{problem.message}</AlertDescription>
-				</Alert>
 			)}
 		</header>
 	);

@@ -25,7 +25,7 @@ const FRANCINE = francine as unknown as Plan;
 /** The Wyoming Plan as if it had been planned live (re-runnable). */
 const LIVE: Plan = { ...WYOMING, id: "live", scenario: null };
 
-type Handler = (call: ApiCall) => Response | undefined;
+type Handler = (call: ApiCall) => Response | Promise<Response> | undefined;
 
 async function renderPlan(path: string, extra: Handler = () => undefined) {
 	const plans = new Map([WYOMING, FRANCINE, LIVE].map((p) => [p.id, p]));
@@ -574,12 +574,15 @@ describe("Plan view states", () => {
 });
 
 describe("Refresh forecast", () => {
-	it("opens the new Plan", async () => {
+	it("follows the refresh in one toast, then opens the new Plan", async () => {
+		let answer: (response: Response) => void = () => {};
 		const { router, user, calls } = await renderPlan(
 			"/plan/live",
 			({ method, path }) =>
 				method === "POST" && path === "/api/plans/live/rerun"
-					? Response.json({ ...LIVE, id: "fresh" }, { status: 201 })
+					? new Promise<Response>((resolve) => {
+							answer = resolve;
+						})
 					: undefined,
 		);
 
@@ -588,14 +591,23 @@ describe("Refresh forecast", () => {
 			screen.getByRole("menuitem", { name: "Refresh forecast" }),
 		);
 
+		const toastCard = await toastWith("Refreshing forecast…");
+		// Still on the old Plan until the new one exists.
+		expect(router.state.location.pathname).toBe("/plan/live");
+		answer(Response.json({ ...LIVE, id: "fresh" }, { status: 201 }));
+
 		await waitFor(() =>
 			expect(router.state.location.pathname).toBe("/plan/fresh"),
 		);
+		await waitFor(() =>
+			expect(toastCard).toHaveTextContent("Forecast refreshed"),
+		);
+		expect(screen.getAllByText("Forecast refreshed")).toHaveLength(1);
 		expect(calls.some((c) => c.path === "/api/plans/fresh")).toBe(false);
 	});
 
-	it("explains why the refresh failed", async () => {
-		const { user } = await renderPlan("/plan/live", ({ method }) =>
+	it("explains why the refresh failed in the same toast, and stays on the Plan", async () => {
+		const { router, user } = await renderPlan("/plan/live", ({ method }) =>
 			method === "POST"
 				? apiError(422, "no_route_found", "No truck route joins these places.")
 				: undefined,
@@ -606,8 +618,10 @@ describe("Refresh forecast", () => {
 			screen.getByRole("menuitem", { name: "Refresh forecast" }),
 		);
 
-		const alert = await screen.findByRole("alert");
-		expect(alert).toHaveTextContent("Couldn't plan this trip");
-		expect(alert).toHaveTextContent("No truck route joins these places.");
+		expect(await toastWith("Couldn't plan this trip")).toHaveTextContent(
+			"No truck route joins these places.",
+		);
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(router.state.location.pathname).toBe("/plan/live");
 	});
 });

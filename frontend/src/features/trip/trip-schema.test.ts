@@ -36,11 +36,11 @@ function errors(values: TripFormValues): Record<string, string> {
 }
 
 describe("Trip defaults", () => {
-	it("departs at the next full hour with a 35,000 lb Tare, 25 mi sampling and Hours of Service on", () => {
+	it("departs tomorrow at 08:00 with a 35,000 lb Tare, 25 mi sampling and Hours of Service on", () => {
 		expect(defaultTripValues(NOW)).toEqual({
 			origin: null,
 			destination: null,
-			departure_time: "2026-12-21T13:00",
+			departure_time: "2026-12-22T08:00",
 			load_weight_lb: null,
 			tare_weight_lb: 35_000,
 			sampling_interval_mi: 25,
@@ -48,10 +48,10 @@ describe("Trip defaults", () => {
 		});
 	});
 
-	it("rolls the default departure over midnight", () => {
+	it("rolls the default departure over the year end", () => {
 		const lateEvening = new Date(2026, 11, 31, 23, 15);
 		expect(defaultTripValues(lateEvening).departure_time).toBe(
-			"2027-01-01T00:00",
+			"2027-01-01T08:00",
 		);
 	});
 });

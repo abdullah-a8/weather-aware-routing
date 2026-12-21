@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatPounds } from "@/lib/format";
 import { AdvancedFields } from "./advanced-fields";
+import { nextFullHourIn } from "./departure-time";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 import { PlacePicker } from "./place-picker";
 import { SampleTripList } from "./sample-trip-list";
@@ -103,6 +104,15 @@ export function TripForm({
 		setValue("origin", trip.origin, revalidate());
 		setValue("destination", trip.destination, revalidate());
 		setValue("load_weight_lb", trip.load_weight_lb, revalidate());
+		// The Origin's zone is known here: depart at its next full hour, unless
+		// the driver already chose a time.
+		if (!form.getFieldState("departure_time").isDirty) {
+			setValue(
+				"departure_time",
+				nextFullHourIn(new Date(), trip.origin_time_zone),
+				revalidate(),
+			);
+		}
 	}
 
 	function swapPlaces() {

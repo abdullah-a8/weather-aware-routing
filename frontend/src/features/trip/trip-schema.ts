@@ -3,8 +3,8 @@ import type { CreatePlanRequest, Place, SamplingIntervalMi } from "@/api/types";
 import { formatPounds } from "@/lib/format";
 import {
 	departureBounds,
-	nextFullHour,
 	parseDepartureTime,
+	tomorrowMorning,
 } from "./departure-time";
 
 export const DEFAULT_TARE_LB = 35_000;
@@ -35,14 +35,14 @@ export type TripFormValues = {
 export type TripFieldName = keyof TripFormValues;
 
 /**
- * Departs at the next full hour on the browser's clock: most drivers plan
- * from the Origin's zone. If the Origin's clock is ahead, the API says so.
+ * Departs tomorrow at 08:00: the browser doesn't know a typed Origin's zone,
+ * and that time is in the future in every US zone (see `tomorrowMorning`).
  */
 export function defaultTripValues(now: Date): TripFormValues {
 	return {
 		origin: null,
 		destination: null,
-		departure_time: nextFullHour(now),
+		departure_time: tomorrowMorning(now),
 		load_weight_lb: null,
 		tare_weight_lb: DEFAULT_TARE_LB,
 		sampling_interval_mi: 25,

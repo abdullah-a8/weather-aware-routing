@@ -20,15 +20,52 @@ function formatDepartureTime(date: Date): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** The first full hour strictly after `now`. */
-export function nextFullHour(now: Date): string {
-	const next = new Date(now);
-	next.setMinutes(0, 0, 0);
-	next.setHours(next.getHours() + 1);
+const HOUR_MS = 3_600_000;
+
+/**
+ * The default before the Origin's zone is known: tomorrow at 08:00 on the
+ * browser's calendar. Even from the westernmost zone (UTC-12) late at night,
+ * that is still ahead of every US state's clock, so the API never refuses it
+ * as past, as "the next full hour" would for an Origin east of the browser.
+ */
+export function tomorrowMorning(now: Date): string {
+	const next = new Date(
+		now.getFullYear(),
+		now.getMonth(),
+		now.getDate() + 1,
+		8,
+	);
 	return formatDepartureTime(next);
 }
 
-const HOUR_MS = 3_600_000;
+/** The first full hour strictly after `now` on the clocks of `timeZone`. */
+export function nextFullHourIn(now: Date, timeZone: string): string {
+	const minute = Number(zonedPart(now, timeZone, "minute"));
+	const intoHourMs =
+		minute * 60_000 + now.getUTCSeconds() * 1000 + now.getUTCMilliseconds();
+	// Instant arithmetic, so an hour the clocks skip in spring is skipped too.
+	const next = new Date(now.getTime() - intoHourMs + HOUR_MS);
+	const part = (type: Intl.DateTimeFormatPartTypes) =>
+		zonedPart(next, timeZone, type);
+	return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
+function zonedPart(
+	instant: Date,
+	timeZone: string,
+	type: Intl.DateTimeFormatPartTypes,
+): string {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	}).formatToParts(instant);
+	return parts.find((p) => p.type === type)?.value ?? "";
+}
 /** Offsets of the westernmost (UTC-12) and easternmost (UTC+14) zones. */
 const WESTMOST_OFFSET_MS = -12 * HOUR_MS;
 const EASTMOST_OFFSET_MS = 14 * HOUR_MS;

@@ -28,9 +28,21 @@ const sampleTrip = (name: RegExp) =>
 		{ name },
 	);
 
+const browserZone = process.env.TZ;
+
+/** Puts the browser in `timeZone` with its clock at `wallClock` there. */
+function browserAt(
+	timeZone: string,
+	wallClock: [number, number, number, number, number],
+) {
+	process.env.TZ = timeZone;
+	const [year, month, day, hour, minute] = wallClock;
+	vi.setSystemTime(new Date(year, month - 1, day, hour, minute));
+}
+
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["Date"] });
-	vi.setSystemTime(new Date(2026, 11, 21, 12, 30));
+	browserAt("America/Denver", [2026, 12, 21, 12, 30]);
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async () => new Response('{"suggestions":[]}')),
@@ -40,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	process.env.TZ = browserZone;
 });
 
 describe("TripForm", () => {
@@ -67,6 +80,55 @@ describe("TripForm", () => {
 			tare_weight_lb: 35_000,
 			sampling_interval_mi: 25,
 			hours_of_service: true,
+		});
+	});
+
+	describe("default Departure Time", () => {
+		const departureTime = () => screen.getByLabelText("Departure Time");
+
+		it("is tomorrow at 08:00 before an Origin is chosen, early enough for no US zone to refuse", () => {
+			browserAt("America/Los_Angeles", [2026, 12, 21, 23, 30]);
+			renderForm();
+
+			expect(departureTime()).toHaveValue("2026-12-22T08:00");
+		});
+
+		it("is the next full hour in Chicago for the Chicago Sample Trip from a Pacific browser", async () => {
+			browserAt("America/Los_Angeles", [2026, 12, 21, 10, 30]);
+			const { user } = renderForm();
+
+			await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
+
+			expect(departureTime()).toHaveValue("2026-12-21T13:00");
+		});
+
+		it("is the next full hour in Seattle for the Seattle Sample Trip from an Eastern browser", async () => {
+			browserAt("America/New_York", [2026, 12, 21, 12, 30]);
+			const { user } = renderForm();
+
+			await user.click(sampleTrip(/Seattle, WA to Billings, MT/));
+
+			expect(departureTime()).toHaveValue("2026-12-21T10:00");
+		});
+
+		it("skips the hour the Origin's clocks jump over in spring", async () => {
+			browserAt("America/Denver", [2026, 3, 8, 1, 30]);
+			const { user } = renderForm();
+
+			await user.click(sampleTrip(/Denver, CO to Salt Lake City, UT/));
+
+			expect(departureTime()).toHaveValue("2026-03-08T03:00");
+		});
+
+		it("is not overwritten by a Sample Trip once the driver set it", async () => {
+			const { user } = renderForm();
+
+			fireEvent.change(departureTime(), {
+				target: { value: "2026-12-23T06:00" },
+			});
+			await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
+
+			expect(departureTime()).toHaveValue("2026-12-23T06:00");
 		});
 	});
 

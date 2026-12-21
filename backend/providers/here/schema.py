@@ -54,5 +54,8 @@ class HereRoute(_Model):
 
 
 class RoutesResponse(_Model):
-    routes: tuple[HereRoute, ...] = ()
+    """The envelope; each route is validated on its own (``HereRoute``) so one malformed
+    alternative does not spoil the rest."""
+
+    routes: tuple[object, ...] = ()
     notices: tuple[Notice, ...] = ()

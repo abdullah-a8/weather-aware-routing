@@ -35,6 +35,17 @@ def _coordinates(point: LatLng) -> str:
     return f"{point.lat},{point.lng}"
 
 
+def _readable(raw: object) -> tuple[HereRoute, ParsedRoute] | None:
+    """The validated and parsed route, or ``None`` (logged without its content) if it is
+    malformed."""
+    try:
+        route = HereRoute.model_validate(raw)
+        return route, parse_route(route)
+    except ValidationError, ValueError:
+        logger.warning("malformed HERE route skipped")
+        return None
+
+
 def _usable(route: HereRoute) -> bool:
     """False for a route HERE flags as breaking a restriction (e.g. the truck's weight)."""
     critical = route.critical_notices
@@ -82,10 +93,13 @@ class HereRouteProvider:
             policy=self._policy,
         )
         try:
-            response = RoutesResponse.model_validate(body)
-            return [parse_route(route) for route in response.routes if _usable(route)]
-        except ValidationError, ValueError:
+            raw_routes = RoutesResponse.model_validate(body).routes
+        except ValidationError:
             raise ProviderUnavailableError(SERVICE, "unreadable routes response") from None
+        readable = [route for route in map(_readable, raw_routes) if route is not None]
+        if raw_routes and not readable:
+            raise ProviderUnavailableError(SERVICE, "no readable route in the response")
+        return [parsed for route, parsed in readable if _usable(route)]
 
     async def _detour_through(self, trip: Params, via: LatLng) -> ParsedRoute | None:
         try:

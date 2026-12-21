@@ -1,5 +1,6 @@
 import copy
 import itertools
+import logging
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -380,3 +381,29 @@ async def test_an_informational_notice_keeps_the_route(client: httpx.AsyncClient
     )
 
     assert len(routes) >= 1
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    "breakage",
+    [
+        {"polyline": 3},  # not a string
+        {"polyline": "not-a-flexible-polyline!"},  # undecodable
+        {"spans": None},  # missing spans
+    ],
+)
+async def test_one_malformed_alternative_is_skipped_and_the_others_kept(
+    client: httpx.AsyncClient, caplog: pytest.LogCaptureFixture, breakage: dict[str, object]
+) -> None:
+    body = copy.deepcopy(
+        cast(dict[str, Any], load_fixture("here_routes_denver_salt_lake_city.json"))
+    )
+    body["routes"][1]["sections"][0].update(breakage)
+    respx.get(HERE_ROUTES_URL).respond(json=body)
+
+    with caplog.at_level(logging.INFO):
+        routes = await _routes(client)
+
+    assert [r.label for r in cast(list[Route], routes)][:2] == ["via I-80 W", "via US-40 W"]
+    assert "skipped" in caplog.text
+    assert "BG4lu5rC" not in caplog.text  # no response content in the log

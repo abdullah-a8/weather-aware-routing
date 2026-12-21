@@ -1,14 +1,30 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "./client";
 import { unwrap } from "./http";
-import type { Plan } from "./types";
+import type { Plan, Route } from "./types";
 
 /**
- * openapi-fetch's response typing widens tuples (Route geometry's
- * `[lng, lat]` pairs become `number[]`); the payload itself is a Plan.
+ * A Plan as openapi-fetch types a response: the same as `Plan`, except that
+ * Route geometry's `[lng, lat]` tuples are widened to `number[]`.
  */
-export function asPlan(pending: Promise<unknown>): Promise<Plan> {
-	return pending as Promise<Plan>;
+type PlanResponse = Omit<Plan, "routes"> & {
+	routes: (Omit<Route, "geometry"> & { geometry: number[][] })[];
+};
+
+/**
+ * The Plan in a `POST`/`GET` Plan response, with only Route geometry narrowed
+ * back to the `[lng, lat]` pairs the API documents; every other field keeps
+ * the generated type, so a contract change fails the type check here.
+ */
+export async function asPlan(pending: Promise<PlanResponse>): Promise<Plan> {
+	const plan = await pending;
+	return {
+		...plan,
+		routes: plan.routes.map((route) => ({
+			...route,
+			geometry: route.geometry as Route["geometry"],
+		})),
+	};
 }
 
 /** Cache key for one Plan; creating, replaying and re-running all seed it. */

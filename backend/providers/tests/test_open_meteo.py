@@ -9,6 +9,7 @@ import respx
 
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
+from domain.risk import RiskLevel, classify_rain
 from providers.errors import ProviderRateLimitedError
 from providers.open_meteo import (
     FORECAST_API,
@@ -346,3 +347,23 @@ async def test_non_finite_or_negative_risk_factor_values_are_missing_so_unknown(
     assert forecast.rain_in_per_h == (0.0, None, 0.0, None)
     assert forecast.snow_in_per_h == (0.0, 0.0, None, 0.0)
     assert forecast.conditions_at(_hour(21, 12)) is None  # Unknown, never Low
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("rain", "showers", "expected"),
+    [
+        (0.01, 0.09, RiskLevel.MODERATE),  # 0.01 + 0.09 is 0.0999... in binary floats
+        (0.02, 0.07, RiskLevel.LOW),
+        (0.15, 0.10, RiskLevel.HIGH),  # 0.25, the High edge
+    ],
+)
+async def test_rain_plus_showers_meets_the_band_edge_it_adds_up_to(
+    client: httpx.AsyncClient, rain: float, showers: float, expected: RiskLevel
+) -> None:
+    forecast = await _one_location(client, {"rain": [rain] * 4, "showers": [showers] * 4})
+
+    assert isinstance(forecast, HourlyForecast)
+    conditions = forecast.conditions_at(_hour(21, 13))
+    assert conditions is not None
+    assert classify_rain(conditions.rain_in_per_h) is expected

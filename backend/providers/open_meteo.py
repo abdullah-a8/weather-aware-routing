@@ -27,6 +27,7 @@ SERVICE = "Open-Meteo"
 HOURLY = "wind_speed_10m,wind_gusts_10m,rain,showers,snowfall,temperature_2m,weather_code"
 CHUNK_SIZE = 100  # locations per request; keeps URLs ~2 kB
 PAST_DAYS = 92  # the forecast API serves about three months back ...
+PRECIPITATION_DECIMALS = 4  # one more than Open-Meteo's inches carry
 _HOUR = timedelta(hours=1)
 _STAMP = "%Y-%m-%dT%H:%M"
 
@@ -95,7 +96,9 @@ def _risk_factor(column: Column) -> Column:
 
 
 def _sum(a: float | None, b: float | None) -> float | None:
-    return None if a is None or b is None else a + b
+    """Rain plus showers at the inputs' decimal precision, so 0.01 + 0.09 is the 0.10 band
+    edge and not 0.0999... (Open-Meteo gives inches to three decimals)."""
+    return None if a is None or b is None else round(a + b, PRECIPITATION_DECIMALS)
 
 
 def _number(value: object) -> float | None:

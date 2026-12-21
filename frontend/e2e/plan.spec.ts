@@ -48,11 +48,16 @@ test("replays the Wyoming Scenario and recommends I-70 over the faster, windswep
 		"Ranked below I-70 W: 75 No Travel miles against none.",
 	);
 
-	// A Scenario Plan is labelled, and its recorded forecast can't be re-run.
+	// A Scenario Plan is labelled, and its recorded forecast can't be refreshed:
+	// its ⋯ menu only copies the link.
 	await expect(page.getByText("Recorded storm · 12 Mar 2026")).toBeVisible();
+	await page.getByRole("button", { name: "More" }).click();
+	await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Re-run with latest weather" }),
+		page.getByRole("menuitem", { name: "Refresh forecast" }),
 	).toHaveCount(0);
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
 test("selecting a Route updates the link and shows its Checkpoint timeline", async ({

@@ -1,4 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
+import { toast } from "sonner";
 import {
 	afterAll,
 	afterEach,
@@ -50,7 +52,18 @@ const card = (name: RegExp) =>
 				within(a).queryByRole("button", { name, expanded: false }),
 		);
 
+/** Opens the Plan's ⋯ menu and returns it. */
+async function openMenu(user: UserEvent) {
+	await user.click(await screen.findByRole("button", { name: "More" }));
+	return within(await screen.findByRole("menu"));
+}
+
+/** A toast on screen, by its title. */
+const toastWith = async (title: string) =>
+	(await screen.findByText(title)).closest("[data-sonner-toast]");
+
 afterEach(() => {
+	act(() => toast.dismiss());
 	vi.unstubAllGlobals();
 	localStorage.clear();
 });
@@ -87,10 +100,6 @@ describe("Plan view", () => {
 				"Recommended: I\u201170 W avoids 75 No Travel miles on I\u201180 W, for 40 min more Trip Time.",
 			),
 		).toBeInTheDocument();
-		// A recorded forecast can't be refreshed.
-		expect(
-			screen.queryByRole("button", { name: "Re-run with latest weather" }),
-		).not.toBeInTheDocument();
 		expect(document.title).toBe(
 			"Denver, CO → Salt Lake City, UT · Weather-Aware Routing",
 		);
@@ -128,6 +137,57 @@ describe("Plan view", () => {
 		expect(
 			screen.queryByRole("link", { name: "New trip" }),
 		).not.toBeInTheDocument();
+	});
+
+	it("offers only Copy link in a Scenario Plan's menu: a recorded forecast can't be refreshed", async () => {
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
+
+		const menu = await openMenu(user);
+
+		expect(menu.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+			"Copy link",
+		]);
+		expect(menu.queryByText(/^Forecast from/)).not.toBeInTheDocument();
+	});
+
+	it("offers Copy link and Refresh forecast in a live Plan's menu, with when its forecast is from", async () => {
+		const { user } = await renderPlan("/plan/live");
+
+		const menu = await openMenu(user);
+
+		expect(menu.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+			"Copy link",
+			"Refresh forecast",
+		]);
+		expect(menu.getByText(/^Forecast from /)).toBeInTheDocument();
+	});
+
+	// user-event stands in its own clipboard for the browser's.
+	it("copies the Plan's link and says so in a toast", async () => {
+		const { user } = await renderPlan(`/plan/${WYOMING.id}?route=route-3`);
+
+		await openMenu(user);
+		await user.click(screen.getByRole("menuitem", { name: "Copy link" }));
+
+		expect(await toastWith("Link copied")).toHaveTextContent(/^Link copied$/);
+		await expect(navigator.clipboard.readText()).resolves.toBe(
+			`${window.location.origin}/plan/${WYOMING.id}?route=route-3`,
+		);
+		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+	});
+
+	it("says where to copy the link from when the clipboard refuses", async () => {
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
+		vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+			new Error("denied"),
+		);
+
+		await openMenu(user);
+		await user.click(screen.getByRole("menuitem", { name: "Copy link" }));
+
+		expect(await toastWith("Couldn't copy the link")).toHaveTextContent(
+			"Copy it from the address bar.",
+		);
 	});
 
 	it("lists the Route Summaries best first, the Recommendation open on its timeline", async () => {
@@ -351,33 +411,54 @@ describe("Plan view", () => {
 			);
 
 		it("dates a live Plan's forecast by when it was fetched, not when the Plan was built", async () => {
-			await served({
+			const { user } = await served({
 				...LIVE,
 				id: "fetched",
 				created_at: "2026-12-21T10:30:00Z",
 				forecast_fetched_at: "2026-12-21T09:15:00Z",
 			});
 
-			expect(await screen.findByText(/^Forecast from/)).toHaveTextContent(
+			const menu = await openMenu(user);
+			expect(menu.getByText(/^Forecast from/)).toHaveTextContent(
 				"Forecast from Mon 21 Dec, 9:15 AM UTC",
 			);
 		});
 
+		it("gives the forecast's date in the summary's tooltip too", async () => {
+			const { user } = await served({
+				...LIVE,
+				id: "fetched",
+				created_at: "2026-12-21T10:30:00Z",
+				forecast_fetched_at: "2026-12-21T09:15:00Z",
+			});
+
+			await user.hover(
+				await screen.findByRole("button", { name: "About this trip" }),
+			);
+
+			await waitFor(() =>
+				expect(
+					document.querySelector("[data-slot=tooltip-content]"),
+				).toHaveTextContent("Forecast from Mon 21 Dec, 9:15 AM UTC"),
+			);
+		});
+
 		it("falls back to when the Plan was built if the fetch time is unknown", async () => {
-			await served({
+			const { user } = await served({
 				...LIVE,
 				id: "older",
 				created_at: "2026-12-21T10:30:00Z",
 				forecast_fetched_at: null,
 			});
 
-			expect(await screen.findByText(/^Forecast from/)).toHaveTextContent(
+			const menu = await openMenu(user);
+			expect(menu.getByText(/^Forecast from/)).toHaveTextContent(
 				"Forecast from Mon 21 Dec, 10:30 AM UTC",
 			);
 		});
 
 		it("says no forecast was available instead of dating one the Plan never had", async () => {
-			await served({
+			const { user } = await served({
 				...LIVE,
 				id: "outage",
 				created_at: "2026-12-21T10:30:00Z",
@@ -385,12 +466,11 @@ describe("Plan view", () => {
 				forecast_status: "unavailable",
 			});
 
-			expect(
-				await screen.findByText(/^No forecast was available/),
-			).toHaveTextContent(
-				"No forecast was available when this Plan was built, Mon 21 Dec, 10:30 AM UTC",
+			const menu = await openMenu(user);
+			expect(menu.getByText(/^No forecast was available/)).toHaveTextContent(
+				"No forecast was available · Mon 21 Dec, 10:30 AM UTC",
 			);
-			expect(screen.queryByText(/^Forecast from/)).not.toBeInTheDocument();
+			expect(menu.queryByText(/^Forecast from/)).not.toBeInTheDocument();
 		});
 	});
 
@@ -493,7 +573,7 @@ describe("Plan view states", () => {
 	});
 });
 
-describe("Re-run with latest weather", () => {
+describe("Refresh forecast", () => {
 	it("opens the new Plan", async () => {
 		const { router, user, calls } = await renderPlan(
 			"/plan/live",
@@ -503,8 +583,9 @@ describe("Re-run with latest weather", () => {
 					: undefined,
 		);
 
+		await openMenu(user);
 		await user.click(
-			await screen.findByRole("button", { name: "Re-run with latest weather" }),
+			screen.getByRole("menuitem", { name: "Refresh forecast" }),
 		);
 
 		await waitFor(() =>
@@ -513,15 +594,16 @@ describe("Re-run with latest weather", () => {
 		expect(calls.some((c) => c.path === "/api/plans/fresh")).toBe(false);
 	});
 
-	it("explains why the re-run failed", async () => {
+	it("explains why the refresh failed", async () => {
 		const { user } = await renderPlan("/plan/live", ({ method }) =>
 			method === "POST"
 				? apiError(422, "no_route_found", "No truck route joins these places.")
 				: undefined,
 		);
 
+		await openMenu(user);
 		await user.click(
-			await screen.findByRole("button", { name: "Re-run with latest weather" }),
+			screen.getByRole("menuitem", { name: "Refresh forecast" }),
 		);
 
 		const alert = await screen.findByRole("alert");

@@ -19,6 +19,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { BESIDE_CARD } from "./beside-card";
 import {
 	DEFAULT_TARE_LB,
 	SAMPLING_INTERVALS,
@@ -97,6 +98,7 @@ export function TripSettings({
 				Changed from the defaults
 			</span>
 			<PopoverContent
+				{...BESIDE_CARD}
 				initialFocus={
 					focus === "tare" ? tareRef : focus === "keep" ? false : true
 				}

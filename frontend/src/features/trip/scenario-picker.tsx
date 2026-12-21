@@ -17,6 +17,7 @@ import {
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatCalendarDate } from "@/lib/format";
+import { BESIDE_CARD } from "./beside-card";
 
 type ScenarioPickerProps = {
 	onPick: (scenario: Scenario) => void;
@@ -59,7 +60,7 @@ export function ScenarioPicker({
 				</TooltipTrigger>
 				<TooltipContent>{LABEL}</TooltipContent>
 			</Tooltip>
-			<PopoverContent className="flex w-80 flex-col gap-2 p-2">
+			<PopoverContent {...BESIDE_CARD} className="flex w-80 flex-col gap-2 p-2">
 				<PopoverTitle className="px-2 pt-2 pb-1">{LABEL}</PopoverTitle>
 				<ScenarioList
 					onPick={onPick}

@@ -82,6 +82,7 @@ Frontend:
 |---|---|---|
 | `API_PROXY_TARGET` | `http://localhost:8000` | Where `pnpm dev` and `vite preview` proxy `/api` |
 | `E2E_API_PORT`, `E2E_WEB_PORT` | `8100`, `3100` | Ports of the servers Playwright starts |
+| `E2E_DATABASE_URL` | `postgres://postgres:postgres@localhost:5433/weather_routing_e2e` | The end-to-end API's own database, created if missing |
 
 ## How it works
 
@@ -198,7 +199,7 @@ cd backend && set -a && . ./.env && set +a && uv run python -m providers.scenari
 - **Property tests** (Hypothesis) check invariants: Coverages sum to the Route's length, more load or worse weather never lowers a level, and the Recommendation does not depend on the order the Routes are listed in.
 - **Provider tests** run against recorded real HERE and Open-Meteo responses with respx. **Plan and API tests** run against Postgres.
 - **Frontend tests** (Vitest + Testing Library) render the Plan view from the Scenario Plans recorded from the API, and drive the map layers against a recording fake map.
-- **End-to-end tests** (Playwright, Chromium, desktop and a Pixel 7 viewport) start Django on port 8100 and the production build on 3100, then exercise the planner, form validation, Sample Trips, a Scenario replay, Route selection and its link, the Checkpoint timeline, the heatmap layer, slider and playback, reload, Not Found and the theme. Every Plan is a Scenario replay. Every external host is blocked: a request to anything other than the local servers fails the test, except the OpenFreeMap basemap, which is allowed to fail (the map then falls back to a plain local style). One test asserts that the Routes and the heatmap are really drawn, before and after a theme switch. Locally, running servers on those ports are reused. Before the first run: `pnpm exec playwright install chromium`.
+- **End-to-end tests** (Playwright, Chromium, desktop and a Pixel 7 viewport) start Django on port 8100, on its own `weather_routing_e2e` database (created if missing, so test Plans and rate-limit counts never land in the development database), and the production build on 3100, then exercise the planner, form validation, Sample Trips, a Scenario replay, Route selection and its link, the Checkpoint timeline, the heatmap layer, slider and playback, reload, Not Found and the theme. Every Plan is a Scenario replay. Every external host is blocked: a request to anything other than the local servers fails the test, except the OpenFreeMap basemap, which is allowed to fail (the map then falls back to a plain local style). One test asserts that the Routes and the heatmap are really drawn, before and after a theme switch. Locally, running servers on those ports are reused. Before the first run: `pnpm exec playwright install chromium`.
 
 CI (`.github/workflows/ci.yml`) runs all of the above, checks that `openapi.json` and the generated types are up to date, and uploads the Playwright report when the end-to-end job fails.
 

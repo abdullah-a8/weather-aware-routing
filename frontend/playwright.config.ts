@@ -6,9 +6,14 @@ import { defineConfig, devices } from "@playwright/test";
  * Open-Meteo (the tests fail if the browser even tries to reach them).
  *
  * Both servers get their own ports so a dev server on 3000/8000 is never
- * mistaken for them; locally an already running pair is reused.
+ * mistaken for them; locally an already running pair is reused. The API runs
+ * on its own database (created if missing), so the tests never use up the
+ * development database's rate limits or leave their Plans in it.
  */
 const API_PORT = Number(process.env.E2E_API_PORT ?? 8100);
+const DATABASE_URL =
+	process.env.E2E_DATABASE_URL ??
+	"postgres://postgres:postgres@localhost:5433/weather_routing_e2e";
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
 const CI = !!process.env.CI;
 
@@ -45,11 +50,12 @@ export default defineConfig({
 		{
 			name: "api",
 			cwd: "../backend",
-			command: `uv run python manage.py migrate --noinput && uv run uvicorn config.asgi:application --host 127.0.0.1 --port ${API_PORT} --lifespan off`,
+			command: `uv run python manage.py ensure_database && uv run python manage.py migrate --noinput && uv run uvicorn config.asgi:application --host 127.0.0.1 --port ${API_PORT} --lifespan off`,
 			url: `http://127.0.0.1:${API_PORT}/api/health`,
 			reuseExistingServer: !CI,
 			timeout: 120_000,
 			env: {
+				DATABASE_URL,
 				// Throwaway, for this local server only.
 				DJANGO_SECRET_KEY:
 					process.env.DJANGO_SECRET_KEY ?? "e2e-only-not-secret",

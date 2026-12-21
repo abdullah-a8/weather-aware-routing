@@ -100,9 +100,10 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 2s --health-timeout 3s --health-retries 20
     env:
-      # Read by the Django server Playwright starts (see playwright.config.ts).
+      # Read by the Django server Playwright starts (see playwright.config.ts), which
+      # creates its own database on the service before migrating it.
       DJANGO_SECRET_KEY: ci-only-not-secret
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/weather_routing
+      E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/weather_routing_e2e
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2

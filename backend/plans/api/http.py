@@ -1,0 +1,33 @@
+"""Shared view helpers: per-IP rate limits and serving stored JSON snapshots."""
+
+from datetime import UTC, datetime
+
+from django.http import HttpRequest, HttpResponse
+
+from plans.api.client_ip import client_ip
+from plans.services.rate_limit import Limit, hit
+
+PLAN_LIMITS = (
+    Limit("plans-minute", max_hits=10, window_s=60),
+    Limit("plans-day", max_hits=100, window_s=86_400),
+)
+SUGGEST_LIMITS = (Limit("suggest-minute", max_hits=60, window_s=60),)
+# Plans never change, so their URLs can be cached for good.
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+async def enforce(request: HttpRequest, limits: tuple[Limit, ...]) -> None:
+    """Count this request against ``limits``; raises ``RateLimitedError`` when over one."""
+    await hit(client_ip(request), limits, now=utc_now())
+
+
+def stored_json(body: str, *, status: int = 200, immutable: bool = False) -> HttpResponse:
+    """A response carrying an already-serialised payload, unchanged."""
+    response = HttpResponse(body, status=status, content_type="application/json; charset=utf-8")
+    if immutable:
+        response["Cache-Control"] = IMMUTABLE
+    return response

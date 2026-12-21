@@ -1,6 +1,394 @@
 {
   "components": {
     "schemas": {
+      "CheckpointOut": {
+        "properties": {
+          "coverage_mi": {
+            "title": "Coverage Mi",
+            "type": "number"
+          },
+          "eta_utc": {
+            "format": "date-time",
+            "title": "Eta Utc",
+            "type": "string"
+          },
+          "governing_factor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskFactor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gust_mph": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gust Mph"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "levels": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactorLevels"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per Risk Factor; null when Unknown."
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "mile": {
+            "title": "Mile",
+            "type": "number"
+          },
+          "rain_in_per_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain In Per H"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskStatus"
+          },
+          "snow_in_per_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow In Per H"
+          },
+          "temperature_f": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature F"
+          },
+          "time_zone": {
+            "description": "IANA zone at the Checkpoint, for showing the ETA.",
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "weather_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WMO weather code.",
+            "title": "Weather Code"
+          },
+          "wind_mph": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sustained 10 m wind; null when Unknown.",
+            "title": "Wind Mph"
+          }
+        },
+        "required": [
+          "index",
+          "lat",
+          "lng",
+          "mile",
+          "coverage_mi",
+          "eta_utc",
+          "time_zone",
+          "wind_mph",
+          "gust_mph",
+          "rain_in_per_h",
+          "snow_in_per_h",
+          "temperature_f",
+          "weather_code",
+          "levels",
+          "risk_level",
+          "governing_factor"
+        ],
+        "title": "CheckpointOut",
+        "type": "object"
+      },
+      "Column": {
+        "items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": "array"
+      },
+      "ComparisonOut": {
+        "description": "Why the recommended Route ranks ahead of ``route_id``: the first criterion on which\nthey differ and both values (miles, Average Risk, or Trip Time in seconds), as compared:\nmiles to 0.1, Average Risk to 0.01. All null when they tie on everything.",
+        "properties": {
+          "criterion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Criterion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Value"
+          },
+          "recommended_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Value"
+          },
+          "route_id": {
+            "title": "Route Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_id",
+          "criterion",
+          "recommended_value",
+          "other_value"
+        ],
+        "title": "ComparisonOut",
+        "type": "object"
+      },
+      "CorridorCellOut": {
+        "description": "One Corridor grid point; every list has one value per Forecast Hour (null: Unknown).",
+        "properties": {
+          "gust_mph": {
+            "$ref": "#/components/schemas/Column"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "level": {
+            "description": "Risk Level for the Plan's load: 0 Low, 1 Moderate, 2 High, 3 Severe, 4 No Travel; null when Unknown.",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Level"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Level",
+            "type": "array"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "rain_in_per_h": {
+            "$ref": "#/components/schemas/Column"
+          },
+          "snow_in_per_h": {
+            "$ref": "#/components/schemas/Column"
+          },
+          "wind_mph": {
+            "$ref": "#/components/schemas/Column"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "wind_mph",
+          "gust_mph",
+          "rain_in_per_h",
+          "snow_in_per_h",
+          "level"
+        ],
+        "title": "CorridorCellOut",
+        "type": "object"
+      },
+      "CorridorOut": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/CorridorCellOut"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "departure_utc": {
+            "format": "date-time",
+            "title": "Departure Utc",
+            "type": "string"
+          },
+          "forecast_hours": {
+            "description": "Hours after the Departure Time: 0...48.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Forecast Hours",
+            "type": "array"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "step_deg": {
+            "description": "Grid spacing of the points, in degrees.",
+            "title": "Step Deg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "plan_id",
+          "departure_utc",
+          "step_deg",
+          "forecast_hours",
+          "cells"
+        ],
+        "title": "CorridorOut",
+        "type": "object"
+      },
+      "Criterion": {
+        "description": "Ranking criteria, declared in the order they are compared.",
+        "enum": [
+          "no_travel_miles",
+          "severe_miles",
+          "high_miles",
+          "average_risk",
+          "trip_time"
+        ],
+        "title": "Criterion",
+        "type": "string"
+      },
+      "ErrorCode": {
+        "enum": [
+          "validation_error",
+          "bad_request",
+          "not_found",
+          "scenario_plan_rerun",
+          "rate_limited",
+          "no_route_found",
+          "routing_unavailable",
+          "place_search_unavailable",
+          "forecast_busy",
+          "internal_error"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorOut": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorOut",
+        "type": "object"
+      },
+      "FactorLevels": {
+        "properties": {
+          "rain": {
+            "$ref": "#/components/schemas/RiskLevelName"
+          },
+          "snow": {
+            "$ref": "#/components/schemas/RiskLevelName"
+          },
+          "wind": {
+            "$ref": "#/components/schemas/RiskLevelName",
+            "description": "After the Load Rules."
+          }
+        },
+        "required": [
+          "wind",
+          "rain",
+          "snow"
+        ],
+        "title": "FactorLevels",
+        "type": "object"
+      },
+      "ForecastStatus": {
+        "description": "Whether every forecast the Plan needed could be fetched (``partial``/``unavailable``\nmean some or all Checkpoints are Unknown because of a forecast outage).",
+        "enum": [
+          "complete",
+          "partial",
+          "unavailable"
+        ],
+        "title": "ForecastStatus",
+        "type": "string"
+      },
       "HealthOut": {
         "properties": {
           "database": {
@@ -21,6 +409,542 @@
           "database"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "Level": {
+        "maximum": 4,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "PlaceOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "lat",
+          "lng"
+        ],
+        "title": "PlaceOut",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "created_at": {
+            "description": "When the Plan was built: its forecast time.",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "forecast_status": {
+            "$ref": "#/components/schemas/ForecastStatus"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "no_safe_route": {
+            "title": "No Safe Route",
+            "type": "boolean"
+          },
+          "recommendation": {
+            "$ref": "#/components/schemas/RecommendationOut"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteOut"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trip": {
+            "$ref": "#/components/schemas/TripOut"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "trip",
+          "scenario",
+          "forecast_status",
+          "no_safe_route",
+          "recommendation",
+          "routes"
+        ],
+        "title": "PlanOut",
+        "type": "object"
+      },
+      "RecommendationOut": {
+        "properties": {
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonOut"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "deciding_criterion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Criterion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What separated the recommended Route from the runner-up."
+          },
+          "ranking": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ranking",
+            "type": "array"
+          },
+          "route_id": {
+            "title": "Route Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_id",
+          "deciding_criterion",
+          "ranking",
+          "comparisons"
+        ],
+        "title": "RecommendationOut",
+        "type": "object"
+      },
+      "RestStopKind": {
+        "enum": [
+          "break",
+          "rest"
+        ],
+        "title": "RestStopKind",
+        "type": "string"
+      },
+      "RestStopOut": {
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RestStopKind"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "mile": {
+            "title": "Mile",
+            "type": "number"
+          },
+          "start_utc": {
+            "format": "date-time",
+            "title": "Start Utc",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "lat",
+          "lng",
+          "mile",
+          "start_utc",
+          "time_zone",
+          "duration_s"
+        ],
+        "title": "RestStopOut",
+        "type": "object"
+      },
+      "RiskFactor": {
+        "description": "A weather measure classified on its own, declared in Governing Factor tie-break order.",
+        "enum": [
+          "wind",
+          "snow",
+          "rain"
+        ],
+        "title": "RiskFactor",
+        "type": "string"
+      },
+      "RiskLevelName": {
+        "description": "A Risk Level of one Risk Factor.",
+        "enum": [
+          "low",
+          "moderate",
+          "high",
+          "severe",
+          "no_travel"
+        ],
+        "title": "RiskLevelName",
+        "type": "string"
+      },
+      "RiskStatus": {
+        "description": "A Checkpoint's Risk Level, or ``unknown`` when it has no usable forecast.",
+        "enum": [
+          "low",
+          "moderate",
+          "high",
+          "severe",
+          "no_travel",
+          "unknown"
+        ],
+        "title": "RiskStatus",
+        "type": "string"
+      },
+      "RouteOut": {
+        "properties": {
+          "arrival_time_zone": {
+            "title": "Arrival Time Zone",
+            "type": "string"
+          },
+          "arrival_utc": {
+            "format": "date-time",
+            "title": "Arrival Utc",
+            "type": "string"
+          },
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointOut"
+            },
+            "title": "Checkpoints",
+            "type": "array"
+          },
+          "distance_mi": {
+            "title": "Distance Mi",
+            "type": "number"
+          },
+          "drive_s": {
+            "title": "Drive S",
+            "type": "integer"
+          },
+          "geometry": {
+            "description": "Simplified line as GeoJSON-ordered [lng, lat] pairs.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Geometry",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_detour": {
+            "title": "Is Detour",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rest_stops": {
+            "items": {
+              "$ref": "#/components/schemas/RestStopOut"
+            },
+            "title": "Rest Stops",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RouteSummaryOut"
+          },
+          "trip_s": {
+            "description": "Drive Time plus Rest Stops.",
+            "title": "Trip S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "is_detour",
+          "geometry",
+          "distance_mi",
+          "drive_s",
+          "trip_s",
+          "arrival_utc",
+          "arrival_time_zone",
+          "rest_stops",
+          "checkpoints",
+          "summary"
+        ],
+        "title": "RouteOut",
+        "type": "object"
+      },
+      "RouteSummaryOut": {
+        "properties": {
+          "average_risk": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Low 0 ... No Travel 4; null if all Unknown.",
+            "title": "Average Risk"
+          },
+          "high_mi": {
+            "title": "High Mi",
+            "type": "number"
+          },
+          "low_mi": {
+            "title": "Low Mi",
+            "type": "number"
+          },
+          "moderate_mi": {
+            "title": "Moderate Mi",
+            "type": "number"
+          },
+          "no_travel_mi": {
+            "title": "No Travel Mi",
+            "type": "number"
+          },
+          "severe_mi": {
+            "title": "Severe Mi",
+            "type": "number"
+          },
+          "unknown_mi": {
+            "title": "Unknown Mi",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low_mi",
+          "moderate_mi",
+          "high_mi",
+          "severe_mi",
+          "no_travel_mi",
+          "unknown_mi",
+          "average_risk"
+        ],
+        "title": "RouteSummaryOut",
+        "type": "object"
+      },
+      "SamplingIntervalMi": {
+        "enum": [
+          10,
+          25,
+          50
+        ],
+        "type": "integer"
+      },
+      "ScenarioLabel": {
+        "properties": {
+          "forecast_date": {
+            "description": "The day the replayed forecast was recorded for.",
+            "format": "date",
+            "title": "Forecast Date",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "forecast_date"
+        ],
+        "title": "ScenarioLabel",
+        "type": "object"
+      },
+      "ScenarioOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "forecast_date": {
+            "format": "date",
+            "title": "Forecast Date",
+            "type": "string"
+          },
+          "forecast_source": {
+            "title": "Forecast Source",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trip": {
+            "$ref": "#/components/schemas/ScenarioTripOut"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "description",
+          "forecast_source",
+          "forecast_date",
+          "trip"
+        ],
+        "title": "ScenarioOut",
+        "type": "object"
+      },
+      "ScenarioPlanIn": {
+        "properties": {
+          "hours_of_service": {
+            "default": true,
+            "title": "Hours Of Service",
+            "type": "boolean"
+          },
+          "sampling_interval_mi": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SamplingIntervalMi"
+              }
+            ],
+            "default": 25
+          }
+        },
+        "title": "ScenarioPlanIn",
+        "type": "object"
+      },
+      "ScenarioTripOut": {
+        "properties": {
+          "departure_time": {
+            "description": "Origin-local 'YYYY-MM-DDTHH:MM'.",
+            "title": "Departure Time",
+            "type": "string"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/PlaceOut"
+          },
+          "load_weight_lb": {
+            "title": "Load Weight Lb",
+            "type": "integer"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlaceOut"
+          },
+          "origin_time_zone": {
+            "title": "Origin Time Zone",
+            "type": "string"
+          },
+          "tare_weight_lb": {
+            "title": "Tare Weight Lb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "origin",
+          "destination",
+          "departure_time",
+          "origin_time_zone",
+          "load_weight_lb",
+          "tare_weight_lb"
+        ],
+        "title": "ScenarioTripOut",
+        "type": "object"
+      },
+      "TripOut": {
+        "properties": {
+          "departure_time": {
+            "description": "As entered: Origin-local 'YYYY-MM-DDTHH:MM'.",
+            "title": "Departure Time",
+            "type": "string"
+          },
+          "departure_utc": {
+            "format": "date-time",
+            "title": "Departure Utc",
+            "type": "string"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/PlaceOut"
+          },
+          "gross_weight_lb": {
+            "title": "Gross Weight Lb",
+            "type": "integer"
+          },
+          "hours_of_service": {
+            "title": "Hours Of Service",
+            "type": "boolean"
+          },
+          "load_weight_lb": {
+            "title": "Load Weight Lb",
+            "type": "integer"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlaceOut"
+          },
+          "origin_time_zone": {
+            "description": "IANA zone of the Origin, e.g. America/Denver.",
+            "title": "Origin Time Zone",
+            "type": "string"
+          },
+          "sampling_interval_mi": {
+            "$ref": "#/components/schemas/SamplingIntervalMi"
+          },
+          "tare_weight_lb": {
+            "title": "Tare Weight Lb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "origin",
+          "destination",
+          "departure_time",
+          "departure_utc",
+          "origin_time_zone",
+          "load_weight_lb",
+          "tare_weight_lb",
+          "gross_weight_lb",
+          "sampling_interval_mi",
+          "hours_of_service"
+        ],
+        "title": "TripOut",
         "type": "object"
       }
     }
@@ -62,6 +986,199 @@
         "summary": "Health",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/api/plans/{plan_id}": {
+      "get": {
+        "description": "A saved Plan. Plans never change, so the response may be cached indefinitely.",
+        "operationId": "plans_api_plans_get_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/plans/{plan_id}/corridor": {
+      "get": {
+        "description": "Corridor weather and Risk Levels for Forecast Hours 0-48, one column per variable.",
+        "operationId": "plans_api_plans_get_corridor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorridorOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get Corridor",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/scenarios": {
+      "get": {
+        "description": "Every Scenario with the Trip it replays.",
+        "operationId": "plans_api_scenarios_scenarios",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Scenarios",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/scenarios/{slug}/plans": {
+      "post": {
+        "description": "A Plan of the Scenario's own Trip, Routes and recorded forecasts, labelled as such.",
+        "operationId": "plans_api_scenarios_create_from_scenario",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ScenarioPlanIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Create From Scenario",
+        "tags": [
+          "scenarios"
         ]
       }
     }

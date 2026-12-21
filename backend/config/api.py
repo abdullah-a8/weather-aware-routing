@@ -7,11 +7,17 @@ from django.db import DatabaseError, connection
 from django.http import HttpRequest
 from ninja import NinjaAPI, Schema, Status
 
+from plans.api import plans, scenarios
+from plans.api.errors import install_error_handlers
+
 api = NinjaAPI(
     title="Weather-Aware Truck Routing API",
     version="0.1.0",
     description="Plans truck routes ranked by forecast weather risk at each checkpoint's ETA.",
 )
+install_error_handlers(api)
+api.add_router("/plans", plans.router)
+api.add_router("/scenarios", scenarios.router)
 
 
 class HealthOut(Schema):

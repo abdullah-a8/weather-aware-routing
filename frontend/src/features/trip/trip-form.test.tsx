@@ -249,6 +249,41 @@ describe("TripForm", () => {
 		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
 	});
 
+	it("clears a Gross Weight error once the Tare is lowered in the settings", async () => {
+		const { user } = renderForm();
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "50000",
+		});
+		await user.click(submit());
+		expect(
+			await screen.findByText(/^85,000 lb gross is over/),
+		).toBeInTheDocument();
+
+		// The settings opened beside the error, on the Tare.
+		await user.clear(tareWeight());
+		await user.type(tareWeight(), "30000");
+
+		await waitFor(() =>
+			expect(screen.queryByText(/lb gross is over/)).not.toBeInTheDocument(),
+		);
+		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
+	});
+
+	it("leaves an untouched Load alone while the Tare changes before a submit", async () => {
+		const { user } = renderForm();
+
+		await user.click(settings());
+		await user.clear(tareWeight());
+		await user.type(tareWeight(), "30000");
+
+		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
+		expect(
+			screen.queryByText("Enter the load in pounds"),
+		).not.toBeInTheDocument();
+	});
+
 	it("formats the Load Weight with thousands separators", async () => {
 		const { user } = renderForm();
 

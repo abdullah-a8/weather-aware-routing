@@ -154,6 +154,12 @@ export function TripForm({
 						open={settings.open}
 						focus={settings.focus}
 						onOpenChange={(open) => setSettings({ open, focus: "default" })}
+						onTareChange={() => {
+							// The Gross Weight limit is checked on the Load: a new Tare
+							// can clear or raise it, once the Load is being checked.
+							if (isSubmitted || touchedFields.load_weight_lb)
+								void form.trigger("load_weight_lb");
+						}}
 						disabled={pending}
 					/>
 				</div>

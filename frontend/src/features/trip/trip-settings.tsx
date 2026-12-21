@@ -40,6 +40,8 @@ type TripSettingsProps = {
 	open: boolean;
 	focus: SettingsFocus;
 	onOpenChange: (open: boolean) => void;
+	/** After the Tare Weight changes, e.g. to recheck the Gross Weight. */
+	onTareChange?: () => void;
 	disabled?: boolean;
 };
 
@@ -54,6 +56,7 @@ export function TripSettings({
 	open,
 	focus,
 	onOpenChange,
+	onTareChange,
 	disabled,
 }: TripSettingsProps) {
 	const [interval, tare, hos] = useWatch({
@@ -168,7 +171,10 @@ export function TripSettings({
 									tareRef.current = node;
 								}}
 								value={field.value}
-								onChange={field.onChange}
+								onChange={(value) => {
+									field.onChange(value);
+									onTareChange?.();
+								}}
 								onBlur={field.onBlur}
 								aria-invalid={fieldState.invalid || undefined}
 								aria-describedby="tare_weight_lb-help tare_weight_lb-error"

@@ -159,17 +159,19 @@ export function TripForm({
 			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
 				<legend className="sr-only">Trip</legend>
 				<div className="flex items-center gap-2">
-					<div className="flex min-w-0 flex-1 flex-col gap-3">
+					<div className="flex min-w-0 flex-1 flex-col gap-2">
 						<PlaceField
 							control={control}
 							name="origin"
 							label="Origin"
+							placeholder="From — city, address or ZIP"
 							glyph={<OriginGlyph />}
 						/>
 						<PlaceField
 							control={control}
 							name="destination"
 							label="Destination"
+							placeholder="To — city, address or ZIP"
 							glyph={<DestinationGlyph />}
 						/>
 					</div>
@@ -177,7 +179,7 @@ export function TripForm({
 						type="button"
 						label="Swap Origin and Destination"
 						onClick={swapPlaces}
-						className="mt-6 text-muted-foreground"
+						className="-mr-1 size-10 text-muted-foreground"
 					>
 						<Icon icon={ArrowUpDownIcon} />
 					</IconButton>
@@ -213,20 +215,34 @@ type TripControl = Control<TripFormValues, unknown, ValidTrip>;
 type PlaceFieldProps = {
 	control: TripControl;
 	name: "origin" | "destination";
+	/** The accessible name; on screen the placeholder says it. */
 	label: string;
+	placeholder: string;
 	glyph: ReactNode;
 };
 
-function PlaceField({ control, name, label, glyph }: PlaceFieldProps) {
+function PlaceField({
+	control,
+	name,
+	label,
+	placeholder,
+	glyph,
+}: PlaceFieldProps) {
 	return (
 		<Controller
 			control={control}
 			name={name}
 			render={({ field, fieldState }) => (
-				<Field data-invalid={fieldState.invalid || undefined}>
-					<FieldLabel htmlFor={name}>{label}</FieldLabel>
+				<Field
+					data-invalid={fieldState.invalid || undefined}
+					className="gap-1.5"
+				>
+					<FieldLabel htmlFor={name} className="sr-only">
+						{label}
+					</FieldLabel>
 					<PlacePicker
 						id={name}
+						placeholder={placeholder}
 						inputRef={field.ref}
 						value={field.value}
 						onChange={field.onChange}

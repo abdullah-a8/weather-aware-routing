@@ -63,6 +63,31 @@ afterEach(() => {
 });
 
 describe("TripForm", () => {
+	it("labels the places by placeholder, From and To, keeping Origin and Destination as their names", () => {
+		renderForm();
+
+		expect(origin()).toHaveAttribute(
+			"placeholder",
+			"From — city, address or ZIP",
+		);
+		expect(destination()).toHaveAttribute(
+			"placeholder",
+			"To — city, address or ZIP",
+		);
+		// The names are for screen readers; nothing labels the inputs on screen.
+		expect(screen.getByText("Origin")).toHaveClass("sr-only");
+		expect(screen.getByText("Destination")).toHaveClass("sr-only");
+	});
+
+	it("shows a place's error under it, as its description", async () => {
+		const { user } = renderForm();
+
+		await user.click(origin());
+		await user.tab();
+
+		expect(origin()).toHaveAccessibleDescription("Pick a start from the list");
+	});
+
 	it("submits the Trip as a plan request, departing tomorrow at 08:00 by default", async () => {
 		const { user, onSubmit } = renderForm();
 

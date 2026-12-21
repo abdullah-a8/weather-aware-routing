@@ -37,7 +37,7 @@ export function PlacePicker({
 	value,
 	onChange,
 	onBlur,
-	placeholder = "City, address or ZIP",
+	placeholder,
 	invalid,
 	"aria-describedby": describedBy,
 	inputRef,
@@ -110,7 +110,7 @@ export function PlacePicker({
 					autoComplete="off"
 					spellCheck={false}
 					data-leading={leading ? "" : undefined}
-					className="h-9 w-full min-w-0 rounded-lg border border-input bg-transparent pr-8 pl-3 text-base data-[leading]:pl-9 transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+					className="h-10 w-full min-w-0 rounded-lg border border-input bg-transparent pr-8 pl-3 text-base data-[leading]:pl-9 transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
 				/>
 				{search.isSearching && !value && (
 					<Icon

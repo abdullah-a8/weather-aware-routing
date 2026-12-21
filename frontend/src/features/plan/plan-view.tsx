@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Plan, Route } from "@/api/types";
 import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
@@ -32,6 +32,32 @@ export function PlanView({
 		[plan],
 	);
 	const ordered = useMemo(() => rankedRoutes(plan), [plan]);
+	// The selected Route's timeline can be closed; selecting a Route opens it.
+	const [collapsedId, setCollapsedId] = useState<string | null>(null);
+	const [scrollToId, setScrollToId] = useState<string | null>(null);
+	const select = (routeId: string) => {
+		setCollapsedId(null);
+		if (routeId === selected.id) return;
+		setScrollToId(routeId);
+		onSelectRoute(routeId);
+	};
+	const activate = (routeId: string) => {
+		if (routeId !== selected.id) select(routeId);
+		else setCollapsedId(collapsedId === routeId ? null : routeId);
+	};
+	// Once the newly selected Route is in place (the old timeline closed),
+	// bring its heading to the top of the panel.
+	useEffect(() => {
+		if (scrollToId === null || scrollToId !== selected.id) return;
+		setScrollToId(null);
+		const reduce = window.matchMedia?.(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		document.getElementById(`route-${scrollToId}-heading`)?.scrollIntoView({
+			block: "start",
+			behavior: reduce ? "auto" : "smooth",
+		});
+	}, [scrollToId, selected.id]);
 	useDocumentTitle(
 		`${shortPlaceLabel(plan.trip.origin.label)} → ${shortPlaceLabel(plan.trip.destination.label)}`,
 	);
@@ -62,21 +88,18 @@ export function PlanView({
 									route={route}
 									recommended={route.id === recommended.id}
 									selected={route.id === selected.id}
+									expanded={
+										route.id === selected.id && collapsedId !== route.id
+									}
 									reason={explanation.reasons[route.id]}
-									onSelect={onSelectRoute}
+									onSelect={activate}
 								/>
 							))}
 						</section>
 						<Attribution className="mt-auto pt-2" />
 					</div>
 				}
-				map={
-					<PlanMap
-						plan={plan}
-						selected={selected}
-						onSelectRoute={onSelectRoute}
-					/>
-				}
+				map={<PlanMap plan={plan} selected={selected} onSelectRoute={select} />}
 			/>
 		</PlanViewProvider>
 	);

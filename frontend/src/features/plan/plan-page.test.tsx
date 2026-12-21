@@ -139,6 +139,59 @@ describe("Plan view", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("collapses the open timeline from its heading, keeping the Route selected", async () => {
+		const { router, user } = await renderPlan(`/plan/${WYOMING.id}`);
+		await screen.findByRole("heading", { level: 1 });
+		const i70 = within(
+			screen.getByRole("region", { name: "Routes" }),
+		).getByRole("button", { name: /via I-70 W/ });
+		expect(i70).toHaveAttribute("aria-expanded", "true");
+
+		await user.click(i70);
+
+		expect(i70).toHaveAttribute("aria-expanded", "false");
+		expect(
+			screen.queryByRole("list", { name: "Checkpoints on via I-70 W" }),
+		).not.toBeInTheDocument();
+		expect(card(/via I-70 W/)).toHaveAttribute("data-selected", "true");
+		expect(router.state.location.search).toEqual({});
+
+		await user.click(i70);
+		expect(i70).toHaveAttribute("aria-expanded", "true");
+	});
+
+	it.each([
+		{ reduced: false, behavior: "smooth" },
+		{ reduced: true, behavior: "auto" },
+	])("scrolls a newly selected Route's heading into view (reduced motion: $reduced)", async ({
+		reduced,
+		behavior,
+	}) => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((query: string) => ({
+				matches: reduced && query.includes("reduced-motion"),
+			})),
+		);
+		const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
+		await screen.findByRole("heading", { level: 1 });
+		scrolled.mockClear();
+
+		const i80 = within(
+			screen.getByRole("region", { name: "Routes" }),
+		).getByRole("button", { name: /via I-80 W/ });
+		await user.click(i80);
+
+		await waitFor(() =>
+			expect(scrolled.mock.contexts).toContain(
+				document.getElementById("route-route-1-heading"),
+			),
+		);
+		expect(scrolled).toHaveBeenCalledWith({ block: "start", behavior });
+		scrolled.mockRestore();
+	});
+
 	it("pins a Checkpoint from the timeline and shows its facts over the map", async () => {
 		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
 		const row = await screen.findByRole("button", {

@@ -11,19 +11,23 @@ type RouteCardProps = {
 	route: Route;
 	recommended: boolean;
 	selected: boolean;
+	/** Its Checkpoint timeline is open (the selected Route's, unless collapsed). */
+	expanded: boolean;
 	/** Why it ranks below the Recommendation (other Routes only). */
 	reason?: string;
 	onSelect: (routeId: string) => void;
 };
 
 /**
- * One Route's Summary. Selecting it (click or Enter/Space on its heading)
- * draws it on top of the map and opens its Checkpoint timeline.
+ * One Route's Summary. Activating its heading (click or Enter/Space) selects
+ * it, which draws it on top of the map and opens its Checkpoint timeline; on
+ * the selected Route it opens or closes the timeline.
  */
 export function RouteCard({
 	route,
 	recommended,
 	selected,
+	expanded,
 	reason,
 	onSelect,
 }: RouteCardProps) {
@@ -46,7 +50,7 @@ export function RouteCard({
 			<button
 				type="button"
 				id={headingId}
-				aria-expanded={selected}
+				aria-expanded={expanded}
 				aria-controls={timelineId}
 				onClick={() => onSelect(route.id)}
 				className="flex flex-col gap-3 rounded-xl p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -73,7 +77,7 @@ export function RouteCard({
 							aria-hidden="true"
 							className={cn(
 								"size-4 text-muted-foreground transition-transform",
-								selected && "rotate-180",
+								expanded && "rotate-180",
 							)}
 						/>
 					</span>
@@ -112,10 +116,10 @@ export function RouteCard({
 			<section
 				id={timelineId}
 				aria-label={`Checkpoint timeline for ${route.label}`}
-				hidden={!selected}
+				hidden={!expanded}
 				className="border-t px-3 pt-1 pb-2"
 			>
-				{selected && <CheckpointTimeline route={route} />}
+				{expanded && <CheckpointTimeline route={route} />}
 			</section>
 		</article>
 	);

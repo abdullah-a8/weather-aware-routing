@@ -20,7 +20,8 @@ import { type HeatmapLayer, mixRGBA, type RGBA } from "./scales";
  * grid point's own level at it and for about half a cell around it (an
  * isolated No Travel point is a round No Travel blob), rounds the boundaries,
  * and never invents a level between two neighbours (Low beside No Travel is
- * not drawn as a ring of Moderate to Severe).
+ * not drawn as a ring of Moderate to Severe, nor softened through them: a
+ * boundary blends only the two levels on either side of it).
  *
  * On every layer, where the grid points with no forecast (Unknown) hold at
  * least half the weight, the pixel is painted as no data, never as weather.
@@ -360,14 +361,23 @@ export function renderLevels(
 		}
 		let level = 0;
 		while (level < 4 && atLeast[level + 1] >= known / 2) level += 1;
-		// Near a boundary, blend halfway towards the class across it.
+		// Near a boundary, blend halfway towards the class across it: the
+		// nearest level some grid point here actually has, never one between.
 		const above = level < 4 ? 0.5 - atLeast[level + 1] / known : 1;
 		const below = level > 0 ? atLeast[level] / known - 0.5 : 1;
 		let colour = colours[level];
 		if (above < EDGE)
-			colour = mixRGBA(colour, colours[level + 1], edgeBlend(above));
+			colour = mixRGBA(
+				colour,
+				colours[nearestPresent(atLeast, level, 1)],
+				edgeBlend(above),
+			);
 		else if (below < EDGE)
-			colour = mixRGBA(colour, colours[level - 1], edgeBlend(below));
+			colour = mixRGBA(
+				colour,
+				colours[nearestPresent(atLeast, level, -1)],
+				edgeBlend(below),
+			);
 		paintColour(out, p, towardsNoData(colour, noData, share), coverage[p]);
 	}
 	return out;
@@ -384,6 +394,20 @@ export function renderLayer(
 	return layer === "risk"
 		? renderLevels(grid, values, palette, noData, out)
 		: renderField(grid, values, palette, noData, out);
+}
+
+/**
+ * The nearest level above (`direction` 1) or below (−1) `level` that holds
+ * some weight, from the at-or-worse weights `atLeast` (with `atLeast[5]` 0).
+ */
+function nearestPresent(
+	atLeast: Float32Array,
+	level: number,
+	direction: 1 | -1,
+): number {
+	let l = level + direction;
+	while (l > 0 && l < 4 && atLeast[l] - atLeast[l + 1] <= 0) l += direction;
+	return l;
 }
 
 /** How far to blend towards the far side of a boundary `margin` away. */

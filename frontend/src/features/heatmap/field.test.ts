@@ -274,6 +274,22 @@ describe("renderLevels", () => {
 			expect([0, 4]).toContain(nearestLevel(at(-105 + dx, 40)));
 		}
 	});
+
+	it("blends a boundary only between the levels on either side of it", () => {
+		for (const [around, centre] of [
+			[0, 4],
+			[4, 0],
+			[1, 3],
+		]) {
+			const at = levelsAround(around, centre);
+			for (let dx = 0; dx <= 0.5; dx += 0.01) {
+				const rgba = at(-105 + dx, 40);
+				expect(offSegment(rgba, palette(around), palette(centre))).toBeLessThan(
+					2,
+				);
+			}
+		}
+	});
 });
 
 describe("a sparse Corridor", () => {
@@ -341,4 +357,20 @@ function nearestLevel(rgba: number[]): number {
 
 function distance(a: readonly number[], b: readonly number[]): number {
 	return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+/** How far a colour lies from every blend of `a` and `b`, in RGB. */
+function offSegment(
+	rgba: readonly number[],
+	a: readonly number[],
+	b: readonly number[],
+): number {
+	const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+	const ap = [rgba[0] - a[0], rgba[1] - a[1], rgba[2] - a[2]];
+	const length2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
+	const t = Math.min(
+		1,
+		Math.max(0, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / length2),
+	);
+	return distance(rgba, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]);
 }

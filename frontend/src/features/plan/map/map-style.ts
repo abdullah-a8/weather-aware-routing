@@ -75,7 +75,8 @@ export function mapPadding(map: MapLibreMap, sheet: SheetState = "open") {
 				: SHEET_PEEK_PX;
 		return { top: 56, right: 48, left: 24, bottom: covered + 104 };
 	}
-	// A narrow map (tablets) gets narrower side margins.
-	const side = map.getContainer().clientWidth < 700 ? 32 : 72;
-	return { top: 72, right: side, bottom: 150, left: side };
+	// Side margins wide enough for half an endpoint label. A narrow map
+	// (tablets) has its forecast controls in two rows.
+	const narrow = map.getContainer().clientWidth < 700;
+	return { top: 72, right: 72, bottom: narrow ? 190 : 150, left: 72 };
 }

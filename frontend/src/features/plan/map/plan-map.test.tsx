@@ -344,6 +344,18 @@ describe("FitToRoutes", () => {
 		expect(bottoms).toEqual([600, 216, 600]);
 	});
 
+	it("leaves a tablet's narrow map room for the endpoint labels and the two-row forecast controls", () => {
+		map.container.clientWidth = 368;
+		render(withStore(<FitToRoutes plan={PLAN} />));
+
+		expect(map.fitBounds.mock.calls[0][1].padding).toEqual({
+			top: 72,
+			right: 72,
+			bottom: 190,
+			left: 72,
+		});
+	});
+
 	it("keeps a pinned Checkpoint in view instead of refitting when the sheet moves", () => {
 		vi.stubGlobal(
 			"matchMedia",

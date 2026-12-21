@@ -218,3 +218,32 @@ test("an unknown Plan link says it was not found", async ({ page }) => {
 	).toBeVisible();
 	await expect(page.getByRole("link", { name: "Plan a trip" })).toBeVisible();
 });
+
+test.describe("on a 768 × 1024 tablet", () => {
+	test.use({ viewport: { width: 768, height: 1024 } });
+
+	test("the Forecast Hour label is whole and the endpoint labels sit inside the map", async ({
+		page,
+		request,
+	}) => {
+		const id = await createScenarioPlan(request, "wyoming-high-wind");
+		await openPlan(page, `/plan/${id}`);
+		const map = page.locator(".maplibregl-map");
+		await expect(map).toHaveAttribute("data-routes-drawn", "dark");
+
+		const label = hourLabel(page);
+		await expect(label).toHaveText("+0 h · Thu 8:00 AM MDT");
+		expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+			true,
+		);
+
+		const bounds = await map.boundingBox();
+		if (!bounds) throw new Error("the map is not laid out");
+		for (const place of ["Denver, CO", "Salt Lake City, UT"]) {
+			const box = await map.getByText(place, { exact: true }).boundingBox();
+			if (!box) throw new Error(`${place} is not laid out`);
+			expect(box.x).toBeGreaterThanOrEqual(bounds.x);
+			expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+		}
+	});
+});

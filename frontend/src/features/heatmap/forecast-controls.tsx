@@ -71,11 +71,13 @@ export function ForecastControls({
 		<fieldset
 			aria-label="Forecast controls"
 			className={cn(
-				"flex min-w-0 flex-col gap-1.5 rounded-xl border bg-background/92 p-2 shadow-lg backdrop-blur-md sm:gap-2 sm:p-2.5",
+				"@container flex min-w-0 flex-col gap-1.5 rounded-xl border bg-background/92 p-2 shadow-lg backdrop-blur-md sm:gap-2 sm:p-2.5",
 				className,
 			)}
 		>
-			<div className="flex items-center gap-2">
+			{/* On a narrow map the layer choice wraps to a row of its own, so the
+			    Forecast Hour label is never cut short. */}
+			<div className="flex flex-wrap items-center gap-2">
 				<button
 					type="button"
 					onClick={() => {
@@ -210,7 +212,7 @@ function MobileLayerSelect({
 			value={layer}
 			disabled={disabled}
 			onChange={(e) => onChange(e.target.value as PlanViewState["layer"])}
-			className="h-7 w-32 shrink-0 rounded-md border bg-background px-1.5 text-xs lg:hidden"
+			className="h-7 w-32 shrink-0 rounded-md border bg-background px-1.5 text-xs @max-[22rem]:w-full lg:hidden"
 		>
 			{LAYER_CHOICES.map((choice) => (
 				<option key={choice.value} value={choice.value}>

@@ -103,6 +103,10 @@ _Avoid_: Risky distance, exposure
 **Unknown Miles**:
 The total **Coverage** of **Unknown** checkpoints on a **Route**.
 
+**Forecast Status**:
+Whether a **Plan**'s **Checkpoints** got their weather: complete when none is **Unknown**, unavailable when all are, partial otherwise.
+_Avoid_: Weather status, data quality
+
 **Average Risk**:
 The mean of **Checkpoint** risk scores (Low 0, Moderate 1, High 2, Severe 3, No Travel 4), weighted by **Coverage**, excluding **Unknown** checkpoints.
 _Avoid_: Risk score, mean risk

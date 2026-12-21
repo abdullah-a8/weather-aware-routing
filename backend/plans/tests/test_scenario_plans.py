@@ -70,12 +70,11 @@ async def test_a_scenario_plan_is_labelled_and_echoes_the_recorded_trip() -> Non
     )
     assert (trip.sampling_interval_mi, trip.hours_of_service) == (25, True)
     assert plan.created_at == NOW
-    # One I-70 Checkpoint falls in a cell the recording lacks (see test_scenarios).
-    assert plan.forecast_status is ForecastStatus.PARTIAL
 
 
-async def test_a_fully_recorded_scenario_plan_has_complete_forecasts() -> None:
-    plan = plan_payload(await create_scenario_plan("hurricane-francine-rain", now=NOW))
+@pytest.mark.parametrize("slug", ["wyoming-high-wind", "hurricane-francine-rain"])
+async def test_a_scenario_plan_has_complete_forecasts(slug: str) -> None:
+    plan = plan_payload(await create_scenario_plan(slug, now=NOW))
 
     assert plan.forecast_status is ForecastStatus.COMPLETE
 
@@ -98,13 +97,7 @@ async def test_checkpoints_carry_weather_levels_and_local_zones() -> None:
     plan = plan_payload(await create_scenario_plan("wyoming-high-wind", now=NOW))
 
     checkpoints = [c for route in plan.routes for c in route.checkpoints]
-    unknown = [
-        (route.id, c.mile)
-        for route in plan.routes
-        for c in route.checkpoints
-        if c.risk_level is RiskStatus.UNKNOWN
-    ]
-    assert unknown == [("route-2", 250.0)]  # the one unrecorded cell at 25 mi
+    assert all(c.risk_level is not RiskStatus.UNKNOWN for c in checkpoints)
     assert {c.time_zone for c in checkpoints} == {"America/Denver"}
     windiest = max(checkpoints, key=lambda c: c.wind_mph or 0.0)
     assert windiest.risk_level is RiskStatus.NO_TRAVEL

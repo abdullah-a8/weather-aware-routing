@@ -88,6 +88,11 @@ async def test_wyoming_wind_steers_the_heavy_load_off_the_fastest_route() -> Non
     assert (round(i80.no_travel_mi, 1), round(i80.severe_mi, 1)) == (75.0, 100.0)
     assert round(i80.distance_mi, 3) == 534.803  # HERE's road miles
     assert (i70.no_travel_mi, i70.severe_mi, i70.high_mi) == (0.0, 0.0, 0.0)
+    assert (i70.unknown_mi, round(i70.moderate_mi, 1), round(i70.average_risk or 0, 3)) == (
+        0.0,
+        50.0,
+        0.095,
+    )
     assert (us40.no_travel_mi, us40.severe_mi, us40.high_mi) == (0.0, 0.0, 0.0)
     assert i80.drive_s < i70.drive_s < us40.drive_s
     recommendation = evaluation.recommendation
@@ -126,19 +131,7 @@ async def test_francine_rain_makes_the_coastal_route_and_the_detour_no_travel() 
     assert recommendation.deciding_criterion is Criterion.NO_TRAVEL_MILES
 
 
-# Placing Checkpoints in HERE road miles moved three Wyoming Checkpoints (I-80 miles 190 and
-# 420 at 10 mi, I-70 mile 250 at every interval) into 0.25° cells the recording never asked
-# for. Only a new recording can fill them (``python -m providers.scenarios.record``); until
-# then they replay as Unknown, as any unrecorded cell does.
-_WYOMING_GAPS = pytest.mark.xfail(
-    strict=True, reason="three Wyoming cells were not recorded; re-record the Scenario"
-)
-
-
-@pytest.mark.parametrize(
-    "slug",
-    [pytest.param("wyoming-high-wind", marks=_WYOMING_GAPS), "hurricane-francine-rain"],
-)
+@pytest.mark.parametrize("slug", ["wyoming-high-wind", "hurricane-francine-rain"])
 @pytest.mark.parametrize("interval_mi", [10.0, 25.0, 50.0])
 @pytest.mark.parametrize("hours_of_service", [True, False])
 async def test_every_checkpoint_has_a_recorded_forecast(
@@ -149,20 +142,6 @@ async def test_every_checkpoint_has_a_recorded_forecast(
     )
 
     assert all(r.summary.unknown_mi == 0.0 for r in evaluation.routes)
-
-
-async def test_wyomings_unrecorded_cells_are_the_known_three_and_no_more() -> None:
-    gaps: set[tuple[str, int]] = set()
-    for interval_mi in (10.0, 25.0, 50.0):
-        evaluation = await _evaluate(get_scenario("wyoming-high-wind"), interval_mi=interval_mi)
-        gaps |= {
-            (route.route.id, round(c.checkpoint.mile))
-            for route in evaluation.routes
-            for c in route.checkpoints
-            if c.is_unknown
-        }
-
-    assert gaps == {("route-1", 190), ("route-1", 420), ("route-2", 250)}
 
 
 @pytest.mark.parametrize("slug", ["wyoming-high-wind", "hurricane-francine-rain"])

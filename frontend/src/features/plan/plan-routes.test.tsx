@@ -218,11 +218,25 @@ describe("Route detail", () => {
 		expect(row).toHaveAttribute("aria-pressed", "true");
 		const popup = screen.getByTestId("map-popup");
 		expect(popup).toHaveTextContent("ETA 8:39 AM MDT");
-		expect(popup).toHaveTextContent("Gust75 mph");
+		expect(popup).toHaveTextContent("Gust 75 mph");
 
 		await user.click(row);
 		expect(row).toHaveAttribute("aria-pressed", "false");
 		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
+	});
+
+	it("shows a Checkpoint's weather by icon, each value still named for screen readers", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-70 W/));
+
+		const row = screen.getByRole("button", { name: /^Mile 25, Moderate,/ });
+		expect(row).toHaveAccessibleDescription(
+			"Wind 34 mph Gust 75 mph Rain 0.00 in/hr Snow 0.00 in/hr Temperature 42°F",
+		);
+		const weather = document.getElementById(
+			row.getAttribute("aria-describedby") ?? "",
+		);
+		expect(weather?.querySelectorAll("svg")).toHaveLength(5);
 	});
 
 	it("lists the Route's Checkpoints, Rest Stops and days", async () => {

@@ -37,7 +37,7 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 					return (
 						<li
 							key={row.key}
-							className="sticky top-0 z-[1] -mx-3 flex items-center gap-2 bg-card/95 px-3 py-1.5 text-xs font-semibold backdrop-blur-sm"
+							className="sticky top-0 z-[1] -mx-4 flex items-center gap-2 bg-background/95 px-4 py-1.5 text-xs font-semibold backdrop-blur-sm"
 						>
 							{row.label}
 							<span aria-hidden="true" className="h-px flex-1 bg-border" />
@@ -86,7 +86,7 @@ const CheckpointRow = memo(function CheckpointRow({
 			<span className="relative z-[1] flex justify-center pt-1">
 				<RiskDot
 					status={checkpoint.risk_level}
-					className="size-3 ring-2 ring-card"
+					className="size-3 ring-2 ring-background"
 				/>
 			</span>
 			<div className="flex min-w-0 flex-col gap-1 pr-1">
@@ -135,7 +135,7 @@ function RestRow({ stop }: { stop: RestStop }) {
 				{formatZonedTime(stop.start_utc, stop.time_zone)}
 			</span>
 			<span className="relative z-[1] flex justify-center">
-				<span className="flex size-5 items-center justify-center bg-card">
+				<span className="flex size-5 items-center justify-center bg-background">
 					<Icon icon={glyph} />
 				</span>
 			</span>

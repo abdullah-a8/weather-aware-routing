@@ -1,4 +1,12 @@
+import {
+	FastWindIcon,
+	RainDropIcon,
+	SnowflakeIcon,
+	ThermometerIcon,
+	WindIcon,
+} from "@hugeicons/core-free-icons";
 import type { Checkpoint } from "@/api/types";
+import { Icon } from "@/components/icon";
 import {
 	formatFactorValue,
 	formatMileCount,
@@ -44,7 +52,10 @@ export function CheckpointHeading({
 	);
 }
 
-/** Every weather value at a Checkpoint, the same in the timeline and the map popup. */
+/**
+ * Every weather value at a Checkpoint, the same in the timeline and the map
+ * popup: an icon per value, its name kept for screen readers ("Wind 5 mph").
+ */
 export function CheckpointWeather({
 	checkpoint,
 	className,
@@ -56,24 +67,35 @@ export function CheckpointWeather({
 }) {
 	if (checkpoint.risk_level === "unknown") return null;
 	const values = [
-		["Wind", formatFactorValue("wind", checkpoint.wind_mph)],
-		["Gust", formatSpeed(checkpoint.gust_mph)],
-		["Rain", formatFactorValue("rain", checkpoint.rain_in_per_h)],
-		["Snow", formatFactorValue("snow", checkpoint.snow_in_per_h)],
-		["Temp", formatTemperature(checkpoint.temperature_f)],
+		[WindIcon, "Wind", formatFactorValue("wind", checkpoint.wind_mph)],
+		[FastWindIcon, "Gust", formatSpeed(checkpoint.gust_mph)],
+		[RainDropIcon, "Rain", formatFactorValue("rain", checkpoint.rain_in_per_h)],
+		[
+			SnowflakeIcon,
+			"Snow",
+			formatFactorValue("snow", checkpoint.snow_in_per_h),
+		],
+		[
+			ThermometerIcon,
+			"Temperature",
+			formatTemperature(checkpoint.temperature_f),
+		],
 	] as const;
 	return (
 		<dl
 			id={id}
 			className={cn(
-				"grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-3 gap-y-0.5 text-xs",
+				"flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground",
 				className,
 			)}
 		>
-			{values.map(([label, value]) => (
-				<div key={label} className="flex gap-1.5">
-					<dt className="text-muted-foreground">{label}</dt>
-					<dd className="tabular-nums">{value}</dd>
+			{values.map(([icon, label, value]) => (
+				<div key={label} className="flex items-center gap-1">
+					<dt>
+						<Icon icon={icon} />
+						<span className="sr-only">{label}</span>
+					</dt>{" "}
+					<dd className="text-foreground/80 tabular-nums">{value}</dd>
 				</div>
 			))}
 		</dl>

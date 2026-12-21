@@ -1,4 +1,5 @@
 import type { Route } from "@/api/types";
+import { Dot, Dotted } from "@/components/dot";
 import { formatDuration, formatMiles } from "@/lib/format";
 import { formatZonedWeekdayTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -65,8 +66,9 @@ export function RouteCard({
 							{formatZonedWeekdayTime(
 								route.arrival_utc,
 								route.arrival_time_zone,
-							)}{" "}
-							· {formatMiles(route.distance_mi)}
+							)}
+							<Dot />
+							{formatMiles(route.distance_mi)}
 						</span>
 						{route.is_detour && <DetourChip />}
 					</p>
@@ -78,7 +80,7 @@ export function RouteCard({
 			<RiskMilesBar summary={route.summary} distanceMi={route.distance_mi} />
 			{recommendation && (
 				<section aria-label="Recommendation" className="text-sm text-pretty">
-					{recommendation.headline}
+					<Dotted text={recommendation.headline} />
 				</section>
 			)}
 			{lossChip && (

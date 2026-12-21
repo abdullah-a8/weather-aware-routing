@@ -55,16 +55,19 @@ describe("Plan view", () => {
 		const heading = await screen.findByRole("heading", { level: 1 });
 		expect(heading).toHaveTextContent("Denver, CO");
 		expect(heading).toHaveTextContent("Salt Lake City, UT");
+		// Each line's facts are set apart by a drawn dot, read as " · ".
 		expect(
-			screen.getByText("Thu 12 Mar, 8:00 AM MDT · 45,000 lb"),
+			screen.getByRole("button", {
+				name: "Thu 12 Mar, 8:00 AM MDT · 45,000 lb",
+			}),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("Recorded storm · 12 Mar 2026"),
+			screen.getByRole("button", { name: "Recorded storm · 12 Mar 2026" }),
 		).toBeInTheDocument();
 		expect(
+			screen.getByRole("region", { name: "Recommendation" }),
 			// Route names keep together with a non-breaking hyphen.
-			screen.getByText("Avoids 75 mi of No Travel on I\u201180 W · +40 min"),
-		).toBeInTheDocument();
+		).toHaveTextContent("Avoids 75 mi of No Travel on I\u201180 W · +40 min");
 		expect(document.title).toBe(
 			"Denver, CO → Salt Lake City, UT · Weather-Aware Routing",
 		);

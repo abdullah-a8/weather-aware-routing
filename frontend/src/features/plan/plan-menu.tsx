@@ -6,6 +6,7 @@ import {
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import type { Plan } from "@/api/types";
+import { Dotted } from "@/components/dot";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -106,7 +107,7 @@ export function PlanMenu({ plan }: { plan: Plan }) {
 					<>
 						<MenuSeparator />
 						<p className="px-2.5 pt-0.5 pb-1.5 text-xs text-muted-foreground tabular-nums">
-							{note}
+							<Dotted text={note} />
 						</p>
 					</>
 				)}

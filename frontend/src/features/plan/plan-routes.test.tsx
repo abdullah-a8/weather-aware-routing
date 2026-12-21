@@ -71,9 +71,9 @@ describe("Route detail", () => {
 		const timeline = within(detail).getByRole("region", {
 			name: "Checkpoint timeline for via I-80 W",
 		});
-		expect(
-			within(timeline).getByText("Wind 47 mph, gusts 75 · load rule · 45°F"),
-		).toBeInTheDocument();
+		expect(timeline).toHaveTextContent(
+			"Wind 47 mph, gusts 75 · load rule · 45°F",
+		);
 	});
 
 	it("goes back to the list from All routes, keeping the selection and focusing its card", async () => {

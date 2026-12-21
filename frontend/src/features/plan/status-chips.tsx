@@ -6,6 +6,7 @@ import {
 import type { IconSvgElement } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import type { Plan } from "@/api/types";
+import { Dotted } from "@/components/dot";
 import { Icon } from "@/components/icon";
 import {
 	Tooltip,
@@ -46,7 +47,11 @@ export function StatusChips({ plan }: { plan: Plan }) {
 					label={status === "partial" ? "Partial forecast" : "No forecast"}
 				>
 					{UNKNOWN_HINT}
-					{note && <span className="block">{note}</span>}
+					{note && (
+						<span className="block">
+							<Dotted text={note} />
+						</span>
+					)}
 				</StatusChip>
 			)}
 		</ul>
@@ -81,7 +86,9 @@ function StatusChip({
 					}
 				>
 					<Icon icon={icon} />
-					{label}
+					<span>
+						<Dotted text={label} />
+					</span>
 				</TooltipTrigger>
 				<TooltipContent side="bottom" className="block">
 					{children}

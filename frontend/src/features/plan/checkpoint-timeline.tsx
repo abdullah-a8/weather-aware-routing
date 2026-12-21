@@ -8,6 +8,7 @@ import {
 	useRef,
 } from "react";
 import type { Checkpoint, RestStop, Route } from "@/api/types";
+import { Dot, Dotted } from "@/components/dot";
 import { Icon } from "@/components/icon";
 import { formatDuration, formatMileCount } from "@/lib/format";
 import { riskCssVar, riskLabel } from "@/lib/risk";
@@ -57,16 +58,12 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 							key={row.key}
 							className="sticky top-0 z-[1] -mx-4 flex items-center gap-2 bg-background/95 px-4 py-1.5 text-xs font-semibold backdrop-blur-sm"
 						>
-							{row.label}
-							{/* Spaced by the gap; the spaces keep the text readable copied. */}
-							<span
-								aria-hidden="true"
-								className="-mx-1 text-muted-foreground/60"
-							>
-								{" · "}
-							</span>
-							<span className="font-normal text-muted-foreground">
-								{row.zone}
+							<span>
+								{row.label}
+								<Dot className="text-muted-foreground" />
+								<span className="font-normal text-muted-foreground">
+									{row.zone}
+								</span>
 							</span>
 							<span aria-hidden="true" className="h-px flex-1 bg-border" />
 						</li>
@@ -183,7 +180,11 @@ const CheckpointRow = memo(function CheckpointRow({
 					id={conditionsId}
 					className="text-xs text-pretty text-muted-foreground tabular-nums"
 				>
-					{conditions ?? "No forecast for this ETA"}
+					{conditions ? (
+						<Dotted text={conditions} />
+					) : (
+						"No forecast for this ETA"
+					)}
 				</span>
 			</button>
 		</li>
@@ -252,7 +253,9 @@ function RestRow({
 			>
 				<span className="font-medium">{name}</span>
 				<span className="text-xs text-muted-foreground tabular-nums">
-					{mile} · {length}
+					{mile}
+					<Dot />
+					{length}
 				</span>
 			</button>
 		</li>

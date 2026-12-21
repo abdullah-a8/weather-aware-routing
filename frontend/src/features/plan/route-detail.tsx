@@ -1,6 +1,7 @@
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import type { KeyboardEvent, ReactNode } from "react";
 import type { Route } from "@/api/types";
+import { Dotted } from "@/components/dot";
 import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
 import {
@@ -81,7 +82,11 @@ export function RouteDetail({
 					{route.is_detour && <DetourChip />}
 					<TripTime seconds={route.trip_s} />
 				</div>
-				{reason && <p className="text-sm text-pretty">{reason}</p>}
+				{reason && (
+					<p className="text-sm text-pretty">
+						<Dotted text={reason} />
+					</p>
+				)}
 			</div>
 
 			<dl className="grid grid-cols-3 gap-x-3 gap-y-2.5 rounded-xl bg-muted/40 p-2.5">

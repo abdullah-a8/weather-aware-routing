@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
 import { BrandMark } from "@/components/brand-mark";
+import { Dot, Dotted } from "@/components/dot";
 import { Icon } from "@/components/icon";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -85,7 +86,11 @@ function TripSummary({ plan }: { plan: Plan }) {
 				<dt>Hours of service</dt>
 				<dd>{trip.hours_of_service ? "On" : "Off"}</dd>
 			</dl>
-			{note && <span>{note}</span>}
+			{note && (
+				<span>
+					<Dotted text={note} />
+				</span>
+			)}
 		</span>
 	);
 
@@ -122,7 +127,8 @@ function TripSummary({ plan }: { plan: Plan }) {
 						/>
 					}
 				>
-					{formatZonedDateTime(trip.departure_utc, trip.origin_time_zone)} ·{" "}
+					{formatZonedDateTime(trip.departure_utc, trip.origin_time_zone)}
+					<Dot />
 					{formatPounds(trip.load_weight_lb)} lb
 				</TooltipTrigger>
 				<TooltipContent side="bottom" className="block">

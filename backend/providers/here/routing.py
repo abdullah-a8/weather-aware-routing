@@ -14,7 +14,7 @@ from domain.route import Route
 from providers.errors import ProviderError, ProviderUnavailableError, RouteNotFoundError
 from providers.here.detours import detour_waypoints, farthest_point, select_distinct
 from providers.here.parsing import ParsedRoute, parse_route
-from providers.here.schema import RoutesResponse
+from providers.here.schema import HereRoute, RoutesResponse
 from providers.http import Params, RequestPolicy, get_json
 
 logger = logging.getLogger(__name__)
@@ -33,6 +33,14 @@ class TownLookup(Protocol):
 
 def _coordinates(point: LatLng) -> str:
     return f"{point.lat},{point.lng}"
+
+
+def _usable(route: HereRoute) -> bool:
+    """False for a route HERE flags as breaking a restriction (e.g. the truck's weight)."""
+    critical = route.critical_notices
+    if critical:
+        logger.info("HERE route skipped for critical notices: %s", ", ".join(critical))
+    return not critical
 
 
 def _road_labels(routes: Sequence[ParsedRoute]) -> list[str]:
@@ -75,7 +83,7 @@ class HereRouteProvider:
         )
         try:
             response = RoutesResponse.model_validate(body)
-            return [parse_route(route) for route in response.routes]
+            return [parse_route(route) for route in response.routes if _usable(route)]
         except ValidationError, ValueError:
             raise ProviderUnavailableError(SERVICE, "unreadable routes response") from None
 

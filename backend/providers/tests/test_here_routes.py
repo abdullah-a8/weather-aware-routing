@@ -1,5 +1,7 @@
+import copy
 import itertools
 from datetime import UTC, datetime
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -296,3 +298,85 @@ async def test_a_failed_town_lookup_falls_back_to_the_road_name(
     )
 
     assert routes[1].label == "Detour via US-287 N"
+
+
+_WEIGHT_VIOLATION = {
+    "title": "Violated vehicle restriction.",
+    "code": "violatedVehicleRestriction",
+    "severity": "critical",
+    "details": [
+        {
+            "type": "restriction",
+            "cause": "Route violates vehicle restriction",
+            "maxGrossWeight": 36_000,
+        }
+    ],
+}
+
+
+def _with_critical_notice(body: object, route_index: int = 0) -> dict[str, object]:
+    """``body`` with a gross-weight violation on the first section of one route."""
+    document = copy.deepcopy(cast(dict[str, Any], body))
+    document["routes"][route_index]["sections"][0]["notices"] = [_WEIGHT_VIOLATION]
+    return document
+
+
+@respx.mock
+async def test_a_route_breaking_a_truck_restriction_is_never_offered(
+    client: httpx.AsyncClient,
+) -> None:
+    clean = load_fixture("here_routes_denver_salt_lake_city.json")
+    flagged = _with_critical_notice(clean)
+    respx.get(HERE_ROUTES_URL).respond(json=flagged)
+
+    routes = await _provider(client).routes(
+        DENVER, SALT_LAKE_CITY, gross_weight_lb=80_000, departure_utc=DEPARTURE
+    )
+
+    assert "via I-80 W" not in [r.label for r in routes]
+    assert [r.label for r in routes][:2] == ["via I-70 W", "via US-40 W"]
+
+
+@respx.mock
+async def test_only_restricted_routes_mean_no_route_found(client: httpx.AsyncClient) -> None:
+    body = load_fixture("here_routes_denver_salt_lake_city.json")
+    for index in range(3):
+        body = _with_critical_notice(body, index)
+    respx.get(HERE_ROUTES_URL).respond(json=body)
+
+    with pytest.raises(RouteNotFoundError):
+        await _routes(client)
+
+
+@respx.mock
+async def test_a_detour_breaking_a_truck_restriction_is_dropped(
+    client: httpx.AsyncClient,
+) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        via = request.url.params.get("via")
+        if via is None:
+            return httpx.Response(
+                200, json=load_fixture("here_routes_laramie_rawlins_first_only.json")
+            )
+        lat, lng = (float(v) for v in via.split(","))
+        detour = load_fixture(VIA_FIXTURES[f"{lat:.2f},{lng:.2f}"])
+        return httpx.Response(200, json=_with_critical_notice(detour))
+
+    respx.get(HERE_ROUTES_URL).mock(side_effect=answer)
+
+    routes = await _laramie_to_rawlins(client, _Towns("Medicine Bow, WY"))
+
+    assert [(r.label, r.is_detour) for r in routes] == [("via I-80 W", False)]
+
+
+@respx.mock
+async def test_an_informational_notice_keeps_the_route(client: httpx.AsyncClient) -> None:
+    # via_1 is a real answer whose WY-130 section carries an "info" seasonal-closure notice.
+    body = load_fixture("here_routes_laramie_rawlins_via_1.json")
+    respx.get(HERE_ROUTES_URL).respond(json=body)
+
+    routes = await _provider(client).routes(
+        LARAMIE, RAWLINS, gross_weight_lb=80_000, departure_utc=DEPARTURE
+    )
+
+    assert len(routes) >= 1

@@ -23,19 +23,34 @@ class Summary(_Model):
     duration: float
 
 
+class Notice(_Model):
+    """HERE's ``severity`` is "info" or "critical"; a critical notice (e.g.
+    ``violatedVehicleRestriction``) means the route breaks a restriction and must not be used
+    as is. Any severity other than "info", including a missing one, is treated as critical."""
+
+    code: str = ""
+    title: str = ""
+    severity: str = ""
+
+    @property
+    def is_critical(self) -> bool:
+        return self.severity != "info"
+
+
 class Section(_Model):
     polyline: str
     summary: Summary
     spans: tuple[Span, ...]
+    notices: tuple[Notice, ...] = ()
 
 
 class HereRoute(_Model):
     sections: tuple[Section, ...]
 
-
-class Notice(_Model):
-    code: str = ""
-    title: str = ""
+    @property
+    def critical_notices(self) -> tuple[str, ...]:
+        """Codes of the notices that make this route unusable for the truck."""
+        return tuple(n.code for s in self.sections for n in s.notices if n.is_critical)
 
 
 class RoutesResponse(_Model):

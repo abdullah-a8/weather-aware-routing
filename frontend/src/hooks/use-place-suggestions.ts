@@ -1,9 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ApiError, getJson } from "@/api/http";
-import type {
-	PlaceSuggestion,
-	PlaceSuggestResponse,
-} from "@/api/types.pending";
+import { api } from "@/api/client";
+import { ApiError, unwrap } from "@/api/http";
+import type { PlaceSuggestion } from "@/api/types";
 import { useDebouncedValue } from "./use-debounced-value";
 
 export const PLACE_QUERY_MIN_LENGTH = 3;
@@ -33,9 +31,11 @@ export function usePlaceSuggestions(query: string): PlaceSuggestions {
 	const result = useQuery({
 		queryKey: ["places", "suggest", settled],
 		queryFn: ({ signal }) =>
-			getJson<PlaceSuggestResponse>(
-				`/api/places/suggest?q=${encodeURIComponent(settled)}`,
-				{ signal },
+			unwrap(
+				api.GET("/api/places/suggest", {
+					params: { query: { q: settled } },
+					signal,
+				}),
 			),
 		enabled,
 		placeholderData: keepPreviousData,

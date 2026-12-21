@@ -8,7 +8,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { Place, PlaceSuggestion } from "@/api/types.pending";
+import type { Place, PlaceSuggestion } from "@/api/types";
 import {
 	type PlaceSuggestions,
 	usePlaceSuggestions,

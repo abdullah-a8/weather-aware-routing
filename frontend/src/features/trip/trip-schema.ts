@@ -1,9 +1,5 @@
 import { z } from "zod";
-import type {
-	CreatePlanRequest,
-	Place,
-	SamplingIntervalMi,
-} from "@/api/types.pending";
+import type { CreatePlanRequest, Place, SamplingIntervalMi } from "@/api/types";
 import { formatPounds } from "@/lib/format";
 import { nextFullHour, parseDepartureTime } from "./departure-time";
 
@@ -126,5 +122,5 @@ export type TripSchema = ReturnType<typeof createTripSchema>;
 export type ValidTrip = z.output<TripSchema>;
 
 export function toCreatePlanRequest(trip: ValidTrip): CreatePlanRequest {
-	return { ...trip, scenario: null };
+	return trip;
 }

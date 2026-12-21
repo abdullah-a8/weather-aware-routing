@@ -24,10 +24,292 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest
+         * @description US towns and addresses matching `q`. Under three characters (after trimming) the
+         *     answer is empty and nothing is looked up. 60 searches a minute per client.
+         */
+        get: operations["plans_api_places_suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create
+         * @description Evaluate a Trip against live HERE routes and Open-Meteo forecasts and save the Plan.
+         *
+         *     422 `validation_error` names the field to fix; 422 `no_route_found`; 429 `rate_limited`
+         *     (10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A
+         *     forecast outage still answers 201, with Unknown Checkpoints and `forecast_status`.
+         */
+        post: operations["plans_api_plans_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan
+         * @description A saved Plan. Plans never change, so the response may be cached indefinitely.
+         */
+        get: operations["plans_api_plans_get_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{plan_id}/corridor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Corridor
+         * @description Corridor weather and Risk Levels for Forecast Hours 0-48, one column per variable.
+         */
+        get: operations["plans_api_plans_get_corridor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{plan_id}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rerun
+         * @description A new Plan for the same Trip with the latest forecasts.
+         *
+         *     409 `scenario_plan_rerun` for a Scenario Plan, whose forecast is a recording.
+         */
+        post: operations["plans_api_plans_rerun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scenarios
+         * @description Every Scenario with the Trip it replays.
+         */
+        get: operations["plans_api_scenarios_scenarios"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scenarios/{slug}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Scenario
+         * @description A Plan of the Scenario's own Trip, Routes and recorded forecasts, labelled as such.
+         */
+        post: operations["plans_api_scenarios_create_from_scenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CheckpointOut */
+        CheckpointOut: {
+            /** Coverage Mi */
+            coverage_mi: number;
+            /**
+             * Eta Utc
+             * Format: date-time
+             */
+            eta_utc: string;
+            governing_factor: components["schemas"]["RiskFactor"] | null;
+            /** Gust Mph */
+            gust_mph: number | null;
+            /** Index */
+            index: number;
+            /** Lat */
+            lat: number;
+            /** @description Per Risk Factor; null when Unknown. */
+            levels: components["schemas"]["FactorLevels"] | null;
+            /** Lng */
+            lng: number;
+            /** Mile */
+            mile: number;
+            /** Rain In Per H */
+            rain_in_per_h: number | null;
+            risk_level: components["schemas"]["RiskStatus"];
+            /** Snow In Per H */
+            snow_in_per_h: number | null;
+            /** Temperature F */
+            temperature_f: number | null;
+            /**
+             * Time Zone
+             * @description IANA zone at the Checkpoint, for showing the ETA.
+             */
+            time_zone: string;
+            /**
+             * Weather Code
+             * @description WMO weather code.
+             */
+            weather_code: number | null;
+            /**
+             * Wind Mph
+             * @description Sustained 10 m wind; null when Unknown.
+             */
+            wind_mph: number | null;
+        };
+        Column: (number | null)[];
+        /**
+         * ComparisonOut
+         * @description Why the recommended Route ranks ahead of ``route_id``: the first criterion on which
+         *     they differ and both values (miles, Average Risk, or Trip Time in seconds), as compared:
+         *     miles to 0.1, Average Risk to 0.01. All null when they tie on everything.
+         */
+        ComparisonOut: {
+            criterion: components["schemas"]["Criterion"] | null;
+            /** Other Value */
+            other_value: number | null;
+            /** Recommended Value */
+            recommended_value: number | null;
+            /** Route Id */
+            route_id: string;
+        };
+        /**
+         * CorridorCellOut
+         * @description One Corridor grid point; every list has one value per Forecast Hour (null: Unknown).
+         */
+        CorridorCellOut: {
+            gust_mph: components["schemas"]["Column"];
+            /** Lat */
+            lat: number;
+            /**
+             * Level
+             * @description Risk Level for the Plan's load: 0 Low, 1 Moderate, 2 High, 3 Severe, 4 No Travel; null when Unknown.
+             */
+            level: (components["schemas"]["Level"] | null)[];
+            /** Lng */
+            lng: number;
+            rain_in_per_h: components["schemas"]["Column"];
+            snow_in_per_h: components["schemas"]["Column"];
+            wind_mph: components["schemas"]["Column"];
+        };
+        /** CorridorOut */
+        CorridorOut: {
+            /** Cells */
+            cells: components["schemas"]["CorridorCellOut"][];
+            /**
+             * Departure Utc
+             * Format: date-time
+             */
+            departure_utc: string;
+            /**
+             * Forecast Hours
+             * @description Hours after the Departure Time: 0...48.
+             */
+            forecast_hours: number[];
+            /** Plan Id */
+            plan_id: string;
+            /**
+             * Step Deg
+             * @description Grid spacing of the points, in degrees.
+             */
+            step_deg: number;
+        };
+        /**
+         * Criterion
+         * @description Ranking criteria, declared in the order they are compared.
+         * @enum {string}
+         */
+        Criterion: "no_travel_miles" | "severe_miles" | "high_miles" | "average_risk" | "trip_time";
+        /**
+         * ErrorCode
+         * @enum {string}
+         */
+        ErrorCode: "validation_error" | "bad_request" | "not_found" | "scenario_plan_rerun" | "rate_limited" | "no_route_found" | "routing_unavailable" | "place_search_unavailable" | "forecast_busy" | "internal_error";
+        /** ErrorOut */
+        ErrorOut: {
+            code: components["schemas"]["ErrorCode"];
+            /** Field */
+            field?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** FactorLevels */
+        FactorLevels: {
+            rain: components["schemas"]["RiskLevelName"];
+            snow: components["schemas"]["RiskLevelName"];
+            /** @description After the Load Rules. */
+            wind: components["schemas"]["RiskLevelName"];
+        };
+        /**
+         * ForecastStatus
+         * @description Whether every forecast the Plan needed could be fetched (``partial``/``unavailable``
+         *     mean some or all Checkpoints are Unknown because of a forecast outage).
+         * @enum {string}
+         */
+        ForecastStatus: "complete" | "partial" | "unavailable";
         /** HealthOut */
         HealthOut: {
             /** Database */
@@ -37,6 +319,291 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "degraded";
+        };
+        Level: number;
+        /**
+         * @description Naive wall-clock time at the Origin, YYYY-MM-DDTHH:MM.
+         * @example 2026-12-22T08:00
+         */
+        LocalMinute: string;
+        /**
+         * PlaceIn
+         * @description A picked place. Coordinates must be plausibly in the US (incl. Alaska and Hawaii).
+         */
+        PlaceIn: {
+            /** Label */
+            label: string;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Label */
+            label: string;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
+        /** PlanIn */
+        PlanIn: {
+            departure_time: components["schemas"]["LocalMinute"];
+            destination: components["schemas"]["PlaceIn"];
+            /**
+             * Hours Of Service
+             * @default true
+             */
+            hours_of_service: boolean;
+            /** Load Weight Lb */
+            load_weight_lb: number;
+            origin: components["schemas"]["PlaceIn"];
+            /** @default 25 */
+            sampling_interval_mi: components["schemas"]["SamplingIntervalMi"];
+            /**
+             * Tare Weight Lb
+             * @default 35000
+             */
+            tare_weight_lb: number;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the Plan was built: its forecast time.
+             */
+            created_at: string;
+            forecast_status: components["schemas"]["ForecastStatus"];
+            /** Id */
+            id: string;
+            /** No Safe Route */
+            no_safe_route: boolean;
+            recommendation: components["schemas"]["RecommendationOut"];
+            /** Routes */
+            routes: components["schemas"]["RouteOut"][];
+            scenario: components["schemas"]["ScenarioLabel"] | null;
+            trip: components["schemas"]["TripOut"];
+        };
+        /** RecommendationOut */
+        RecommendationOut: {
+            /** Comparisons */
+            comparisons: components["schemas"]["ComparisonOut"][];
+            /** @description What separated the recommended Route from the runner-up. */
+            deciding_criterion: components["schemas"]["Criterion"] | null;
+            /** Ranking */
+            ranking: string[];
+            /** Route Id */
+            route_id: string;
+        };
+        /**
+         * RestStopKind
+         * @enum {string}
+         */
+        RestStopKind: "break" | "rest";
+        /** RestStopOut */
+        RestStopOut: {
+            /** Duration S */
+            duration_s: number;
+            kind: components["schemas"]["RestStopKind"];
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /** Mile */
+            mile: number;
+            /**
+             * Start Utc
+             * Format: date-time
+             */
+            start_utc: string;
+            /** Time Zone */
+            time_zone: string;
+        };
+        /**
+         * RiskFactor
+         * @description A weather measure classified on its own, declared in Governing Factor tie-break order.
+         * @enum {string}
+         */
+        RiskFactor: "wind" | "snow" | "rain";
+        /**
+         * RiskLevelName
+         * @description A Risk Level of one Risk Factor.
+         * @enum {string}
+         */
+        RiskLevelName: "low" | "moderate" | "high" | "severe" | "no_travel";
+        /**
+         * RiskStatus
+         * @description A Checkpoint's Risk Level, or ``unknown`` when it has no usable forecast.
+         * @enum {string}
+         */
+        RiskStatus: "low" | "moderate" | "high" | "severe" | "no_travel" | "unknown";
+        /** RouteOut */
+        RouteOut: {
+            /** Arrival Time Zone */
+            arrival_time_zone: string;
+            /**
+             * Arrival Utc
+             * Format: date-time
+             */
+            arrival_utc: string;
+            /** Checkpoints */
+            checkpoints: components["schemas"]["CheckpointOut"][];
+            /** Distance Mi */
+            distance_mi: number;
+            /** Drive S */
+            drive_s: number;
+            /**
+             * Geometry
+             * @description Simplified line as GeoJSON-ordered [lng, lat] pairs.
+             */
+            geometry: [
+                number,
+                number
+            ][];
+            /** Id */
+            id: string;
+            /** Is Detour */
+            is_detour: boolean;
+            /** Label */
+            label: string;
+            /** Rest Stops */
+            rest_stops: components["schemas"]["RestStopOut"][];
+            summary: components["schemas"]["RouteSummaryOut"];
+            /**
+             * Trip S
+             * @description Drive Time plus Rest Stops.
+             */
+            trip_s: number;
+        };
+        /** RouteSummaryOut */
+        RouteSummaryOut: {
+            /**
+             * Average Risk
+             * @description Low 0 ... No Travel 4; null if all Unknown.
+             */
+            average_risk: number | null;
+            /** High Mi */
+            high_mi: number;
+            /** Low Mi */
+            low_mi: number;
+            /** Moderate Mi */
+            moderate_mi: number;
+            /** No Travel Mi */
+            no_travel_mi: number;
+            /** Severe Mi */
+            severe_mi: number;
+            /** Unknown Mi */
+            unknown_mi: number;
+        };
+        /** @enum {integer} */
+        SamplingIntervalMi: 10 | 25 | 50;
+        /** ScenarioLabel */
+        ScenarioLabel: {
+            /**
+             * Forecast Date
+             * Format: date
+             * @description The day the replayed forecast was recorded for.
+             */
+            forecast_date: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+        };
+        /** ScenarioOut */
+        ScenarioOut: {
+            /** Description */
+            description: string;
+            /**
+             * Forecast Date
+             * Format: date
+             */
+            forecast_date: string;
+            /** Forecast Source */
+            forecast_source: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            trip: components["schemas"]["ScenarioTripOut"];
+        };
+        /** ScenarioPlanIn */
+        ScenarioPlanIn: {
+            /**
+             * Hours Of Service
+             * @default true
+             */
+            hours_of_service: boolean;
+            /** @default 25 */
+            sampling_interval_mi: components["schemas"]["SamplingIntervalMi"];
+        };
+        /** ScenarioTripOut */
+        ScenarioTripOut: {
+            /**
+             * Departure Time
+             * @description Origin-local 'YYYY-MM-DDTHH:MM'.
+             */
+            departure_time: string;
+            destination: components["schemas"]["PlaceOut"];
+            /** Load Weight Lb */
+            load_weight_lb: number;
+            origin: components["schemas"]["PlaceOut"];
+            /** Origin Time Zone */
+            origin_time_zone: string;
+            /** Tare Weight Lb */
+            tare_weight_lb: number;
+        };
+        /** SuggestQuery */
+        SuggestQuery: {
+            /** Q */
+            q: string;
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
+        /** SuggestionsOut */
+        SuggestionsOut: {
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestionOut"][];
+        };
+        /** TripOut */
+        TripOut: {
+            /**
+             * Departure Time
+             * @description As entered: Origin-local 'YYYY-MM-DDTHH:MM'.
+             */
+            departure_time: string;
+            /**
+             * Departure Utc
+             * Format: date-time
+             */
+            departure_utc: string;
+            destination: components["schemas"]["PlaceOut"];
+            /** Gross Weight Lb */
+            gross_weight_lb: number;
+            /** Hours Of Service */
+            hours_of_service: boolean;
+            /** Load Weight Lb */
+            load_weight_lb: number;
+            origin: components["schemas"]["PlaceOut"];
+            /**
+             * Origin Time Zone
+             * @description IANA zone of the Origin, e.g. America/Denver.
+             */
+            origin_time_zone: string;
+            sampling_interval_mi: components["schemas"]["SamplingIntervalMi"];
+            /** Tare Weight Lb */
+            tare_weight_lb: number;
         };
     };
     responses: never;
@@ -72,6 +639,326 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    plans_api_places_suggest: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionsOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    plans_api_plans_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    plans_api_plans_get_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    plans_api_plans_get_corridor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorridorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    plans_api_plans_rerun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    plans_api_scenarios_scenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioOut"][];
+                };
+            };
+        };
+    };
+    plans_api_scenarios_create_from_scenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ScenarioPlanIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

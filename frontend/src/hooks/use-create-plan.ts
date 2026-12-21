@@ -1,27 +1,59 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { postJson } from "@/api/http";
-import type {
-	CreatePlanRequest,
-	CreatePlanResponse,
-} from "@/api/types.pending";
-
-/** Cache key for one Plan; the Plan view should read from the same key. */
-export function planQueryKey(planId: string) {
-	return ["plans", planId] as const;
-}
+import { api } from "@/api/client";
+import { unwrap } from "@/api/http";
+import { asPlan, planQueryKey } from "@/api/queries";
+import type { CreatePlanRequest, Plan, ScenarioPlanRequest } from "@/api/types";
 
 /**
- * `POST /api/plans`. The created Plan is seeded into the query cache so the
- * Plan view can render without fetching it again.
+ * Every way of creating a Plan seeds the query cache with it, so the Plan
+ * view renders straight away instead of fetching it again.
  */
-export function useCreatePlan() {
+function useSeedingMutation<TVariables>(
+	key: string,
+	create: (variables: TVariables) => Promise<Plan>,
+) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationKey: ["plans", "create"],
-		mutationFn: (request: CreatePlanRequest) =>
-			postJson<CreatePlanResponse>("/api/plans", request),
+		mutationKey: ["plans", key],
+		mutationFn: create,
 		onSuccess: (plan) => {
 			queryClient.setQueryData(planQueryKey(plan.id), plan);
 		},
 	});
+}
+
+/** `POST /api/plans`: a live Plan for a Trip. */
+export function useCreatePlan() {
+	return useSeedingMutation("create", (request: CreatePlanRequest) =>
+		asPlan(unwrap(api.POST("/api/plans", { body: request }))),
+	);
+}
+
+/** `POST /api/scenarios/{slug}/plans`: a Plan replaying a recorded storm. */
+export function useCreateScenarioPlan() {
+	return useSeedingMutation(
+		"scenario",
+		({ slug, ...body }: ScenarioPlanRequest & { slug: string }) =>
+			asPlan(
+				unwrap(
+					api.POST("/api/scenarios/{slug}/plans", {
+						params: { path: { slug } },
+						body,
+					}),
+				),
+			),
+	);
+}
+
+/** `POST /api/plans/{id}/rerun`: the same Trip with the latest forecasts. */
+export function useRerunPlan() {
+	return useSeedingMutation("rerun", (planId: string) =>
+		asPlan(
+			unwrap(
+				api.POST("/api/plans/{plan_id}/rerun", {
+					params: { path: { plan_id: planId } },
+				}),
+			),
+		),
+	);
 }

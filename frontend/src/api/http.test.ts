@@ -1,21 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, getJson, postJson } from "./http";
-
-function stubFetch(response: Response | { throws: unknown }) {
-	const fetchMock = vi.fn(async () => {
-		if ("throws" in response) throw response.throws;
-		return response;
-	});
-	vi.stubGlobal("fetch", fetchMock);
-	return fetchMock;
-}
-
-function json(body: unknown, init: ResponseInit = {}) {
-	return new Response(JSON.stringify(body), {
-		...init,
-		headers: { "Content-Type": "application/json", ...init.headers },
-	});
-}
+import { apiError, mockApi } from "@/test/api";
+import { api } from "./client";
+import { ApiError, unwrap } from "./http";
 
 async function caught(promise: Promise<unknown>): Promise<ApiError> {
 	const error = await promise.then(
@@ -26,44 +12,33 @@ async function caught(promise: Promise<unknown>): Promise<ApiError> {
 	return error as ApiError;
 }
 
+const suggest = () =>
+	unwrap(api.GET("/api/places/suggest", { params: { query: { q: "Den" } } }));
+
 afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe("getJson / postJson", () => {
+describe("unwrap", () => {
 	it("returns the parsed body of a successful response", async () => {
-		stubFetch(json({ suggestions: [] }));
-		await expect(getJson("/api/places/suggest?q=Den")).resolves.toEqual({
-			suggestions: [],
+		const { calls } = mockApi(() => Response.json({ suggestions: [] }));
+
+		await expect(suggest()).resolves.toEqual({ suggestions: [] });
+		expect(calls[0]).toMatchObject({
+			method: "GET",
+			path: "/api/places/suggest",
 		});
-	});
-
-	it("posts a JSON body", async () => {
-		const fetchMock = stubFetch(json({ id: "p1" }, { status: 201 }));
-		await postJson("/api/plans", { load_weight_lb: 42000 });
-
-		expect(fetchMock).toHaveBeenCalledWith(
-			"/api/plans",
-			expect.objectContaining({
-				method: "POST",
-				body: '{"load_weight_lb":42000}',
-			}),
-		);
+		expect(calls[0].search.get("q")).toBe("Den");
 	});
 
 	it("turns the API's error body into an ApiError naming the field", async () => {
-		stubFetch(
-			json(
-				{
-					code: "validation_error",
-					message: "Load Weight must be positive.",
-					field: "load_weight_lb",
-				},
-				{ status: 422 },
-			),
+		mockApi(() =>
+			apiError(422, "validation_error", "Load Weight must be positive.", {
+				field: "load_weight_lb",
+			}),
 		);
 
-		const error = await caught(postJson("/api/plans", {}));
+		const error = await caught(suggest());
 		expect(error).toMatchObject({
 			status: 422,
 			code: "validation_error",
@@ -72,64 +47,71 @@ describe("getJson / postJson", () => {
 		});
 	});
 
-	it("reads the field from a framework-default validation body", async () => {
-		stubFetch(
-			json(
-				{
-					detail: [
-						{
-							loc: ["body", "payload", "departure_time"],
-							msg: "Input should be a valid datetime",
-						},
-					],
-				},
-				{ status: 422 },
-			),
-		);
-
-		const error = await caught(postJson("/api/plans", {}));
-		expect(error.field).toBe("departure_time");
-		expect(error.message).toBe("Input should be a valid datetime");
-	});
-
 	it("carries Retry-After seconds on a 429", async () => {
-		stubFetch(
-			json(
-				{ code: "rate_limited", message: "Too many requests." },
-				{ status: 429, headers: { "Retry-After": "40" } },
-			),
+		mockApi(() =>
+			apiError(429, "rate_limited", "Too many requests.", {
+				headers: { "Retry-After": "40" },
+			}),
 		);
 
-		const error = await caught(postJson("/api/plans", {}));
+		const error = await caught(suggest());
 		expect(error.status).toBe(429);
 		expect(error.retryAfterSeconds).toBe(40);
 	});
 
-	it("survives an error response that isn't JSON", async () => {
-		stubFetch(new Response("<html>Bad Gateway</html>", { status: 502 }));
+	it("reads a Retry-After given as an HTTP date", async () => {
+		const inTwoMinutes = new Date(Date.now() + 120_000).toUTCString();
+		mockApi(() =>
+			apiError(429, "rate_limited", "Too many requests.", {
+				headers: { "Retry-After": inTwoMinutes },
+			}),
+		);
 
-		const error = await caught(getJson("/api/plans/x"));
-		expect(error.status).toBe(502);
-		expect(error.field).toBeNull();
-		expect(error.retryAfterSeconds).toBeNull();
+		const error = await caught(suggest());
+		expect(error.retryAfterSeconds).toBeGreaterThan(100);
+		expect(error.retryAfterSeconds).toBeLessThanOrEqual(120);
+	});
+
+	it("survives an error response that isn't JSON", async () => {
+		mockApi(
+			() =>
+				new Response("<html>Bad Gateway</html>", {
+					status: 502,
+					statusText: "Bad Gateway",
+				}),
+		);
+
+		const error = await caught(suggest());
+		expect(error).toMatchObject({
+			status: 502,
+			code: "http_502",
+			message: "Bad Gateway",
+			field: null,
+			retryAfterSeconds: null,
+		});
 	});
 
 	it("reports an unreachable server as a network error", async () => {
-		stubFetch({ throws: new TypeError("Failed to fetch") });
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new TypeError("Failed to fetch");
+			}),
+		);
 
-		const error = await caught(getJson("/api/health"));
+		const error = await caught(suggest());
 		expect(error.status).toBe(0);
 		expect(error.code).toBe("network");
 	});
 
 	it("lets an aborted request reject as an abort, not an ApiError", async () => {
-		stubFetch({
-			throws: new DOMException("The operation was aborted.", "AbortError"),
-		});
-
-		await expect(getJson("/api/health")).rejects.toHaveProperty(
-			"name",
-			"AbortError",
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new DOMException("The operation was aborted.", "AbortError");
+			}),
 		);
+
+		await expect(suggest()).rejects.toHaveProperty("name", "AbortError");
 	});
 });

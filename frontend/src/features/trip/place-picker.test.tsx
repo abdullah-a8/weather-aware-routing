@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Place } from "@/api/types.pending";
+import type { Place } from "@/api/types";
 import { PlacePicker } from "./place-picker";
 
 const DENVER = {
@@ -22,8 +22,8 @@ const DENTON = {
 let fetchMock: ReturnType<typeof vi.fn>;
 
 function respondWith(handler: (q: string) => Response) {
-	fetchMock = vi.fn(async (input: string) => {
-		const q = new URL(input, "http://localhost").searchParams.get("q") ?? "";
+	fetchMock = vi.fn(async (request: Request) => {
+		const q = new URL(request.url).searchParams.get("q") ?? "";
 		return handler(q);
 	});
 	vi.stubGlobal("fetch", fetchMock);
@@ -90,7 +90,8 @@ describe("PlacePicker", () => {
 			await screen.findByRole("option", { name: /Denver, CO/ }),
 		).toBeInTheDocument();
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(fetchMock.mock.calls[0][0]).toBe("/api/places/suggest?q=Denv");
+		const url = new URL(fetchMock.mock.calls[0][0].url);
+		expect(url.pathname + url.search).toBe("/api/places/suggest?q=Denv");
 	});
 
 	it("stores the chosen place's label and coordinates", async () => {

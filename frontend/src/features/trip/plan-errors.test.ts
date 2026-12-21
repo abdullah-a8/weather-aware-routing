@@ -43,7 +43,7 @@ describe("describePlanError", () => {
 					status: 400,
 					code: "no_route",
 					message: "No truck route connects these places.",
-					field: "scenario",
+					field: "route",
 				}),
 			),
 		).toEqual({

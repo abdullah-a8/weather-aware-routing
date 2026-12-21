@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routeTree } from "./routeTree.gen";
+import { mockApi } from "./test/api";
 
 // MapLibre needs WebGL, which jsdom lacks: stand the map in with plain markup.
 vi.mock("@/components/ui/map", () => ({
@@ -28,13 +29,11 @@ vi.mock("./devtools", () => ({ default: () => null }));
 type Handler = (body: unknown) => Response | Promise<Response>;
 
 function renderPlanner(onPlan: Handler) {
-	const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
-		if (input === "/api/plans" && init?.method === "POST") {
-			return onPlan(JSON.parse(String(init.body)));
-		}
+	const { fetchMock } = mockApi(({ method, path, body }) => {
+		if (path === "/api/plans" && method === "POST") return onPlan(body);
+		if (path === "/api/scenarios") return Response.json([]);
 		return Response.json({ suggestions: [] });
 	});
-	vi.stubGlobal("fetch", fetchMock);
 
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
@@ -96,7 +95,6 @@ describe("Planner", () => {
 			origin: { label: "Denver, CO" },
 			destination: { label: "Salt Lake City, UT" },
 			load_weight_lb: 42_000,
-			scenario: null,
 		});
 	});
 

@@ -1,4 +1,4 @@
-import type { Place } from "@/api/types.pending";
+import type { Place } from "@/api/types";
 
 export type SampleTrip = {
 	id: string;

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import type { CreatePlanRequest, Place } from "@/api/types.pending";
+import type { CreatePlanRequest, Place } from "@/api/types";
 import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
 import { PlanErrorAlert } from "@/features/trip/plan-error-alert";

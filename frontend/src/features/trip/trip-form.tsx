@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowDownUpIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Control, Controller, useForm, useWatch } from "react-hook-form";
-import type { CreatePlanRequest, Place } from "@/api/types.pending";
+import type { CreatePlanRequest, Place } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import {
 	Field,

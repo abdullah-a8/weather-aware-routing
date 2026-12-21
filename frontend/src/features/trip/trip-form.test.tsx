@@ -67,7 +67,6 @@ describe("TripForm", () => {
 			tare_weight_lb: 35_000,
 			sampling_interval_mi: 25,
 			hours_of_service: true,
-			scenario: null,
 		});
 	});
 

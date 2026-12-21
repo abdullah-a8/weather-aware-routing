@@ -3,8 +3,15 @@
 import type * as MapLibreGL from "maplibre-gl";
 import type { MarkerOptions, PopupOptions } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import {
+	Cancel01Icon,
+	FullScreenIcon,
+	Gps01Icon,
+	Loading03Icon,
+	MinusSignIcon,
+	PlusSignIcon,
+} from "@hugeicons/core-free-icons";
 import type * as GeoJSON from "geojson";
-import { Loader2, Locate, Maximize, Minus, Plus, X } from "lucide-react";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import {
 	createContext,
@@ -21,6 +28,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { Icon } from "@/components/icon";
 import { cn } from "@/lib/utils";
 
 type MapLibreModule = typeof MapLibreGL;
@@ -680,7 +688,7 @@ function PopupCloseButton({ onClick }: { onClick: () => void }) {
 			aria-label="Close popup"
 			className="focus-visible:ring-ring hover:bg-muted text-foreground absolute top-1 right-1 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
 		>
-			<X className="size-3.5" />
+			<Icon icon={Cancel01Icon} />
 		</button>
 	);
 }
@@ -994,10 +1002,10 @@ function MapControls({
 			{showZoom && (
 				<ControlGroup>
 					<ControlButton onClick={handleZoomIn} label="Zoom in">
-						<Plus className="size-4" />
+						<Icon icon={PlusSignIcon} />
 					</ControlButton>
 					<ControlButton onClick={handleZoomOut} label="Zoom out">
-						<Minus className="size-4" />
+						<Icon icon={MinusSignIcon} />
 					</ControlButton>
 				</ControlGroup>
 			)}
@@ -1014,9 +1022,9 @@ function MapControls({
 						disabled={waitingForLocation}
 					>
 						{waitingForLocation ? (
-							<Loader2 className="size-4 animate-spin" />
+							<Icon icon={Loading03Icon} className="animate-spin" />
 						) : (
-							<Locate className="size-4" />
+							<Icon icon={Gps01Icon} />
 						)}
 					</ControlButton>
 				</ControlGroup>
@@ -1024,7 +1032,7 @@ function MapControls({
 			{showFullscreen && (
 				<ControlGroup>
 					<ControlButton onClick={handleFullscreen} label="Toggle fullscreen">
-						<Maximize className="size-4" />
+						<Icon icon={FullScreenIcon} />
 					</ControlButton>
 				</ControlGroup>
 			)}

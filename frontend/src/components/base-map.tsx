@@ -1,5 +1,6 @@
-import { MapIcon } from "lucide-react";
+import { MapsIcon } from "@hugeicons/core-free-icons";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icon";
 import { MapControls, Map as MapView, useMap } from "@/components/ui/map";
 import {
 	BASEMAP_TIMEOUT_MS,
@@ -140,7 +141,7 @@ class MapErrorBoundary extends Component<
 		if (!this.state.failed) return this.props.children;
 		return (
 			<div className="flex size-full flex-col items-center justify-center gap-2 bg-muted p-6 text-center text-muted-foreground">
-				<MapIcon className="size-6" aria-hidden="true" />
+				<Icon icon={MapsIcon} size={20} />
 				<p className="font-medium text-foreground">The map can't be shown</p>
 				<p className="max-w-xs">
 					This browser can't draw WebGL maps. You can still plan a trip; turn on

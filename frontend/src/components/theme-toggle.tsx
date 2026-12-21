@@ -1,4 +1,5 @@
-import { MoonIcon, SunIcon } from "lucide-react";
+import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { useAppTheme } from "./theme-provider";
 
@@ -14,7 +15,7 @@ export function ThemeToggle() {
 			title={`Switch to ${next} theme`}
 			onClick={() => setTheme(next)}
 		>
-			{theme === "dark" ? <SunIcon /> : <MoonIcon />}
+			<Icon icon={theme === "dark" ? Sun03Icon : Moon02Icon} />
 		</Button>
 	);
 }

@@ -1,3 +1,6 @@
+import type { RiskFactor } from "@/api/types";
+import { bandLevel } from "./thresholds";
+
 const pounds = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** 42000 → "42,000". */
@@ -48,14 +51,36 @@ export function formatDuration(seconds: number): string {
 
 const MISSING = "—";
 
-/** Wind or gust: "51 mph". */
+/** A gust (not a Risk Factor): "51 mph". */
 export function formatSpeed(mph: number | null): string {
 	return mph === null ? MISSING : `${Math.round(mph)} mph`;
 }
 
-/** Rain or snow rate: "0.72 in/hr". */
-export function formatRate(inchesPerHour: number | null): string {
-	return inchesPerHour === null ? MISSING : `${inchesPerHour.toFixed(2)} in/hr`;
+const FACTOR_FORMAT: Record<RiskFactor, { digits: number; unit: string }> = {
+	wind: { digits: 0, unit: "mph" },
+	rain: { digits: 2, unit: "in/hr" },
+	snow: { digits: 2, unit: "in/hr" },
+};
+const MAX_EXTRA_DIGITS = 4;
+
+/**
+ * A Risk Factor value as the driver reads it: wind in whole mph ("51 mph"),
+ * rain and snow to the hundredth ("0.72 in/hr"). Where that rounding would
+ * carry the value across a Risk Level edge (34.6 mph, Moderate, would read
+ * "35 mph", High), it keeps the digits that show which side it is on.
+ */
+export function formatFactorValue(
+	factor: RiskFactor,
+	value: number | null,
+): string {
+	if (value === null) return MISSING;
+	const { digits, unit } = FACTOR_FORMAT[factor];
+	const band = bandLevel(factor, value);
+	for (let d = digits; d <= digits + MAX_EXTRA_DIGITS; d++) {
+		const text = value.toFixed(d);
+		if (bandLevel(factor, Number(text)) === band) return `${text} ${unit}`;
+	}
+	return `${value} ${unit}`;
 }
 
 /** "46°F", with a true minus sign below zero. */

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
 	formatCalendarDate,
 	formatDuration,
+	formatFactorValue,
 	formatMiles,
 	formatPounds,
-	formatRate,
 	formatSpeed,
 	formatTemperature,
 } from "./format";
@@ -52,15 +52,40 @@ describe("formatDuration", () => {
 });
 
 describe("weather values", () => {
-	it("rounds wind to whole mph", () => {
+	it("rounds gusts to whole mph", () => {
 		expect(formatSpeed(51.3)).toBe("51 mph");
 		expect(formatSpeed(null)).toBe("—");
 	});
 
-	it("shows rain and snow rates to the hundredth, the precision of the thresholds", () => {
-		expect(formatRate(0.724)).toBe("0.72 in/hr");
-		expect(formatRate(0)).toBe("0.00 in/hr");
-		expect(formatRate(null)).toBe("—");
+	it("rounds wind to whole mph and rain and snow to the hundredth", () => {
+		expect(formatFactorValue("wind", 51.3)).toBe("51 mph");
+		expect(formatFactorValue("wind", 33.6)).toBe("34 mph");
+		expect(formatFactorValue("rain", 0.724)).toBe("0.72 in/hr");
+		expect(formatFactorValue("snow", 1.2)).toBe("1.20 in/hr");
+		expect(formatFactorValue("rain", 0)).toBe("0.00 in/hr");
+		expect(formatFactorValue("snow", null)).toBe("—");
+	});
+
+	it.each([
+		// Rounded as usual these would read a level higher than they are.
+		["wind", 34.6, "34.6 mph"], // Moderate, not "35 mph" High
+		["wind", 44.5, "44.5 mph"],
+		["wind", 54.96, "54.96 mph"], // Severe, not "55.0 mph" No Travel
+		["rain", 0.0996, "0.0996 in/hr"], // Low, not "0.10" Moderate
+		["rain", 0.249, "0.249 in/hr"],
+		["snow", 0.4999, "0.4999 in/hr"],
+		// Exactly the top edge is Severe; a hair over it is No Travel.
+		["rain", 1.004, "1.004 in/hr"],
+		["snow", 3.004, "3.004 in/hr"],
+	] as const)("never shows %s %s across a Risk Level edge: %s", (factor, value, text) => {
+		expect(formatFactorValue(factor, value)).toBe(text);
+	});
+
+	it("shows values at an edge as the edge, which is in the higher level", () => {
+		expect(formatFactorValue("wind", 35)).toBe("35 mph");
+		expect(formatFactorValue("wind", 35.4)).toBe("35 mph");
+		expect(formatFactorValue("rain", 1)).toBe("1.00 in/hr");
+		expect(formatFactorValue("snow", 0.5)).toBe("0.50 in/hr");
 	});
 
 	it("shows temperature in whole °F", () => {

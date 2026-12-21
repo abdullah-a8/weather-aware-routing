@@ -1,7 +1,7 @@
 import type { Checkpoint } from "@/api/types";
 import {
+	formatFactorValue,
 	formatMileCount,
-	formatRate,
 	formatSpeed,
 	formatTemperature,
 } from "@/lib/format";
@@ -56,10 +56,10 @@ export function CheckpointWeather({
 }) {
 	if (checkpoint.risk_level === "unknown") return null;
 	const values = [
-		["Wind", formatSpeed(checkpoint.wind_mph)],
+		["Wind", formatFactorValue("wind", checkpoint.wind_mph)],
 		["Gust", formatSpeed(checkpoint.gust_mph)],
-		["Rain", formatRate(checkpoint.rain_in_per_h)],
-		["Snow", formatRate(checkpoint.snow_in_per_h)],
+		["Rain", formatFactorValue("rain", checkpoint.rain_in_per_h)],
+		["Snow", formatFactorValue("snow", checkpoint.snow_in_per_h)],
 		["Temp", formatTemperature(checkpoint.temperature_f)],
 	] as const;
 	return (

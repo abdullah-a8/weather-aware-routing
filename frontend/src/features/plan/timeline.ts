@@ -1,4 +1,5 @@
 import type { Checkpoint, RestStop, Route } from "@/api/types";
+import { formatFactorValue } from "@/lib/format";
 import { RISK_LEVELS } from "@/lib/risk";
 import { windBandLevel } from "@/lib/thresholds";
 import { formatZonedDay, zonedDayKey } from "@/lib/time";
@@ -74,10 +75,10 @@ export function describeGoverningFactor(checkpoint: Checkpoint): string | null {
 		const raised =
 			RISK_LEVELS.indexOf(levels.wind) >
 			RISK_LEVELS.indexOf(windBandLevel(mph));
-		return `Wind ${Math.round(mph)} mph${raised ? " · load rule" : ""}`;
+		return `Wind ${formatFactorValue("wind", mph)}${raised ? " · load rule" : ""}`;
 	}
 	const rate =
 		factor === "rain" ? checkpoint.rain_in_per_h : checkpoint.snow_in_per_h;
 	const name = factor === "rain" ? "Rain" : "Snow";
-	return `${name} ${(rate ?? 0).toFixed(2)} in/hr`;
+	return `${name} ${formatFactorValue(factor, rate ?? 0)}`;
 }

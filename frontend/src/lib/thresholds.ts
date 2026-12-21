@@ -13,10 +13,20 @@ export const THRESHOLDS: Record<RiskFactor, readonly number[]> = {
 };
 
 /**
- * The Risk Level sustained wind has on its own, before the Load Rules: bands
- * are lower-edge inclusive, so 45 mph is Severe and 55 mph No Travel.
+ * The Risk Level a value has on its own, before the Load Rules. Bands are
+ * lower-edge inclusive (45 mph is Severe, 55 mph No Travel), except that rain
+ * and snow exactly at the top edge are still Severe: No Travel is "more than".
  */
-export function windBandLevel(mph: number): RiskLevel {
-	const band = THRESHOLDS.wind.filter((edge) => mph >= edge).length;
+export function bandLevel(factor: RiskFactor, value: number): RiskLevel {
+	const edges = THRESHOLDS[factor];
+	const top = edges.length - 1;
+	const band = edges.filter((edge, i) =>
+		factor !== "wind" && i === top ? value > edge : value >= edge,
+	).length;
 	return RISK_LEVELS[band];
+}
+
+/** The Risk Level sustained wind has on its own, before the Load Rules. */
+export function windBandLevel(mph: number): RiskLevel {
+	return bandLevel("wind", mph);
 }

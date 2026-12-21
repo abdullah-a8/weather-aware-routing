@@ -147,6 +147,23 @@ describe("describeGoverningFactor", () => {
 		);
 	});
 
+	it("never shows the value across the edge of the level it names", () => {
+		// 34.6 mph is Moderate; "35 mph" would read High.
+		expect(describeGoverningFactor(weather({ wind_mph: 34.6 }))).toBe(
+			"Wind 34.6 mph",
+		);
+		expect(
+			describeGoverningFactor(
+				weather({
+					risk_level: "low",
+					governing_factor: "rain",
+					rain_in_per_h: 0.0996,
+					levels: { wind: "low", rain: "low", snow: "low" },
+				}),
+			),
+		).toBe("Rain 0.0996 in/hr");
+	});
+
 	it("says when the Load Rules raised the wind level above its band", () => {
 		// 51 mph is Severe on its own; over 30,000 lb it is No Travel.
 		expect(

@@ -11,8 +11,10 @@ import { labelAnchors } from "../route-geometry";
 import { restStopName } from "../timeline";
 
 /**
- * Each Route's name, pinned where it runs apart from the others. The
- * Recommendation's label is a green guide sign; any label selects its Route.
+ * Each Route's name and Trip time, pinned where it runs apart from the
+ * others. The Recommendation's label is a green guide sign, the selected
+ * Route's is inverted, the others are translucent chips; any label selects
+ * its Route and opens its detail.
  */
 export function RouteLabels({
 	plan,
@@ -46,10 +48,17 @@ export function RouteLabels({
 								? "border-transparent bg-primary text-primary-foreground after:pointer-events-none after:absolute after:inset-[2px] after:rounded-[4px] after:border after:border-primary-foreground/70"
 								: selected
 									? "border-foreground/40 bg-foreground text-background"
-									: "bg-background/90 text-foreground hover:bg-background",
+									: "bg-background/80 text-foreground backdrop-blur-sm hover:bg-background",
 						)}
 					>
 						{routeName(route.label)}
+						{/* Spaced by the gap; the spaces keep the text readable copied. */}
+						<span aria-hidden="true" className="opacity-60">
+							{" · "}
+						</span>
+						<span className="font-medium tabular-nums">
+							{formatDuration(route.trip_s)}
+						</span>
 					</button>
 				</MarkerContent>
 			</MapMarker>

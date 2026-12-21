@@ -133,6 +133,23 @@ describe("Route detail", () => {
 		).toBeInTheDocument();
 	});
 
+	it("labels each Route on the map with its name and Trip time, the selected one pressed", async () => {
+		await openWyoming();
+
+		const label = (name: string) =>
+			screen.getByRole("button", { name: `${name}: select this Route` });
+		expect(label("via I-70 W, recommended")).toHaveTextContent(
+			"I-70 W · 9 h 22 min",
+		);
+		expect(label("via I-70 W, recommended")).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+		expect(label("via I-80 W")).toHaveTextContent("I-80 W · 8 h 42 min");
+		expect(label("via I-80 W")).toHaveAttribute("aria-pressed", "false");
+		expect(label("via US-40 W")).toHaveTextContent("US-40 W · 10 h 11 min");
+	});
+
 	it("opens at the top of the column", async () => {
 		const { user } = await openWyoming();
 		const column = screen

@@ -1,15 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-	within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { fillTrip, placeSuggestions } from "@/test/places";
 import { TripForm } from "./trip-form";
 
 function renderForm(props: Partial<ComponentProps<typeof TripForm>> = {}) {
@@ -31,11 +26,6 @@ const origin = () => screen.getByRole("combobox", { name: "Origin" });
 const destination = () => screen.getByRole("combobox", { name: "Destination" });
 const loadWeight = () => screen.getByRole("textbox", { name: "Load Weight" });
 const submit = () => screen.getByRole("button", { name: "Plan routes" });
-const sampleTrip = (name: RegExp) =>
-	within(screen.getByRole("group", { name: "Sample Trips" })).getByRole(
-		"button",
-		{ name },
-	);
 
 const browserZone = process.env.TZ;
 
@@ -54,7 +44,9 @@ beforeEach(() => {
 	browserAt("America/Denver", [2026, 12, 21, 12, 30]);
 	vi.stubGlobal(
 		"fetch",
-		vi.fn(async () => new Response('{"suggestions":[]}')),
+		vi.fn(async (request: Request) =>
+			placeSuggestions(new URL(request.url).searchParams.get("q") ?? ""),
+		),
 	);
 });
 
@@ -65,26 +57,20 @@ afterEach(() => {
 });
 
 describe("TripForm", () => {
-	it("fills the Trip from a Sample Trip", async () => {
-		const { user } = renderForm();
-
-		await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
-
-		expect(origin()).toHaveValue("Chicago, IL");
-		expect(destination()).toHaveValue("Dallas, TX");
-		expect(loadWeight()).toHaveValue("28,000");
-	});
-
-	it("submits the Trip as a plan request, departing at the next full hour", async () => {
+	it("submits the Trip as a plan request, departing tomorrow at 08:00 by default", async () => {
 		const { user, onSubmit } = renderForm();
 
-		await user.click(sampleTrip(/Denver, CO to Salt Lake City, UT/));
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "42000",
+		});
 		await user.click(submit());
 
 		expect(onSubmit).toHaveBeenCalledWith({
 			origin: { label: "Denver, CO", lat: 39.7392, lng: -104.9903 },
 			destination: { label: "Salt Lake City, UT", lat: 40.7608, lng: -111.891 },
-			departure_time: "2026-12-21T13:00",
+			departure_time: "2026-12-22T08:00",
 			load_weight_lb: 42_000,
 			tare_weight_lb: 35_000,
 			sampling_interval_mi: 25,
@@ -100,44 +86,6 @@ describe("TripForm", () => {
 			renderForm();
 
 			expect(departureTime()).toHaveValue("2026-12-22T08:00");
-		});
-
-		it("is the next full hour in Chicago for the Chicago Sample Trip from a Pacific browser", async () => {
-			browserAt("America/Los_Angeles", [2026, 12, 21, 10, 30]);
-			const { user } = renderForm();
-
-			await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
-
-			expect(departureTime()).toHaveValue("2026-12-21T13:00");
-		});
-
-		it("is the next full hour in Seattle for the Seattle Sample Trip from an Eastern browser", async () => {
-			browserAt("America/New_York", [2026, 12, 21, 12, 30]);
-			const { user } = renderForm();
-
-			await user.click(sampleTrip(/Seattle, WA to Billings, MT/));
-
-			expect(departureTime()).toHaveValue("2026-12-21T10:00");
-		});
-
-		it("skips the hour the Origin's clocks jump over in spring", async () => {
-			browserAt("America/Denver", [2026, 3, 8, 1, 30]);
-			const { user } = renderForm();
-
-			await user.click(sampleTrip(/Denver, CO to Salt Lake City, UT/));
-
-			expect(departureTime()).toHaveValue("2026-03-08T03:00");
-		});
-
-		it("is not overwritten by a Sample Trip once the driver set it", async () => {
-			const { user } = renderForm();
-
-			fireEvent.change(departureTime(), {
-				target: { value: "2026-12-23T06:00" },
-			});
-			await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
-
-			expect(departureTime()).toHaveValue("2026-12-23T06:00");
 		});
 	});
 
@@ -159,14 +107,14 @@ describe("TripForm", () => {
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
-	it("clears the errors of a failed submit once a Sample Trip fills the fields", async () => {
+	it("clears the errors of a failed submit as the fields are filled", async () => {
 		const { user } = renderForm();
 		await user.click(submit());
 		expect(
 			await screen.findByText("Choose an Origin from the list."),
 		).toBeInTheDocument();
 
-		await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
+		await fillTrip(user, { from: "Chicago", to: "Dallas", load: "28000" });
 
 		await waitFor(() =>
 			expect(origin()).not.toHaveAttribute("aria-invalid", "true"),
@@ -184,17 +132,20 @@ describe("TripForm", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("clears a Gross Weight error once a Sample Trip with a lighter Load fills the form", async () => {
+	it("clears a Gross Weight error once the Load is lightened", async () => {
 		const { user } = renderForm();
-		await user.click(sampleTrip(/Denver/));
-		await user.clear(loadWeight());
-		await user.type(loadWeight(), "50000");
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "50000",
+		});
 		await user.click(submit());
 		expect(
 			await screen.findByText(/^Load \+ Tare is 85,000 lb/),
 		).toBeInTheDocument();
 
-		await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
+		await user.clear(loadWeight());
+		await user.type(loadWeight(), "28000");
 
 		await waitFor(() =>
 			expect(screen.queryByText(/^Load \+ Tare is/)).not.toBeInTheDocument(),
@@ -212,7 +163,11 @@ describe("TripForm", () => {
 
 	it("takes a pasted Load Weight with thousands separators and spaces", async () => {
 		const { user, onSubmit } = renderForm();
-		await user.click(sampleTrip(/Denver/));
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "42000",
+		});
 
 		await user.clear(loadWeight());
 		await user.paste("4, 250");
@@ -230,7 +185,11 @@ describe("TripForm", () => {
 		"42k",
 	])("refuses a pasted Load Weight of %s instead of changing its meaning", async (pasted) => {
 		const { user, onSubmit } = renderForm();
-		await user.click(sampleTrip(/Denver/));
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "42000",
+		});
 
 		await user.clear(loadWeight());
 		await user.paste(pasted);
@@ -244,9 +203,11 @@ describe("TripForm", () => {
 	it("refuses a Gross Weight over 80,000 lb, naming the hidden Tare Weight", async () => {
 		const { user, onSubmit } = renderForm();
 
-		await user.click(sampleTrip(/Denver/));
-		await user.clear(loadWeight());
-		await user.type(loadWeight(), "50000");
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "50000",
+		});
 		await user.click(submit());
 
 		expect(
@@ -283,7 +244,11 @@ describe("TripForm", () => {
 	it("refuses a Departure Time more than an hour ago", async () => {
 		const { user, onSubmit } = renderForm();
 
-		await user.click(sampleTrip(/Denver/));
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "42000",
+		});
 		fireEvent.change(screen.getByLabelText("Departure Time"), {
 			target: { value: "2026-12-20T09:00" },
 		});
@@ -298,7 +263,7 @@ describe("TripForm", () => {
 	it("swaps Origin and Destination", async () => {
 		const { user } = renderForm();
 
-		await user.click(sampleTrip(/Seattle/));
+		await fillTrip(user, { from: "Seattle", to: "Billings", load: "35000" });
 		await user.click(
 			screen.getByRole("button", { name: "Swap Origin and Destination" }),
 		);
@@ -324,7 +289,7 @@ describe("TripForm", () => {
 	it("sends the Sampling Interval, Tare Weight and Hours of Service choices", async () => {
 		const { user, onSubmit } = renderForm();
 
-		await user.click(sampleTrip(/Chicago/));
+		await fillTrip(user, { from: "Chicago", to: "Dallas", load: "28000" });
 		await user.click(screen.getByRole("button", { name: "50 mi" }));
 		await user.click(screen.getByRole("button", { name: /Advanced/ }));
 		const tare = screen.getByRole("textbox", { name: "Tare Weight" });
@@ -345,7 +310,7 @@ describe("TripForm", () => {
 	it("opens Advanced to show a Tare Weight problem", async () => {
 		const { user } = renderForm();
 
-		await user.click(sampleTrip(/Chicago/));
+		await fillTrip(user, { from: "Chicago", to: "Dallas", load: "28000" });
 		await user.click(screen.getByRole("button", { name: /Advanced/ }));
 		await user.clear(screen.getByRole("textbox", { name: "Tare Weight" }));
 		await user.click(screen.getByRole("button", { name: /Advanced/ }));
@@ -360,7 +325,7 @@ describe("TripForm", () => {
 		const onPlacesChange = vi.fn();
 		const { user } = renderForm({ onPlacesChange });
 
-		await user.click(sampleTrip(/Seattle/));
+		await fillTrip(user, { from: "Seattle", to: "Billings", load: "35000" });
 
 		expect(onPlacesChange).toHaveBeenLastCalledWith(
 			expect.objectContaining({ label: "Seattle, WA" }),

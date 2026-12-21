@@ -45,7 +45,7 @@ export function PlacePicker({
 }: PlacePickerProps) {
 	const [text, setText] = useState(value?.label ?? "");
 	// The value we last reported; anything else arriving in `value` came from
-	// outside (a Sample Trip, the swap button) and replaces the text.
+	// outside (a prefilled Trip, the swap button) and replaces the text.
 	const reported = useRef<Place | null>(value);
 	useEffect(() => {
 		if (value === reported.current) return;

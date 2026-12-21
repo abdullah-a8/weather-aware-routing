@@ -20,11 +20,8 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatPounds } from "@/lib/format";
 import { AdvancedFields } from "./advanced-fields";
-import { nextFullHourIn } from "./departure-time";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 import { PlacePicker } from "./place-picker";
-import { SampleTripList } from "./sample-trip-list";
-import type { SampleTrip } from "./sample-trips";
 import {
 	createTripSchema,
 	defaultTripValues,
@@ -50,8 +47,8 @@ type TripFormProps = {
 	/** An error the API reported against one field. */
 	fieldError?: { field: TripFieldName; message: string } | null;
 	/**
-	 * Rendered after the Sample Trips: other ready-made starting points. Gets
-	 * the Sampling Interval and Hours of Service currently chosen in the form.
+	 * Rendered above the fields: ready-made starting points. Gets the Sampling
+	 * Interval and Hours of Service currently chosen in the form.
 	 */
 	presets?: (sampling: () => ScenarioPlanRequest) => ReactNode;
 	/** A Trip to start from (e.g. the Plan the driver came back from). */
@@ -104,29 +101,6 @@ export function TripForm({
 	const { isSubmitted } = form.formState;
 	const revalidate = () => ({ shouldValidate: isSubmitted });
 
-	function fillSampleTrip(trip: SampleTrip) {
-		setValue("origin", trip.origin);
-		setValue("destination", trip.destination);
-		setValue("load_weight_lb", trip.load_weight_lb);
-		// The Origin's zone is known here: depart at its next full hour, unless
-		// the driver already chose a time.
-		if (!form.getFieldState("departure_time").isDirty) {
-			setValue(
-				"departure_time",
-				nextFullHourIn(new Date(), trip.origin_time_zone),
-			);
-		}
-		// Once all are filled, so no error of the failed submit is left behind.
-		if (isSubmitted) {
-			void form.trigger([
-				"origin",
-				"destination",
-				"load_weight_lb",
-				"departure_time",
-			]);
-		}
-	}
-
 	function swapPlaces() {
 		const [from, to] = getValues(["origin", "destination"]);
 		setValue("origin", to, revalidate());
@@ -154,7 +128,6 @@ export function TripForm({
 
 	return (
 		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
-			<SampleTripList onPick={fillSampleTrip} disabled={pending} />
 			{presets?.(sampling)}
 
 			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">

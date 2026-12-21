@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { createScenarioPlan, expect, test } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
 	await page.goto("/");
@@ -20,31 +20,15 @@ test("explains every missing field instead of planning", async ({ page }) => {
 	await expect(page).toHaveURL(/\/$/);
 });
 
-test("a Sample Trip fills the form", async ({ page }) => {
-	await page
-		.getByRole("button", {
-			name: "Denver, CO to Salt Lake City, UT, 42,000 lb",
-		})
-		.click();
-
+test("refuses a Gross Weight over 80,000 lb", async ({ page, request }) => {
+	// The Trip of an earlier Plan (no place search runs without a HERE key).
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await page.goto(`/?from=${id}`);
 	await expect(page.getByRole("combobox", { name: "Origin" })).toHaveValue(
 		"Denver, CO",
 	);
-	await expect(page.getByRole("combobox", { name: "Destination" })).toHaveValue(
-		"Salt Lake City, UT",
-	);
-	await expect(page.getByRole("textbox", { name: "Load Weight" })).toHaveValue(
-		"42,000",
-	);
-});
-
-test("refuses a Gross Weight over 80,000 lb", async ({ page }) => {
-	await page
-		.getByRole("button", {
-			name: "Denver, CO to Salt Lake City, UT, 42,000 lb",
-		})
-		.click();
 	const load = page.getByRole("textbox", { name: "Load Weight" });
+	await expect(load).toHaveValue("45,000");
 	await load.fill("50000");
 	await page.getByRole("button", { name: "Plan routes" }).click();
 
@@ -56,7 +40,7 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page }) => {
 	await expect(
 		page.getByRole("textbox", { name: "Tare Weight" }),
 	).toBeVisible();
-	await expect(page).toHaveURL(/\/$/);
+	await expect(page).toHaveURL(/\/\?from=/);
 });
 
 test.describe("on a light system", () => {

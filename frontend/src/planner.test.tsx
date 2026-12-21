@@ -5,6 +5,7 @@ import { apiError, mockApi } from "./test/api";
 import scenarios from "./test/fixtures/scenarios.json";
 import wyomingCorridor from "./test/fixtures/wyoming-high-wind.corridor.json";
 import wyomingPlan from "./test/fixtures/wyoming-high-wind.plan.json";
+import { fillTrip, placeSuggestions } from "./test/places";
 import { renderApp } from "./test/render-app";
 
 vi.mock("@/components/ui/map", () => import("./test/map-mock"));
@@ -18,24 +19,25 @@ async function renderPlanner(
 		Response.json({}),
 	initialPath = "/",
 ) {
-	const { fetchMock } = mockApi(({ method, path, body }) => {
+	const { fetchMock } = mockApi(({ method, path, search, body }) => {
 		if (path === "/api/plans" && method === "POST") return onPlan(body);
 		if (path === "/api/scenarios") return Response.json(scenarios);
 		if (path.endsWith("/corridor")) return Response.json(wyomingCorridor);
 		if (path === "/api/plans/pln_wy") return Response.json(wyomingPlan);
 		const replay = path.match(/^\/api\/scenarios\/([^/]+)\/plans$/);
 		if (replay && method === "POST") return onScenarioPlan(replay[1], body);
-		return Response.json({ suggestions: [] });
+		if (path === "/api/places/suggest")
+			return placeSuggestions(search.get("q") ?? "");
+		return Response.json({});
 	});
 
 	const app = await renderApp(initialPath);
 	return { ...app, fetchMock };
 }
 
-async function planSampleTrip(user: ReturnType<typeof userEvent.setup>) {
-	await user.click(
-		await screen.findByRole("button", { name: /Denver, CO to Salt Lake City/ }),
-	);
+async function planTrip(user: ReturnType<typeof userEvent.setup>) {
+	await screen.findByRole("combobox", { name: "Origin" });
+	await fillTrip(user, { from: "Denver", to: "Salt Lake City", load: "42000" });
 	await user.click(screen.getByRole("button", { name: "Plan routes" }));
 }
 
@@ -65,9 +67,8 @@ describe("Planner", () => {
 	it("shows the chosen places on the map", async () => {
 		const { user } = await renderPlanner(() => Response.json({}));
 
-		await user.click(
-			await screen.findByRole("button", { name: /Chicago, IL to Dallas/ }),
-		);
+		await screen.findByRole("combobox", { name: "Origin" });
+		await fillTrip(user, { from: "Chicago", to: "Dallas", load: "28000" });
 
 		const labels = screen.getAllByTestId("marker-label");
 		expect(labels.map((label) => label.textContent)).toEqual([
@@ -83,7 +84,7 @@ describe("Planner", () => {
 			return Response.json({ ...wyomingPlan, id: "pln_1" }, { status: 201 });
 		});
 
-		await planSampleTrip(user);
+		await planTrip(user);
 
 		await waitFor(() =>
 			expect(router.state.location.pathname).toBe("/plan/pln_1"),
@@ -112,7 +113,7 @@ describe("Planner", () => {
 	it("shows what it is doing while the Plan is built", async () => {
 		const { user } = await renderPlanner(() => new Promise<Response>(() => {}));
 
-		await planSampleTrip(user);
+		await planTrip(user);
 
 		expect(await screen.findByRole("status")).toHaveTextContent(
 			"Finding routes",
@@ -128,7 +129,7 @@ describe("Planner", () => {
 			),
 		);
 
-		await planSampleTrip(user);
+		await planTrip(user);
 
 		const alert = await screen.findByRole("alert");
 		expect(alert).toHaveTextContent("Too many plans in a short time");
@@ -147,7 +148,7 @@ describe("Planner", () => {
 			),
 		);
 
-		await planSampleTrip(user);
+		await planTrip(user);
 
 		const input = screen.getByRole("textbox", { name: "Load Weight" });
 		await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
@@ -166,7 +167,7 @@ describe("Planner", () => {
 			),
 		);
 
-		await planSampleTrip(user);
+		await planTrip(user);
 
 		const input = screen.getByLabelText("Departure Time");
 		await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));

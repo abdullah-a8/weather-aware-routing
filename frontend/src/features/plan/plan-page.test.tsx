@@ -1,18 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-	createMemoryHistory,
-	createRouter,
-	RouterProvider,
-} from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Plan } from "@/api/types";
-import { routeTree } from "@/routeTree.gen";
 import { type ApiCall, apiError, mockApi } from "@/test/api";
 import francine from "@/test/fixtures/hurricane-francine-rain.plan.json";
 import wyomingCorridor from "@/test/fixtures/wyoming-high-wind.corridor.json";
 import wyoming from "@/test/fixtures/wyoming-high-wind.plan.json";
+import { renderApp } from "@/test/render-app";
 
 vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
 vi.mock("@/devtools", () => ({ default: () => null }));
@@ -24,7 +17,7 @@ const LIVE: Plan = { ...WYOMING, id: "live", scenario: null };
 
 type Handler = (call: ApiCall) => Response | undefined;
 
-function renderPlan(path: string, extra: Handler = () => undefined) {
+async function renderPlan(path: string, extra: Handler = () => undefined) {
 	const plans = new Map([WYOMING, FRANCINE, LIVE].map((p) => [p.id, p]));
 	const api = mockApi((call) => {
 		const handled = extra(call);
@@ -36,20 +29,8 @@ function renderPlan(path: string, extra: Handler = () => undefined) {
 		if (found) return Response.json(found);
 		return apiError(404, "not_found", "No such Plan.");
 	});
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	const router = createRouter({
-		routeTree,
-		history: createMemoryHistory({ initialEntries: [path] }),
-		context: { queryClient },
-	});
-	render(
-		<QueryClientProvider client={queryClient}>
-			<RouterProvider router={router} />
-		</QueryClientProvider>,
-	);
-	return { router, user: userEvent.setup(), ...api };
+	const app = await renderApp(path);
+	return { ...app, ...api };
 }
 
 const card = (name: RegExp) =>
@@ -68,7 +49,7 @@ afterEach(() => {
 
 describe("Plan view", () => {
 	it("shows the Trip, the Scenario it replays and why the Recommendation won", async () => {
-		renderPlan(`/plan/${WYOMING.id}`);
+		await renderPlan(`/plan/${WYOMING.id}`);
 
 		const heading = await screen.findByRole("heading", { level: 1 });
 		expect(heading).toHaveTextContent("Denver, CO");
@@ -95,7 +76,7 @@ describe("Plan view", () => {
 	});
 
 	it("lists the Route Summaries best first, the Recommendation open on its timeline", async () => {
-		renderPlan(`/plan/${WYOMING.id}`);
+		await renderPlan(`/plan/${WYOMING.id}`);
 		await screen.findByRole("heading", { level: 1 });
 
 		const routes = within(screen.getByRole("region", { name: "Routes" }));
@@ -129,7 +110,7 @@ describe("Plan view", () => {
 	});
 
 	it("selects a Route from its card and keeps the choice in the link", async () => {
-		const { router, user } = renderPlan(`/plan/${WYOMING.id}`);
+		const { router, user } = await renderPlan(`/plan/${WYOMING.id}`);
 		await screen.findByRole("heading", { level: 1 });
 
 		await user.click(
@@ -151,7 +132,7 @@ describe("Plan view", () => {
 	});
 
 	it("pins a Checkpoint from the timeline and shows its facts over the map", async () => {
-		const { user } = renderPlan(`/plan/${WYOMING.id}`);
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
 		const row = await screen.findByRole("button", {
 			name: /^Mile 25, Moderate,/,
 		});
@@ -168,7 +149,7 @@ describe("Plan view", () => {
 	});
 
 	it("unpins a Checkpoint when its row is activated again or Escape is pressed", async () => {
-		const { user } = renderPlan(`/plan/${WYOMING.id}`);
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
 		const row = await screen.findByRole("button", {
 			name: /^Mile 25, Moderate,/,
 		});
@@ -187,7 +168,7 @@ describe("Plan view", () => {
 	});
 
 	it("opens on the Route named in the link", async () => {
-		renderPlan(`/plan/${WYOMING.id}?route=route-3`);
+		await renderPlan(`/plan/${WYOMING.id}?route=route-3`);
 
 		expect(
 			await screen.findByRole("list", { name: "Checkpoints on via US-40 W" }),
@@ -195,7 +176,7 @@ describe("Plan view", () => {
 	});
 
 	it("marks a Detour Route", async () => {
-		renderPlan(`/plan/${FRANCINE.id}`);
+		await renderPlan(`/plan/${FRANCINE.id}`);
 		await screen.findByRole("heading", { level: 1 });
 
 		expect(card(/Detour via Lecompte, LA/)).toHaveTextContent("Detour Route");
@@ -208,7 +189,7 @@ describe("Plan view", () => {
 			no_safe_route: true,
 			forecast_status: "partial",
 		};
-		renderPlan("/plan/unsafe", ({ path }) =>
+		await renderPlan("/plan/unsafe", ({ path }) =>
 			path === "/api/plans/unsafe" ? Response.json(unsafe) : undefined,
 		);
 
@@ -227,7 +208,7 @@ describe("Plan view", () => {
 			id: "blind",
 			forecast_status: "unavailable",
 		};
-		renderPlan("/plan/blind", ({ path }) =>
+		await renderPlan("/plan/blind", ({ path }) =>
 			path === "/api/plans/blind" ? Response.json(blind) : undefined,
 		);
 
@@ -237,7 +218,7 @@ describe("Plan view", () => {
 	});
 
 	it("keys the heatmap's grey as no data", async () => {
-		renderPlan(`/plan/${WYOMING.id}`);
+		await renderPlan(`/plan/${WYOMING.id}`);
 
 		const scale = await screen.findByRole("region", {
 			name: "Heatmap: Risk for this load",
@@ -246,7 +227,7 @@ describe("Plan view", () => {
 	});
 
 	it("has no forecast warning when every Checkpoint has a forecast", async () => {
-		renderPlan(`/plan/${WYOMING.id}`);
+		await renderPlan(`/plan/${WYOMING.id}`);
 
 		await screen.findByRole("heading", { level: 1, name: /Denver, CO/ });
 		expect(screen.queryByText(/no forecast/i)).not.toBeInTheDocument();
@@ -255,7 +236,7 @@ describe("Plan view", () => {
 
 describe("Plan view states", () => {
 	it("says so when no Plan has the link", async () => {
-		renderPlan("/plan/nope");
+		await renderPlan("/plan/nope");
 
 		expect(
 			await screen.findByRole("heading", { name: "Plan not found" }),
@@ -270,7 +251,7 @@ describe("Plan view states", () => {
 		timeout: 10_000,
 	}, async () => {
 		let fail = true;
-		const { user } = renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
 			path === `/api/plans/${WYOMING.id}` && fail
 				? apiError(500, "internal_error", "Boom.")
 				: undefined,
@@ -302,7 +283,7 @@ describe("Plan view states", () => {
 				level: c.level.map(() => null),
 			})),
 		};
-		renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
+		await renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
 			path.endsWith("/corridor") ? Response.json(blank) : undefined,
 		);
 
@@ -312,7 +293,7 @@ describe("Plan view states", () => {
 	});
 
 	it("explains that Corridor weather is missing but keeps the Plan", async () => {
-		renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
+		await renderPlan(`/plan/${WYOMING.id}`, ({ path }) =>
 			path.endsWith("/corridor")
 				? apiError(500, "internal_error", "Boom.")
 				: undefined,
@@ -328,7 +309,7 @@ describe("Plan view states", () => {
 
 describe("Re-run with latest weather", () => {
 	it("opens the new Plan", async () => {
-		const { router, user, calls } = renderPlan(
+		const { router, user, calls } = await renderPlan(
 			"/plan/live",
 			({ method, path }) =>
 				method === "POST" && path === "/api/plans/live/rerun"
@@ -347,7 +328,7 @@ describe("Re-run with latest weather", () => {
 	});
 
 	it("explains why the re-run failed", async () => {
-		const { user } = renderPlan("/plan/live", ({ method }) =>
+		const { user } = await renderPlan("/plan/live", ({ method }) =>
 			method === "POST"
 				? apiError(422, "no_route_found", "No truck route joins these places.")
 				: undefined,

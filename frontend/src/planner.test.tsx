@@ -1,24 +1,18 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-	createMemoryHistory,
-	createRouter,
-	RouterProvider,
-} from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor, within } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { routeTree } from "./routeTree.gen";
 import { apiError, mockApi } from "./test/api";
 import scenarios from "./test/fixtures/scenarios.json";
 import wyomingCorridor from "./test/fixtures/wyoming-high-wind.corridor.json";
 import wyomingPlan from "./test/fixtures/wyoming-high-wind.plan.json";
+import { renderApp } from "./test/render-app";
 
 vi.mock("@/components/ui/map", () => import("./test/map-mock"));
 vi.mock("./devtools", () => ({ default: () => null }));
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
-function renderPlanner(
+async function renderPlanner(
 	onPlan: Handler,
 	onScenarioPlan: (slug: string, body: unknown) => Response = () =>
 		Response.json({}),
@@ -34,20 +28,8 @@ function renderPlanner(
 		return Response.json({ suggestions: [] });
 	});
 
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	const router = createRouter({
-		routeTree,
-		history: createMemoryHistory({ initialEntries: [initialPath] }),
-		context: { queryClient },
-	});
-	render(
-		<QueryClientProvider client={queryClient}>
-			<RouterProvider router={router} />
-		</QueryClientProvider>,
-	);
-	return { router, fetchMock, user: userEvent.setup() };
+	const app = await renderApp(initialPath);
+	return { ...app, fetchMock };
 }
 
 async function planSampleTrip(user: ReturnType<typeof userEvent.setup>) {
@@ -64,7 +46,7 @@ afterEach(() => {
 
 describe("Planner", () => {
 	it("shows the chosen places on the map", async () => {
-		const { user } = renderPlanner(() => Response.json({}));
+		const { user } = await renderPlanner(() => Response.json({}));
 
 		await user.click(
 			await screen.findByRole("button", { name: /Chicago, IL to Dallas/ }),
@@ -79,7 +61,7 @@ describe("Planner", () => {
 
 	it("creates a Plan and opens it", async () => {
 		let sent: unknown;
-		const { router, user } = renderPlanner((body) => {
+		const { router, user } = await renderPlanner((body) => {
 			sent = body;
 			return Response.json({ ...wyomingPlan, id: "pln_1" }, { status: 201 });
 		});
@@ -111,7 +93,7 @@ describe("Planner", () => {
 	});
 
 	it("shows what it is doing while the Plan is built", async () => {
-		const { user } = renderPlanner(() => new Promise<Response>(() => {}));
+		const { user } = await renderPlanner(() => new Promise<Response>(() => {}));
 
 		await planSampleTrip(user);
 
@@ -122,7 +104,7 @@ describe("Planner", () => {
 	});
 
 	it("explains a rate limit beside the button", async () => {
-		const { user } = renderPlanner(() =>
+		const { user } = await renderPlanner(() =>
 			Response.json(
 				{ code: "rate_limited", message: "Too many requests." },
 				{ status: 429, headers: { "Retry-After": "40" } },
@@ -137,7 +119,7 @@ describe("Planner", () => {
 	});
 
 	it("marks the field the API rejected", async () => {
-		const { user } = renderPlanner(() =>
+		const { user } = await renderPlanner(() =>
 			Response.json(
 				{
 					code: "validation_error",
@@ -158,7 +140,7 @@ describe("Planner", () => {
 	});
 
 	it("marks a Departure Time the Origin's clocks skip in spring", async () => {
-		const { user } = renderPlanner(() =>
+		const { user } = await renderPlanner(() =>
 			apiError(
 				422,
 				"validation_error",
@@ -177,7 +159,7 @@ describe("Planner", () => {
 	});
 
 	it("lists the recorded storms as Scenarios", async () => {
-		renderPlanner(() => Response.json({}));
+		await renderPlanner(() => Response.json({}));
 
 		const list = await screen.findByRole("group", { name: "Scenarios" });
 		const wyoming = await within(list).findByRole("button", {
@@ -191,7 +173,7 @@ describe("Planner", () => {
 
 	it("replays a Scenario in one click and opens its Plan", async () => {
 		let replayed: string | undefined;
-		const { router, user } = renderPlanner(
+		const { router, user } = await renderPlanner(
 			() => Response.json({}),
 			(slug) => {
 				replayed = slug;
@@ -214,7 +196,7 @@ describe("Planner", () => {
 
 	it("replays a Scenario with the form's Sampling Interval and Hours of Service", async () => {
 		let sent: unknown;
-		const { router, user } = renderPlanner(
+		const { router, user } = await renderPlanner(
 			() => Response.json({}),
 			(_slug, body) => {
 				sent = body;
@@ -237,7 +219,7 @@ describe("Planner", () => {
 	});
 
 	it("explains why a Scenario could not be replayed", async () => {
-		const { user } = renderPlanner(
+		const { user } = await renderPlanner(
 			() => Response.json({}),
 			() =>
 				apiError(429, "rate_limited", "Too many requests.", {
@@ -255,7 +237,7 @@ describe("Planner", () => {
 	});
 
 	it("starts a new trip from the Trip of the Plan it came back from", async () => {
-		renderPlanner(() => Response.json({}), undefined, "/?from=pln_wy");
+		await renderPlanner(() => Response.json({}), undefined, "/?from=pln_wy");
 
 		const origin = await screen.findByRole("combobox", { name: "Origin" });
 		await waitFor(() => expect(origin).toHaveValue("Denver, CO"));

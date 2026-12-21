@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
 from providers.errors import ProviderUnavailableError
-from providers.http import get_json
+from providers.http import RequestPolicy, get_json
 
 logger = logging.getLogger(__name__)
 
@@ -34,17 +34,22 @@ type Column = tuple[float | None, ...]
 
 @dataclass(frozen=True, slots=True)
 class OpenMeteoEndpoint:
-    """Where to ask, and how many days ahead it serves (``None``: no window limit to apply)."""
+    """Where to ask, how many days ahead it serves (``None``: no window limit to apply) and
+    how long a request may take."""
 
     url: str
     horizon_days: int | None
+    timeout_s: float
 
 
 # ... and today plus 15 days ahead; it rejects requests reaching outside that window.
-FORECAST_API = OpenMeteoEndpoint("https://api.open-meteo.com/v1/forecast", horizon_days=16)
-# Archived past forecasts, same variables and units: what Scenarios are recorded from.
+FORECAST_API = OpenMeteoEndpoint(
+    "https://api.open-meteo.com/v1/forecast", horizon_days=16, timeout_s=10.0
+)
+# Archived past forecasts, same variables and units: what Scenarios are recorded from. It
+# reads from archives and can take a minute to answer.
 HISTORICAL_FORECAST_API = OpenMeteoEndpoint(
-    "https://historical-forecast-api.open-meteo.com/v1/forecast", horizon_days=None
+    "https://historical-forecast-api.open-meteo.com/v1/forecast", horizon_days=None, timeout_s=120.0
 )
 
 
@@ -125,7 +130,7 @@ class OpenMeteoForecastProvider:
         self._endpoint = endpoint
         self._chunk_size = chunk_size
         self._now = now
-        self._retry_backoff_s = retry_backoff_s
+        self._policy = RequestPolicy(timeout_s=endpoint.timeout_s, retry_backoff_s=retry_backoff_s)
 
     def _servable(self, start: datetime, end: datetime) -> tuple[datetime, datetime]:
         """The part of ``start``...``end`` the API will serve (it rejects anything outside)."""
@@ -158,7 +163,7 @@ class OpenMeteoForecastProvider:
                 self._endpoint.url,
                 params,
                 service=SERVICE,
-                retry_backoff_s=self._retry_backoff_s,
+                policy=self._policy,
             )
         except ProviderUnavailableError as error:
             logger.warning("forecast chunk of %d locations failed: %s", len(locations), error)

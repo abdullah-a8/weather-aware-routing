@@ -15,7 +15,7 @@ from providers.errors import ProviderError, ProviderUnavailableError, RouteNotFo
 from providers.here.detours import detour_waypoints, farthest_point, select_distinct
 from providers.here.parsing import ParsedRoute, parse_route
 from providers.here.schema import RoutesResponse
-from providers.http import Params, get_json
+from providers.http import Params, RequestPolicy, get_json
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ class HereRouteProvider:
         self._client = client
         self._api_key = api_key
         self._towns = towns
-        self._retry_backoff_s = retry_backoff_s
+        self._policy = RequestPolicy(retry_backoff_s=retry_backoff_s)
 
     async def _fetch(self, params: Params) -> list[ParsedRoute]:
         body = await get_json(
@@ -71,7 +71,7 @@ class HereRouteProvider:
             HERE_ROUTES_URL,
             {**params, "apiKey": self._api_key},
             service=SERVICE,
-            retry_backoff_s=self._retry_backoff_s,
+            policy=self._policy,
         )
         try:
             response = RoutesResponse.model_validate(body)

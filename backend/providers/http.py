@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 import httpx
 
@@ -14,7 +15,18 @@ from providers.errors import (
 
 logger = logging.getLogger(__name__)
 
-REQUEST_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+
+@dataclass(frozen=True, slots=True)
+class RequestPolicy:
+    """How long to wait for an answer, and how long to pause before the one retry."""
+
+    timeout_s: float = 10.0
+    retry_backoff_s: float = 0.5
+
+    @property
+    def timeout(self) -> httpx.Timeout:
+        return httpx.Timeout(self.timeout_s, connect=min(5.0, self.timeout_s))
+
 
 type Params = Mapping[str, str]
 
@@ -45,7 +57,7 @@ async def get_json(
     params: Params,
     *,
     service: str,
-    retry_backoff_s: float = 0.5,
+    policy: RequestPolicy,
 ) -> object:
     """The decoded JSON body of a GET; retried once after a timeout, transport error or 5xx.
 
@@ -55,7 +67,7 @@ async def get_json(
     """
     for attempt in (1, 2):
         try:
-            response = await client.get(url, params=params, timeout=REQUEST_TIMEOUT)
+            response = await client.get(url, params=params, timeout=policy.timeout)
         except httpx.TransportError as error:  # includes timeouts
             failure = f"{type(error).__name__} on attempt {attempt}"
         else:
@@ -64,7 +76,7 @@ async def get_json(
             failure = f"HTTP {response.status_code} on attempt {attempt}"
         logger.warning("%s request failed: %s", service, failure)
         if attempt == 1:
-            await asyncio.sleep(retry_backoff_s)
+            await asyncio.sleep(policy.retry_backoff_s)
     else:
         raise ProviderUnavailableError(service, "service unavailable after a retry") from None
 

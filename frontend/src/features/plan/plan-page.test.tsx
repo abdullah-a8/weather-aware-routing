@@ -501,6 +501,40 @@ describe("Refresh forecast", () => {
 		expect(calls.some((c) => c.path === "/api/plans/fresh")).toBe(false);
 	});
 
+	it("leaves a driver who went on to edit the trip where they are, the new Plan one click away in the toast", async () => {
+		let answer: (response: Response) => void = () => {};
+		const { router, user } = await renderPlan(
+			"/plan/live",
+			({ method, path }) =>
+				method === "POST" && path === "/api/plans/live/rerun"
+					? new Promise<Response>((resolve) => {
+							answer = resolve;
+						})
+					: undefined,
+		);
+
+		await openMenu(user);
+		await user.click(
+			screen.getByRole("menuitem", { name: "Refresh forecast" }),
+		);
+		const toastCard = await toastWith("Refreshing forecast…");
+		await user.click(screen.getByRole("link", { name: "Edit trip" }));
+		await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+
+		answer(Response.json({ ...LIVE, id: "fresh" }, { status: 201 }));
+		await waitFor(() =>
+			expect(toastCard).toHaveTextContent("Forecast refreshed"),
+		);
+		expect(router.state.location.pathname).toBe("/");
+
+		await user.click(
+			within(toastCard as HTMLElement).getByRole("button", { name: "Open" }),
+		);
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe("/plan/fresh"),
+		);
+	});
+
 	it("explains why the refresh failed in the same toast, and stays on the Plan", async () => {
 		const { router, user } = await renderPlan("/plan/live", ({ method }) =>
 			method === "POST"

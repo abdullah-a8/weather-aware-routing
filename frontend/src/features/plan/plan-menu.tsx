@@ -3,7 +3,7 @@ import {
 	MoreHorizontalIcon,
 	RefreshIcon,
 } from "@hugeicons/core-free-icons";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import type { Plan } from "@/api/types";
 import { Icon } from "@/components/icon";
@@ -33,27 +33,37 @@ const LABEL = "More";
  */
 export function PlanMenu({ plan }: { plan: Plan }) {
 	const router = useRouter();
-	const navigate = useNavigate();
 	const rerun = useRerunPlan();
 	const note = forecastNote(plan);
 
 	// One toast follows the refresh from start to end. The new Plan opens only
-	// once it exists; a failure leaves the driver on this one.
+	// once it exists, and only if the driver is still on this one: having gone
+	// on (to edit the trip, say), they get it as an action in the toast instead
+	// of being pulled back. A failure leaves the driver where they are.
 	function refresh() {
-		const next = rerun.mutateAsync(plan.id);
-		toast.promise(next, {
+		const origin = `/plan/${plan.id}`;
+		toast.promise(rerun.mutateAsync(plan.id), {
 			loading: "Refreshing forecast…",
-			success: "Forecast refreshed",
+			success: (fresh: Plan) => {
+				const open = () =>
+					router.navigate({
+						to: "/plan/$planId",
+						params: { planId: fresh.id },
+					});
+				if (router.state.location.pathname === origin) {
+					open();
+					return { message: "Forecast refreshed" };
+				}
+				return {
+					message: "Forecast refreshed",
+					action: { label: "Open", onClick: open },
+				};
+			},
 			error: (error: unknown) => {
 				const { title, message } = describePlanError(error);
 				return { message: title, description: message };
 			},
 		});
-		next.then(
-			(fresh) =>
-				navigate({ to: "/plan/$planId", params: { planId: fresh.id } }),
-			() => {}, // Said in the toast.
-		);
 	}
 
 	return (

@@ -1139,7 +1139,7 @@
     },
     "/api/places/suggest": {
       "get": {
-        "description": "US towns and addresses matching `q`. Under three characters (after trimming) the\nanswer is empty and nothing is looked up. 60 searches a minute per client.",
+        "description": "US towns and addresses matching `q`. Under three characters (after trimming) the\nanswer is empty and nothing is looked up. 60 searches a minute per client by default.",
         "operationId": "plans_api_places_suggest",
         "parameters": [
           {
@@ -1203,7 +1203,7 @@
     },
     "/api/plans": {
       "post": {
-        "description": "Evaluate a Trip against live HERE routes and Open-Meteo forecasts and save the Plan.\n\n422 `validation_error` names the field to fix; 422 `no_route_found`; 429 `rate_limited`\n(10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A\nforecast outage still answers 201, with Unknown Checkpoints and `forecast_status`.",
+        "description": "Evaluate a Trip against live HERE routes and Open-Meteo forecasts and save the Plan.\n\n422 `validation_error` names the field to fix; 422 `no_route_found`; 429 `rate_limited`\n(by default 10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A\nforecast outage still answers 201, with Unknown Checkpoints and `forecast_status`.",
         "operationId": "plans_api_plans_create",
         "parameters": [],
         "requestBody": {

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from django.test import AsyncClient
+from django.test import AsyncClient, override_settings
 
 from plans.api import http
 
@@ -53,3 +53,24 @@ async def test_clients_behind_the_proxy_are_told_apart_by_their_first_hop(
 
     assert refused.status_code == 429
     assert other_visitor.status_code == 201
+
+
+@override_settings(PLAN_RATE_LIMIT_PER_MINUTE=2)
+async def test_the_per_minute_plan_limit_is_configurable(async_client: AsyncClient) -> None:
+    assert [(await _create(async_client)).status_code for _ in range(3)] == [201, 201, 429]
+
+
+@override_settings(PLAN_RATE_LIMIT_PER_MINUTE=50, PLAN_RATE_LIMIT_PER_DAY=3)
+async def test_the_daily_plan_limit_is_configurable(async_client: AsyncClient) -> None:
+    statuses = [(await _create(async_client)).status_code for _ in range(4)]
+
+    assert statuses == [201, 201, 201, 429]
+
+
+@override_settings(PLACE_RATE_LIMIT_PER_MINUTE=1)
+async def test_the_place_search_limit_is_configurable(async_client: AsyncClient) -> None:
+    # Under three characters nothing is looked up, but every search still counts.
+    first = await async_client.get("/api/places/suggest", {"q": "De"})
+    second = await async_client.get("/api/places/suggest", {"q": "De"})
+
+    assert (first.status_code, second.status_code) == (200, 429)

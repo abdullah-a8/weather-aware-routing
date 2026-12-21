@@ -118,6 +118,12 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
+# Per-client rate limits (raise them for load or end-to-end test runs).
+PLAN_RATE_LIMIT_PER_MINUTE: int = env.int("PLAN_RATE_LIMIT_PER_MINUTE", default=10)
+PLAN_RATE_LIMIT_PER_DAY: int = env.int("PLAN_RATE_LIMIT_PER_DAY", default=100)
+PLACE_RATE_LIMIT_PER_MINUTE: int = env.int("PLACE_RATE_LIMIT_PER_MINUTE", default=60)
+
+
 # Providers
 # The app starts and tests run without a key; live routing and place search then answer 503.
 HERE_API_KEY: str = env.str("HERE_API_KEY", default="")

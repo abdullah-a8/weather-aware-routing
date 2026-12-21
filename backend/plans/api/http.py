@@ -2,16 +2,26 @@
 
 from datetime import UTC, datetime
 
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 
 from plans.api.client_ip import client_ip
 from plans.services.rate_limit import Limit, hit
 
-PLAN_LIMITS = (
-    Limit("plans-minute", max_hits=10, window_s=60),
-    Limit("plans-day", max_hits=100, window_s=86_400),
-)
-SUGGEST_LIMITS = (Limit("suggest-minute", max_hits=60, window_s=60),)
+
+def plan_limits() -> tuple[Limit, ...]:
+    """Plan creation per client (settings ``PLAN_RATE_LIMIT_PER_MINUTE`` / ``_PER_DAY``)."""
+    return (
+        Limit("plans-minute", max_hits=settings.PLAN_RATE_LIMIT_PER_MINUTE, window_s=60),
+        Limit("plans-day", max_hits=settings.PLAN_RATE_LIMIT_PER_DAY, window_s=86_400),
+    )
+
+
+def suggest_limits() -> tuple[Limit, ...]:
+    """Place search per client (setting ``PLACE_RATE_LIMIT_PER_MINUTE``)."""
+    return (Limit("suggest-minute", max_hits=settings.PLACE_RATE_LIMIT_PER_MINUTE, window_s=60),)
+
+
 # Plans never change, so their URLs can be cached for good.
 IMMUTABLE = "public, max-age=31536000, immutable"
 

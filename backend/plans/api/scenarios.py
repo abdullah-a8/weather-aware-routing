@@ -4,7 +4,7 @@ from django.http import HttpRequest, HttpResponse
 from ninja import Router
 
 from plans.api.errors import ErrorOut
-from plans.api.http import PLAN_LIMITS, enforce, stored_json, utc_now
+from plans.api.http import enforce, plan_limits, stored_json, utc_now
 from plans.schemas.plan import PlanOut
 from plans.schemas.requests import ScenarioPlanIn
 from plans.schemas.scenarios import ScenarioOut, scenario_out
@@ -29,7 +29,7 @@ async def create_from_scenario(
     request: HttpRequest, slug: str, payload: ScenarioPlanIn | None = None
 ) -> HttpResponse:
     """A Plan of the Scenario's own Trip, Routes and recorded forecasts, labelled as such."""
-    await enforce(request, PLAN_LIMITS)
+    await enforce(request, plan_limits())
     options = payload or ScenarioPlanIn()
     plan = await create_scenario_plan(
         slug,

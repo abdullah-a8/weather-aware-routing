@@ -6,7 +6,7 @@ from django.http import HttpRequest, HttpResponse
 from ninja import Router
 
 from plans.api.errors import ApiError, ErrorCode, ErrorOut
-from plans.api.http import PLAN_LIMITS, enforce, stored_json, utc_now
+from plans.api.http import enforce, plan_limits, stored_json, utc_now
 from plans.models import Plan
 from plans.schemas.corridor import CorridorOut
 from plans.schemas.plan import PlanOut
@@ -32,10 +32,10 @@ async def create(request: HttpRequest, payload: PlanIn) -> HttpResponse:
     """Evaluate a Trip against live HERE routes and Open-Meteo forecasts and save the Plan.
 
     422 `validation_error` names the field to fix; 422 `no_route_found`; 429 `rate_limited`
-    (10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A
+    (by default 10 a minute, 100 a day per client); 503 `routing_unavailable` or `forecast_busy`. A
     forecast outage still answers 201, with Unknown Checkpoints and `forecast_status`.
     """
-    await enforce(request, PLAN_LIMITS)
+    await enforce(request, plan_limits())
     plan = await create_plan(payload.trip(), live_plan_providers(), now=utc_now())
     return stored_json(plan_json(plan), status=201)
 
@@ -62,7 +62,7 @@ async def rerun(request: HttpRequest, plan_id: str) -> HttpResponse:
     409 `scenario_plan_rerun` for a Scenario Plan, whose forecast is a recording.
     """
     original = await _plan(plan_id)
-    await enforce(request, PLAN_LIMITS)
+    await enforce(request, plan_limits())
     plan = await rerun_plan(
         original, partial(live_plan_providers, refresh_forecasts=True), now=utc_now()
     )

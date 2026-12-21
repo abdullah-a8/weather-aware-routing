@@ -114,3 +114,12 @@ def test_hours_must_be_consecutive_utc_stamps(hours: tuple[datetime, ...]) -> No
             temperature_f=(0.0,) * n,
             weather_code=(0,) * n,
         )
+
+
+@pytest.mark.parametrize(
+    "column", ["wind_mph", "rain_in_per_h", "snow_in_per_h"], ids=["wind", "rain", "snow"]
+)
+def test_a_nan_risk_factor_value_is_unknown_not_low(column: str) -> None:
+    forecast = _forecast(**{column: (float("nan"),) * 3})
+
+    assert forecast.conditions_at(T0 + timedelta(hours=1)) is None

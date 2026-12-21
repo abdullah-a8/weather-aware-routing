@@ -7,6 +7,7 @@ batches what it is given into chunks.
 
 import asyncio
 import logging
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -54,16 +55,19 @@ HISTORICAL_FORECAST_API = OpenMeteoEndpoint(
 
 
 class _Hourly(BaseModel):
+    """The Risk Factor columns must be there; the display-only ones (gusts, temperature,
+    weather code) are read leniently so a fault in one never costs the location."""
+
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     time: tuple[str, ...]
     wind_speed_10m: Column
-    wind_gusts_10m: Column
     rain: Column
     showers: Column
     snowfall: Column
-    temperature_2m: Column
-    weather_code: tuple[int | None, ...]
+    wind_gusts_10m: object = None
+    temperature_2m: object = None
+    weather_code: object = None
 
 
 class _Location(BaseModel):
@@ -81,24 +85,55 @@ def _ceil_hour(at: datetime) -> datetime:
     return floored if floored == at else floored + _HOUR
 
 
+def _measure(value: float | None) -> float | None:
+    """A Risk Factor value, or ``None`` (Unknown) if it is not a finite, non-negative amount."""
+    return value if value is not None and math.isfinite(value) and value >= 0 else None
+
+
+def _risk_factor(column: Column) -> Column:
+    return tuple(_measure(v) for v in column)
+
+
 def _sum(a: float | None, b: float | None) -> float | None:
     return None if a is None or b is None else a + b
+
+
+def _number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
+def _display(raw: object, hours: int) -> Column:
+    """A display-only column: all ``None`` unless it is a list with one entry per hour, and
+    ``None`` for any entry that is not a finite number."""
+    if not isinstance(raw, list) or len(cast(list[object], raw)) != hours:
+        return (None,) * hours
+    return tuple(_number(v) for v in cast(list[object], raw))
+
+
+def _codes(raw: object, hours: int) -> tuple[int | None, ...]:
+    return tuple(None if v is None or not v.is_integer() else int(v) for v in _display(raw, hours))
 
 
 def _forecast(raw: object) -> HourlyForecast | None:
     """The domain series for one location's JSON, or ``None`` if it is unusable."""
     try:
         hourly = _Location.model_validate(raw).hourly
+        hours = len(hourly.time)
         return HourlyForecast(
             hours_utc=tuple(datetime.strptime(t, _STAMP).replace(tzinfo=UTC) for t in hourly.time),
-            wind_mph=hourly.wind_speed_10m,
-            gust_mph=hourly.wind_gusts_10m,
+            wind_mph=_risk_factor(hourly.wind_speed_10m),
+            gust_mph=_display(hourly.wind_gusts_10m, hours),
             rain_in_per_h=tuple(
-                _sum(r, s) for r, s in zip(hourly.rain, hourly.showers, strict=True)
+                _sum(r, s)
+                for r, s in zip(
+                    _risk_factor(hourly.rain), _risk_factor(hourly.showers), strict=True
+                )
             ),
-            snow_in_per_h=hourly.snowfall,  # inches of snow, not water equivalent
-            temperature_f=hourly.temperature_2m,
-            weather_code=hourly.weather_code,
+            snow_in_per_h=_risk_factor(hourly.snowfall),  # inches of snow, not water equivalent
+            temperature_f=_display(hourly.temperature_2m, hours),
+            weather_code=_codes(hourly.weather_code, hours),
         )
     except (ValidationError, ValueError) as error:
         logger.warning("unusable Open-Meteo location: %s", error)

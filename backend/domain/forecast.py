@@ -38,7 +38,7 @@ class HourlyForecast:
 
     def conditions_at(self, at: datetime) -> Conditions | None:
         """Conditions at the instant ``at``; ``None`` (Unknown) outside the series or when a
-        Risk Factor value is missing.
+        Risk Factor value is missing or NaN.
 
         Accumulated values come from the hour containing ``at`` (the stamp at or after it);
         instantaneous values are interpolated between the two bracketing stamps.
@@ -61,6 +61,8 @@ class HourlyForecast:
         snow = self.snow_in_per_h[containing]
         if wind is None or rain is None or snow is None:
             return None
+        if math.isnan(wind) or math.isnan(rain) or math.isnan(snow):
+            return None  # not a number is no forecast: Unknown, never Low
         return Conditions(
             wind_mph=wind,
             gust_mph=self.gust_mph[containing],

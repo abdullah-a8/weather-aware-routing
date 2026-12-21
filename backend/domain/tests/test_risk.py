@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -181,3 +183,17 @@ def test_more_load_or_worse_weather_never_lowers_the_level(
     for assessment in worse:
         assert assessment is not None
         assert assessment.level >= base.level
+
+
+def _classify_empty_truck_wind(wind_mph: float) -> RiskLevel:
+    return classify_wind(wind_mph, load_weight_lb=0)
+
+
+@pytest.mark.parametrize(
+    "classify",
+    [_classify_empty_truck_wind, classify_rain, classify_snow],
+    ids=["wind", "rain", "snow"],
+)
+def test_classifying_nan_is_an_error_never_low(classify: Callable[[float], RiskLevel]) -> None:
+    with pytest.raises(ValueError, match="not a number"):
+        classify(float("nan"))

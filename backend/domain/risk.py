@@ -1,5 +1,6 @@
 """Risk classification: Risk Levels per Risk Factor, Load Rules, and the Checkpoint assessment."""
 
+import math
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
@@ -35,6 +36,13 @@ class RiskAssessment:
     governing_factor: RiskFactor
 
 
+def _checked(value: float) -> float:
+    """NaN compares false against every edge and would fall through to Low: refuse it."""
+    if math.isnan(value):
+        raise ValueError("a Risk Factor value that is not a number cannot be classified")
+    return value
+
+
 def _band_below_no_travel(value: float, moderate: float, high: float, severe: float) -> RiskLevel:
     """Classify a value against lower-inclusive band edges, up to Severe."""
     if value >= severe:
@@ -48,7 +56,7 @@ def _band_below_no_travel(value: float, moderate: float, high: float, severe: fl
 
 def classify_wind(wind_mph: float, *, load_weight_lb: int) -> RiskLevel:
     """Risk Level of a sustained wind speed for a truck carrying ``load_weight_lb``."""
-    if wind_mph >= 55.0:
+    if _checked(wind_mph) >= 55.0:
         return RiskLevel.NO_TRAVEL
     level = _band_below_no_travel(wind_mph, 25.0, 35.0, 45.0)
     if level is RiskLevel.SEVERE and load_weight_lb > 30_000:
@@ -60,14 +68,14 @@ def classify_wind(wind_mph: float, *, load_weight_lb: int) -> RiskLevel:
 
 def classify_rain(rain_in_per_h: float) -> RiskLevel:
     """Risk Level of a rain rate; exactly 1.00 in/h is still Severe (the spec's ``>`` wins)."""
-    if rain_in_per_h > 1.0:
+    if _checked(rain_in_per_h) > 1.0:
         return RiskLevel.NO_TRAVEL
     return _band_below_no_travel(rain_in_per_h, 0.10, 0.25, 0.50)
 
 
 def classify_snow(snow_in_per_h: float) -> RiskLevel:
     """Risk Level of a snowfall rate; exactly 3.0 in/h is still Severe."""
-    if snow_in_per_h > 3.0:
+    if _checked(snow_in_per_h) > 3.0:
         return RiskLevel.NO_TRAVEL
     return _band_below_no_travel(snow_in_per_h, 0.5, 1.0, 2.0)
 

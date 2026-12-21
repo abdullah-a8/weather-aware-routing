@@ -1,10 +1,13 @@
 import copy
+import json
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import httpx
 import pytest
 import respx
 
+from domain.forecast import HourlyForecast
 from domain.geo import LatLng
 from providers.errors import ProviderRateLimitedError
 from providers.open_meteo import (
@@ -259,3 +262,87 @@ async def test_throttling_is_reported_so_the_caller_can_say_the_provider_is_busy
         await _provider(client).hourly_forecasts(
             [RAWLINS_CELL], start_utc=_hour(21, 12), end_utc=_hour(21, 15)
         )
+
+
+_DROP = object()
+
+
+async def _one_location(client: httpx.AsyncClient, hourly: dict[str, object]) -> object:
+    """The provider's series for the recorded location with ``hourly`` columns replaced
+    (``_DROP`` removes one). Sent as raw JSON text: Open-Meteo's parser must cope with NaN."""
+    body = copy.deepcopy(
+        cast(dict[str, dict[str, object]], load_fixture("open_meteo_one_location.json"))
+    )
+    body["hourly"].update(hourly)
+    for column in [k for k, v in hourly.items() if v is _DROP]:
+        del body["hourly"][column]
+    respx.get(FORECAST_API.url).respond(
+        content=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
+    )
+    [forecast] = await _provider(client).hourly_forecasts(
+        [RAWLINS_CELL], start_utc=_hour(21, 12), end_utc=_hour(21, 15)
+    )
+    return forecast
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("wind_gusts_10m", _DROP),
+        ("wind_gusts_10m", "n/a"),
+        ("temperature_2m", [38.1, 36.9]),  # wrong length
+        ("temperature_2m", _DROP),
+        ("weather_code", ["cloudy", "cloudy", "cloudy", "cloudy"]),
+        ("weather_code", _DROP),
+    ],
+)
+async def test_a_missing_or_malformed_display_column_is_left_empty_not_the_location(
+    client: httpx.AsyncClient, column: str, value: object
+) -> None:
+    forecast = await _one_location(client, {column: value})
+
+    assert isinstance(forecast, HourlyForecast)
+    assert forecast.wind_mph == (31.1, 31.1, 32.0, 31.1)
+    shown = {
+        "wind_gusts_10m": forecast.gust_mph,
+        "temperature_2m": forecast.temperature_f,
+        "weather_code": forecast.weather_code,
+    }
+    assert shown.pop(column) == (None, None, None, None)
+    assert all(None not in values for values in shown.values())
+
+
+@respx.mock
+async def test_odd_display_values_are_dropped_one_by_one(client: httpx.AsyncClient) -> None:
+    forecast = await _one_location(
+        client,
+        {
+            "wind_gusts_10m": [45.0, "x", float("nan"), 50.6],
+            "weather_code": [3, None, 2.0, True],
+        },
+    )
+
+    assert isinstance(forecast, HourlyForecast)
+    assert forecast.gust_mph == (45.0, None, None, 50.6)
+    assert forecast.weather_code == (3, None, 2, None)
+
+
+@respx.mock
+async def test_non_finite_or_negative_risk_factor_values_are_missing_so_unknown(
+    client: httpx.AsyncClient,
+) -> None:
+    forecast = await _one_location(
+        client,
+        {
+            "wind_speed_10m": [float("nan"), float("inf"), -3.0, 31.1],
+            "rain": [0.0, float("nan"), 0.0, -0.01],
+            "snowfall": [0.0, 0.0, float("-inf"), 0.0],
+        },
+    )
+
+    assert isinstance(forecast, HourlyForecast)
+    assert forecast.wind_mph == (None, None, None, 31.1)
+    assert forecast.rain_in_per_h == (0.0, None, 0.0, None)
+    assert forecast.snow_in_per_h == (0.0, 0.0, None, 0.0)
+    assert forecast.conditions_at(_hour(21, 12)) is None  # Unknown, never Low

@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderPlan, WYOMING } from "@/test/render-plan";
 
 vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
@@ -12,6 +12,41 @@ async function openWyoming() {
 	const app = await renderPlan(`/plan/${WYOMING.id}`);
 	await screen.findByRole("heading", { level: 1 });
 	return app;
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+/** Opens I-70 W's detail, where its Checkpoint timeline is. */
+async function openI70(user: Awaited<ReturnType<typeof openWyoming>>["user"]) {
+	await user.click(
+		within(screen.getByRole("region", { name: "Routes" })).getByRole("button", {
+			name: /via I-70 W/,
+		}),
+	);
+}
+
+/** Close on the pinned card, focused as MapLibre does when it opens. */
+function focusCardClose() {
+	const close = within(popup() as HTMLElement).getByRole("button", {
+		name: "Close",
+	});
+	close.focus();
+	return close;
+}
+
+/**
+ * Escape from Close on the card: the first closes Close's own tooltip, the
+ * next the card.
+ */
+async function escapeFromClose(user: {
+	keyboard: (keys: string) => Promise<void>;
+}) {
+	await screen.findByText("Close", { selector: "[data-slot=tooltip-content]" });
+	await user.keyboard("{Escape}");
+	await user.keyboard("{Escape}");
 }
 
 /** The recommended I-70's 30-minute break, on the map. */
@@ -124,5 +159,62 @@ describe("Checkpoint popups", () => {
 		expect(await screen.findByText("Close")).toBeVisible();
 		await user.click(within(card).getByRole("button", { name: "Close" }));
 		expect(popup()).not.toBeInTheDocument();
+	});
+});
+
+describe("Closing a pinned card", () => {
+	it("returns focus to the timeline row that pinned it, from Escape or Close", async () => {
+		const { user } = await openWyoming();
+		await openI70(user);
+		const row = screen.getByRole("button", { name: /^Mile 25, Moderate,/ });
+
+		await user.click(row);
+		focusCardClose();
+		await escapeFromClose(user);
+		expect(popup()).not.toBeInTheDocument();
+		expect(row).toHaveFocus();
+
+		await user.click(row);
+		await user.click(focusCardClose());
+		expect(popup()).not.toBeInTheDocument();
+		expect(row).toHaveFocus();
+	});
+
+	it("returns focus to the Rest Stop that pinned it, without previewing its card again", async () => {
+		const { user } = await openWyoming();
+
+		await user.click(restStop());
+		focusCardClose();
+		await escapeFromClose(user);
+
+		expect(restStop()).toHaveFocus();
+		expect(popup()).not.toBeInTheDocument();
+	});
+
+	it("on a phone, focuses the sheet's handle when the row that pinned it is below the lowered sheet", async () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((query: string) => ({
+				matches: query === "(max-width: 767px)",
+				addEventListener: () => {},
+				removeEventListener: () => {},
+			})),
+		);
+		const { user } = await openWyoming();
+		await openI70(user);
+		const row = screen.getByRole("button", { name: /^Mile 25, Moderate,/ });
+		// The lowered sheet leaves the row off the bottom of the screen.
+		vi.spyOn(row, "getBoundingClientRect").mockReturnValue(
+			DOMRect.fromRect({ x: 16, y: 900, width: 300, height: 40 }),
+		);
+
+		await user.click(row);
+		focusCardClose();
+		await escapeFromClose(user);
+
+		// The handle, named for its next step (the map mock doesn't lower it).
+		expect(
+			screen.getByRole("button", { name: /^(Raise|Lower) the panel/ }),
+		).toHaveFocus();
 	});
 });

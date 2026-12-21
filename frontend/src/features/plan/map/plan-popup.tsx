@@ -4,7 +4,7 @@ import {
 	Coffee02Icon,
 } from "@hugeicons/core-free-icons";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import type { RestStop, Route } from "@/api/types";
 import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
@@ -22,6 +22,7 @@ import {
 	usePlanViewStore,
 } from "../plan-view-store";
 import { restStopName } from "../timeline";
+import { returnFocus } from "./return-focus";
 
 /** The card's width (w-64), for keeping it clear of the floating panel. */
 const CARD_WIDTH = 256;
@@ -51,6 +52,7 @@ export function PlanPopup({ route }: { route: Route }) {
 	const { map } = useMap();
 	const pinned = usePlanView(hasPinned);
 	const target = usePlanView(shown);
+	useReturnFocusOnClose(pinned, target);
 	useEffect(() => {
 		if (!pinned) return;
 		const unpinOnEscape = (event: KeyboardEvent) => {
@@ -90,6 +92,33 @@ export function PlanPopup({ route }: { route: Route }) {
 			)}
 		</MapPopup>
 	);
+}
+
+/**
+ * Remembers what had focus when a card was pinned (MapLibre then moves focus
+ * into the card), and hands focus back to it when the card closes, unless the
+ * driver has moved focus on by then.
+ */
+function useReturnFocusOnClose(pinned: boolean, target: string | null) {
+	const opener = useRef<HTMLElement | null>(null);
+	// Before MapLibre's own effect focuses the card.
+	useLayoutEffect(() => {
+		if (!pinned || target === null) return;
+		const active = document.activeElement;
+		if (
+			active instanceof HTMLElement &&
+			active !== document.body &&
+			!active.closest(".maplibregl-popup")
+		)
+			opener.current = active;
+	}, [pinned, target]);
+	useEffect(() => {
+		if (pinned || !opener.current) return;
+		const back = opener.current;
+		opener.current = null;
+		const active = document.activeElement;
+		if (!active || active === document.body) returnFocus(back);
+	}, [pinned]);
 }
 
 /**

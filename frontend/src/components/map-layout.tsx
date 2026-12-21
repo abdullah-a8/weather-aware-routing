@@ -211,6 +211,7 @@ function SheetHandle({
 	return (
 		<button
 			type="button"
+			data-sheet-handle
 			aria-label={NEXT[snap].label}
 			onClick={() => onSnap(NEXT[snap].snap)}
 			onKeyDown={step}

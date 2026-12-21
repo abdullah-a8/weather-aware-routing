@@ -9,6 +9,7 @@ import {
 	usePlanViewStore,
 } from "../plan-view-store";
 import { restStopName } from "../timeline";
+import { focusIsReturning } from "./return-focus";
 
 /**
  * The selected Route's Rest Stops, where the clock runs out. Like a
@@ -43,7 +44,9 @@ function RestStopMarker({ stop, index }: { stop: RestStop; index: number }) {
 					onClick={() => togglePinStop(store, index)}
 					onMouseEnter={() => hover(true)}
 					onMouseLeave={() => hover(false)}
-					onFocus={() => hover(true)}
+					onFocus={() => {
+						if (!focusIsReturning()) hover(true);
+					}}
 					onBlur={() => hover(false)}
 					className="flex size-6 items-center justify-center rounded-md border-2 border-foreground bg-background text-foreground shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60 aria-pressed:bg-foreground aria-pressed:text-background"
 				>

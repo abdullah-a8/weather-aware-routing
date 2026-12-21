@@ -48,6 +48,7 @@ reportMissingTypeStubs = false
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 addopts = "-ra --strict-markers"
+filterwarnings = ["error::DeprecationWarning:ninja.*"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["."]

@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapLayout, type SheetPoints } from "./map-layout";
@@ -23,7 +24,9 @@ function MapProbe() {
 	);
 }
 
-function layout(props: { expanded?: boolean; sheet?: SheetPoints } = {}) {
+function layout(
+	props: { expanded?: boolean; sheet?: SheetPoints; header?: ReactNode } = {},
+) {
 	return (
 		<MapLayout
 			label="Plan"
@@ -189,5 +192,24 @@ describe("from tablets up", () => {
 		expect(screen.queryByRole("button", { name: /the panel/ })).toBeNull();
 		expect(resting()).toHaveTextContent("none");
 		expect(screen.queryByText("Forecast bar")).toBeNull();
+	});
+
+	it("keeps a header in place over the scrolling body, with a hairline under it once the body has scrolled", () => {
+		render(layout({ header: <h1>Denver, CO to Salt Lake City, UT</h1> }));
+		const header = screen.getByRole("heading", { level: 1 }).parentElement;
+		const body = screen.getByRole("textbox", { name: "Origin" }).parentElement;
+		if (!header || !body) throw new Error("not rendered");
+
+		expect(body).toHaveAttribute("data-panel-scroll");
+		expect(body.contains(header)).toBe(false);
+		expect(header).not.toHaveAttribute("data-scrolled");
+
+		body.scrollTop = 40;
+		fireEvent.scroll(body);
+		expect(header).toHaveAttribute("data-scrolled");
+
+		body.scrollTop = 0;
+		fireEvent.scroll(body);
+		expect(header).not.toHaveAttribute("data-scrolled");
 	});
 });

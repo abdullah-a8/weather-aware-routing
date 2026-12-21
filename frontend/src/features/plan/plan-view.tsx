@@ -9,7 +9,7 @@ import { PlanNotices } from "./plan-notices";
 import { PlanViewProvider } from "./plan-view-store";
 import { explainRecommendation } from "./recommendation";
 import { RouteCard } from "./route-card";
-import { DETAIL_HEADING_ID, RouteDetail } from "./route-detail";
+import { DETAIL_HEADING_ID, RouteDetail, RouteDetailBar } from "./route-detail";
 
 type PlanViewProps = {
 	plan: Plan;
@@ -59,8 +59,12 @@ export function PlanView({
 		if (!id) return;
 		focusNext.current = null;
 		if (id === DETAIL_HEADING_ID) {
-			const column = panelRef.current?.closest("[data-panel-scroll]");
-			if (column) column.scrollTop = 0;
+			// The body under the header from tablets up; on a phone, the sheet.
+			let column = panelRef.current?.closest("[data-panel-scroll]");
+			while (column) {
+				column.scrollTop = 0;
+				column = column.parentElement?.closest("[data-panel-scroll]");
+			}
 		}
 		document
 			.getElementById(id)
@@ -77,20 +81,27 @@ export function PlanView({
 				label="Plan"
 				sheet={PLAN_SHEET}
 				expanded={detailRoute !== undefined}
-				panel={
-					<div
-						ref={panelRef}
-						className="flex min-h-full flex-col gap-4 px-4 pt-1 pb-4 md:pt-4"
-					>
+				header={
+					<div className="flex flex-col gap-3 px-4 pt-1 pb-3 md:pt-4">
 						<PlanHeader plan={plan} />
+						{detailRoute && (
+							<RouteDetailBar
+								route={detailRoute}
+								recommended={
+									detailRoute.id === recommended.id ? { noSafeRoute } : null
+								}
+								onBack={back}
+							/>
+						)}
+					</div>
+				}
+				panel={
+					<div ref={panelRef} className="flex flex-col gap-4 px-4 pt-1 pb-4">
 						<PlanNotices plan={plan} />
 						{detailRoute ? (
 							<RouteDetail
 								route={detailRoute}
 								originZone={plan.trip.origin_time_zone}
-								recommended={
-									detailRoute.id === recommended.id ? { noSafeRoute } : null
-								}
 								reason={
 									detailRoute.id === recommended.id
 										? explanation.headline

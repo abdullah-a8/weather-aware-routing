@@ -28,35 +28,79 @@ type RouteDetailProps = {
 	route: Route;
 	/** The Origin's zone: an arrival on its clock goes without its zone. */
 	originZone: string;
-	/** The recommended Route's detail carries the badge. */
-	recommended: { noSafeRoute: boolean } | null;
 	/** Why it won (the Recommendation) or ranks lower (any other Route). */
 	reason: string | undefined;
 	onBack: () => void;
 };
 
 /**
- * One Route in full, in place of the list: its numbers, its Risk Miles by
- * level, why it won or ranks lower, and its Checkpoint timeline. Back (or
- * Escape, once no Checkpoint popup is pinned) returns to the list.
+ * Back (or Escape, once no Checkpoint popup is pinned) returns to the list.
+ * A pinned popup closes first (its own Escape handler, on the document,
+ * runs after this one); the next Escape goes back.
+ */
+function useBackOnEscape(onBack: () => void) {
+	const store = usePlanViewStore();
+	return (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || hasPinned(store.get())) return;
+		onBack();
+	};
+}
+
+/**
+ * The detail's top row, kept with the trip summary over the rest of it:
+ * back to the list, the Route's name and badges, and its Trip time.
+ */
+export function RouteDetailBar({
+	route,
+	recommended,
+	onBack,
+}: {
+	route: Route;
+	/** The recommended Route's detail carries the badge. */
+	recommended: { noSafeRoute: boolean } | null;
+	onBack: () => void;
+}) {
+	const backOnEscape = useBackOnEscape(onBack);
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: Escape from any of its controls goes back.
+		<div
+			onKeyDown={backOnEscape}
+			className="-ml-2 flex min-w-0 items-center gap-1.5"
+		>
+			<IconButton label="All routes" side="bottom" onClick={onBack}>
+				<Icon icon={ArrowLeft02Icon} />
+			</IconButton>
+			<h2
+				id={DETAIL_HEADING_ID}
+				tabIndex={-1}
+				className="min-w-0 truncate text-lg leading-7 font-semibold tracking-tight outline-none"
+			>
+				<RouteName label={route.label} />
+			</h2>
+			{recommended && <RecommendedSign noSafeRoute={recommended.noSafeRoute} />}
+			{route.is_detour && <DetourChip />}
+			<TripTime seconds={route.trip_s} />
+			<span id="route-hint-trip" className="sr-only">
+				{HINTS.trip}
+			</span>
+		</div>
+	);
+}
+
+/**
+ * One Route in full, in place of the list, under its bar: why it won or
+ * ranks lower, its numbers, its Risk Miles by level and its Checkpoint
+ * timeline. It is named by the bar's heading.
  */
 export function RouteDetail({
 	route,
 	originZone,
-	recommended,
 	reason,
 	onBack,
 }: RouteDetailProps) {
-	const store = usePlanViewStore();
+	const backOnEscape = useBackOnEscape(onBack);
 	const rests = route.rest_stops.length;
 	const average = route.summary.average_risk;
-
-	// A pinned popup closes first (its own Escape handler, on the document,
-	// runs after this one); the next Escape goes back.
-	const backOnEscape = (event: KeyboardEvent) => {
-		if (event.key !== "Escape" || hasPinned(store.get())) return;
-		onBack();
-	};
 
 	return (
 		<article
@@ -64,30 +108,11 @@ export function RouteDetail({
 			onKeyDown={backOnEscape}
 			className="flex flex-col gap-4"
 		>
-			<div className="flex flex-col gap-1.5">
-				<div className="-ml-2 flex min-w-0 items-center gap-1.5">
-					<IconButton label="All routes" side="bottom" onClick={onBack}>
-						<Icon icon={ArrowLeft02Icon} />
-					</IconButton>
-					<h2
-						id={DETAIL_HEADING_ID}
-						tabIndex={-1}
-						className="min-w-0 truncate text-lg leading-7 font-semibold tracking-tight outline-none"
-					>
-						<RouteName label={route.label} />
-					</h2>
-					{recommended && (
-						<RecommendedSign noSafeRoute={recommended.noSafeRoute} />
-					)}
-					{route.is_detour && <DetourChip />}
-					<TripTime seconds={route.trip_s} />
-				</div>
-				{reason && (
-					<p className="text-sm text-pretty">
-						<Dotted text={reason} />
-					</p>
-				)}
-			</div>
+			{reason && (
+				<p className="text-sm text-pretty">
+					<Dotted text={reason} />
+				</p>
+			)}
 
 			<dl className="grid grid-cols-3 gap-x-3 gap-y-2.5 rounded-xl bg-muted/40 p-2.5">
 				<Fact term="Drive time">{formatDuration(route.drive_s)}</Fact>
@@ -104,9 +129,6 @@ export function RouteDetail({
 					{average === null ? "Unknown" : average.toFixed(2)}
 				</Fact>
 			</dl>
-			<span id="route-hint-trip" className="sr-only">
-				{HINTS.trip}
-			</span>
 			<span id="route-hint-risk" className="sr-only">
 				{HINTS.risk}
 			</span>

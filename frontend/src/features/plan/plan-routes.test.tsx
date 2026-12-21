@@ -13,6 +13,16 @@ afterEach(() => {
 /** A Route's card in the list, or its detail card, by Route label. */
 const article = (name: RegExp) => screen.getByRole("article", { name });
 
+/**
+ * A Route's detail bar, pinned over the rest of its detail: back, its name
+ * (the detail's heading), its badges and Trip time.
+ */
+const detailBar = (name: string) => {
+	const bar = screen.getByRole("heading", { level: 2, name }).parentElement;
+	if (!bar) throw new Error("no detail bar");
+	return within(bar);
+};
+
 /** The button that makes up a Route's card in the list. */
 const cardButton = (name: RegExp) =>
 	within(screen.getByRole("region", { name: "Routes" })).getByRole("button", {
@@ -81,8 +91,9 @@ describe("Route detail", () => {
 		).not.toBeInTheDocument();
 		const detail = article(/via I-80 W/);
 		expect(screen.getAllByRole("article")).toEqual([detail]);
+		// Named by the heading in its bar, pinned above it.
 		expect(
-			within(detail).getByRole("heading", { level: 2, name: "via I-80 W" }),
+			screen.getByRole("heading", { level: 2, name: "via I-80 W" }),
 		).toHaveFocus();
 		const timeline = within(detail).getByRole("region", {
 			name: "Checkpoint timeline for via I-80 W",
@@ -213,12 +224,19 @@ describe("Route detail", () => {
 		expect(label("via I-70 W, recommended")).not.toHaveClass("opacity-0");
 	});
 
+	/** The part of the panel that scrolls from tablets up, under its header. */
+	const scrollingBody = () => {
+		const scrollers = screen
+			.getByRole("region", { name: "Plan" })
+			.querySelectorAll<HTMLElement>("[data-panel-scroll]");
+		const body = scrollers.item(scrollers.length - 1);
+		if (!body) throw new Error("no scrolling column");
+		return body;
+	};
+
 	it("opens at the top of the column", async () => {
 		const { user } = await openWyoming();
-		const column = screen
-			.getByRole("region", { name: "Plan" })
-			.querySelector<HTMLElement>("[data-panel-scroll]");
-		if (!column) throw new Error("no scrolling column");
+		const column = scrollingBody();
 		column.scrollTop = 240;
 
 		await user.click(cardButton(/via US-40 W/));
@@ -226,19 +244,42 @@ describe("Route detail", () => {
 		expect(column.scrollTop).toBe(0);
 	});
 
+	it("keeps the trip summary and its back row in place while the rest scrolls under them", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-80 W/));
+		const body = scrollingBody();
+
+		const heading = screen.getByRole("heading", {
+			level: 2,
+			name: "via I-80 W",
+		});
+		expect(body.contains(heading)).toBe(false);
+		expect(
+			body.contains(screen.getByRole("button", { name: "All routes" })),
+		).toBe(false);
+		expect(body.contains(screen.getByRole("heading", { level: 1 }))).toBe(
+			false,
+		);
+		expect(
+			body.contains(
+				screen.getByRole("region", {
+					name: "Checkpoint timeline for via I-80 W",
+				}),
+			),
+		).toBe(true);
+	});
+
 	it("leads with the Trip time in its header and sums up the rest in a grid, each hard word explained in a tooltip", async () => {
 		const { user } = await openWyoming();
 		await user.click(cardButton(/via I-70 W/));
 
 		const stats = within(article(/via I-70 W/));
-		const trip = stats.getByRole("button", { name: "Trip time 9 h 22 min" });
+		const trip = detailBar("via I-70 W").getByRole("button", {
+			name: "Trip time 9 h 22 min",
+		});
 		expect(trip).toHaveAccessibleDescription(
 			"Drive time plus breaks and rests",
 		);
-		expect(
-			stats.getByRole("heading", { level: 2, name: "via I-70 W" })
-				.parentElement,
-		).toContainElement(trip);
 
 		const fact = (term: string) =>
 			stats.getByText(term, { selector: "dt, dt *" }).closest("div");
@@ -295,7 +336,9 @@ describe("Route detail", () => {
 		await user.click(cardButton(/via I-70 W/));
 
 		const detail = article(/via I-70 W/);
-		expect(within(detail).getByText("Recommended")).toBeInTheDocument();
+		expect(
+			detailBar("via I-70 W").getByText("Recommended"),
+		).toBeInTheDocument();
 		expect(detail).toHaveTextContent(
 			"Avoids 75 mi of No Travel on I\u201180 W · +40 min",
 		);
@@ -306,7 +349,9 @@ describe("Route detail", () => {
 		await user.click(cardButton(/via I-80 W/));
 
 		const detail = article(/via I-80 W/);
-		expect(within(detail).queryByText("Recommended")).not.toBeInTheDocument();
+		expect(
+			detailBar("via I-80 W").queryByText("Recommended"),
+		).not.toBeInTheDocument();
 		const legend = within(
 			within(detail).getByRole("list", { name: "Risk miles" }),
 		);
@@ -385,7 +430,9 @@ describe("Route detail", () => {
 		await user.click(cardButton(/Detour via Lecompte, LA/));
 
 		const detail = article(/Detour via Lecompte, LA/);
-		expect(within(detail).getByText("Detour")).toBeInTheDocument();
+		expect(
+			detailBar("Detour via Lecompte, LA").getByText("Detour"),
+		).toBeInTheDocument();
 		expect(
 			within(detail).getByText("Rest stops").closest("div"),
 		).toHaveTextContent(/^Rest stopsNone$/);
@@ -433,7 +480,9 @@ describe("No Safe Route", () => {
 		expect(card).not.toHaveTextContent("Recommended");
 
 		await user.click(cardButton(/via I-70 W/));
-		expect(article(/via I-70 W/)).toHaveTextContent("Least No Travel");
+		expect(
+			detailBar("via I-70 W").getByText("Least No Travel"),
+		).toBeInTheDocument();
 	});
 
 	it("labels that Route on the map like any selected Route, never as the green sign", async () => {

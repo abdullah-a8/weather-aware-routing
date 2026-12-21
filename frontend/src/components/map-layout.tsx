@@ -12,6 +12,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { usePhone } from "@/hooks/use-phone";
+import { cn } from "@/lib/utils";
 import {
 	LowerSheetContext,
 	MapSheetContext,
@@ -53,6 +54,12 @@ const NEXT: Record<SheetSnap, { snap: SheetSnap; label: string }> = {
 type MapLayoutProps = {
 	/** Accessible name of the panel, e.g. "Trip". */
 	label: string;
+	/**
+	 * What stays at the panel's top from tablets up while the rest scrolls
+	 * under it, a hairline below it once it has; on a phone it scrolls with
+	 * the rest of the sheet.
+	 */
+	header?: ReactNode;
 	panel: ReactNode;
 	map: ReactNode;
 	sheet: SheetPoints;
@@ -79,6 +86,7 @@ type MapLayoutProps = {
  */
 export function MapLayout({
 	label,
+	header,
 	panel,
 	map,
 	sheet,
@@ -176,9 +184,18 @@ export function MapLayout({
 							<Drawer.Content
 								ref={content}
 								data-panel-scroll
-								className="min-h-0 flex-1 overflow-y-hidden overscroll-contain group-data-[sheet=full]/main:overflow-y-auto md:overflow-y-auto md:rounded-2xl"
+								className={cn(
+									"min-h-0 flex-1 overflow-y-hidden overscroll-contain group-data-[sheet=full]/main:overflow-y-auto md:rounded-2xl",
+									header === undefined
+										? "md:overflow-y-auto"
+										: "md:flex md:flex-col md:overflow-y-hidden",
+								)}
 							>
-								{panel}
+								{header === undefined ? (
+									panel
+								) : (
+									<PinnedHeader header={header}>{panel}</PinnedHeader>
+								)}
 							</Drawer.Content>
 							{phone && (
 								<div
@@ -203,6 +220,37 @@ export function MapLayout({
 				</MapSheetContext>
 			</div>
 		</main>
+	);
+}
+
+/**
+ * From tablets up, the header stays put and the body scrolls under it; a
+ * hairline shows under the header only while the body is scrolled.
+ */
+function PinnedHeader({
+	header,
+	children,
+}: {
+	header: ReactNode;
+	children: ReactNode;
+}) {
+	const [scrolled, setScrolled] = useState(false);
+	return (
+		<>
+			<div
+				data-scrolled={scrolled || undefined}
+				className="shrink-0 border-b border-transparent bg-background transition-colors duration-150 md:data-scrolled:border-border"
+			>
+				{header}
+			</div>
+			<div
+				data-panel-scroll
+				onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+				className="md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain"
+			>
+				{children}
+			</div>
+		</>
 	);
 }
 

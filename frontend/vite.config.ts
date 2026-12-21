@@ -14,6 +14,16 @@ const config = defineConfig({
 		tanstackRouter({ target: "react", autoCodeSplitting: true }),
 		viteReact(),
 	],
+	server: {
+		port: 3000,
+		proxy: {
+			// Same-origin /api in dev, mirroring the Vercel rewrite in production.
+			"/api": {
+				target: process.env.API_PROXY_TARGET ?? "http://localhost:8000",
+				changeOrigin: true,
+			},
+		},
+	},
 });
 
 export default config;

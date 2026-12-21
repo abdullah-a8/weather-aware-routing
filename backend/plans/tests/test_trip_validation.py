@@ -102,3 +102,23 @@ def test_the_error_carries_a_message_for_the_driver() -> None:
     assert caught.value.message == (
         "Gross Weight (Load Weight + Tare Weight) is 85,000 lb; the limit is 80,000 lb."
     )
+
+
+def test_a_departure_time_skipped_by_the_spring_forward_gap_is_rejected() -> None:
+    # 2027-03-14 02:30 never happens in Denver: clocks jump from 02:00 MST to 03:00 MDT.
+    trip = replace(TRIP, departure_time=datetime(2027, 3, 14, 2, 30))
+
+    with pytest.raises(TripInvalidError) as caught:
+        validate_trip(
+            trip, origin_time_zone="America/Denver", now=datetime(2027, 3, 13, tzinfo=UTC)
+        )
+
+    assert caught.value.field == "departure_time"
+    assert "does not exist" in caught.value.message
+    assert "02:30" in caught.value.message
+
+
+def test_a_departure_time_repeated_by_the_fall_back_fold_is_accepted() -> None:
+    trip = replace(TRIP, departure_time=datetime(2026, 11, 1, 1, 30))
+
+    validate_trip(trip, origin_time_zone="America/Denver", now=datetime(2026, 10, 31, tzinfo=UTC))

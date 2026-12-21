@@ -52,18 +52,26 @@ class TripInvalidError(ValueError):
 def departure_utc(local: datetime, time_zone: str) -> datetime:
     """The UTC moment of a naive wall-clock time in ``time_zone``.
 
-    Daylight-saving edges are resolved deterministically (``fold=0``): a time skipped by the
-    spring-forward gap is read with the offset before the jump (so 02:30 becomes 03:30
-    daylight time), and a time repeated by the fall-back fold is its first occurrence.
+    A time repeated by the fall-back fold is its first occurrence (``fold=0``). A time the
+    spring-forward gap skips has no moment; ``validate_trip`` rejects it first.
     """
     return local.replace(tzinfo=ZoneInfo(time_zone), fold=0).astimezone(UTC)
 
 
+def _exists(local: datetime, time_zone: str) -> bool:
+    """False for a wall-clock time the spring-forward gap skips: its UTC moment reads back
+    as a different local time."""
+    zone = ZoneInfo(time_zone)
+    return departure_utc(local, time_zone).astimezone(zone).replace(tzinfo=None) == local
+
+
 def validate_trip(trip: Trip, *, origin_time_zone: str, now: datetime | None) -> None:
-    """Raise ``TripInvalidError`` for the first rule ``trip`` breaks.
+    """Raise ``TripInvalidError`` for the first rule ``trip`` breaks, including a Departure
+    Time the Origin's clocks skip (spring forward).
 
     The departure window (at most an hour before ``now``, at most 14 days after) is judged on
-    the Departure Time read in the Origin's zone; ``now=None`` skips it (Scenario replays).
+    the Departure Time read in the Origin's zone; ``now=None`` skips it (Scenario replays and
+    re-runs of saved Trips).
     """
     if haversine_mi(trip.origin.location, trip.destination.location) < MIN_TRIP_MI:
         raise TripInvalidError(
@@ -74,6 +82,14 @@ def validate_trip(trip: Trip, *, origin_time_zone: str, now: datetime | None) ->
             "load_weight_lb",
             f"Gross Weight (Load Weight + Tare Weight) is {trip.gross_weight_lb:,} lb; "
             f"the limit is {MAX_GROSS_WEIGHT_LB:,} lb.",
+        )
+    if not _exists(trip.departure_time, origin_time_zone):
+        raise TripInvalidError(
+            "departure_time",
+            f"{trip.departure_time:%H:%M} on {trip.departure_time.day} "
+            f"{trip.departure_time:%B %Y} does not exist "
+            "at the Origin: the clocks spring forward over it. Pick a time outside the "
+            "skipped hour.",
         )
     if now is None:
         return

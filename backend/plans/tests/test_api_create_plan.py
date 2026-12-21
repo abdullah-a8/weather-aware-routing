@@ -126,6 +126,16 @@ async def test_the_departure_format_error_says_what_to_send(async_client: AsyncC
     )
 
 
+async def test_a_departure_time_the_clocks_skip_is_rejected(async_client: AsyncClient) -> None:
+    # 02:30 on 14 March 2027 never happens in Denver (clocks jump from 02:00 to 03:00).
+    response = await _post(async_client, _body(departure_time="2027-03-14T02:30"))
+
+    assert response.status_code == 422
+    error = response.json()
+    assert (error["code"], error["field"]) == ("validation_error", "departure_time")
+    assert "does not exist" in error["message"]
+
+
 async def test_a_body_that_is_not_json_is_a_bad_request(async_client: AsyncClient) -> None:
     response = await async_client.post("/api/plans", "{not json", content_type="application/json")
 

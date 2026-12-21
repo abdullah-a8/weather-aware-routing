@@ -47,6 +47,8 @@ JSON under `/api` (Django Ninja, async). The contract is [`backend/openapi.json`
 | `GET /scenarios` | 200 list | |
 | `POST /scenarios/{slug}/plans` | 201 Plan replayed offline from the recording | 404, 422, 429 |
 
+`departure_time` is wall-clock time at the Origin (`YYYY-MM-DDTHH:MM`). A time the clocks skip when they spring forward is rejected with a 422 on `departure_time`; a time repeated when they fall back means its first occurrence.
+
 Every error has the same body, `{"code", "message", "field"}`. `field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. A 429 carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop), counted in Postgres: Plans 10 a minute and 100 a day, place search 60 a minute.
 
 If the forecast service is down, the Plan is still built: affected Checkpoints are Unknown. `forecast_status` is `complete` when no Checkpoint is Unknown, `unavailable` when all are, and `partial` otherwise. Forecasts are cached in Postgres per 0.25° cell for an hour (ADR 0006). Place suggestions are cached for a day in Django's per-process memory cache.

@@ -1,14 +1,16 @@
 """A ``ForecastProvider`` decorator that caches forecasts in Postgres by 0.25° cell (ADR 0006).
 
 Every location is snapped to its forecast grid cell; cells with a fresh cached series whose
-hours cover the requested window are read from the database, and all the others are fetched from the
-wrapped provider in one batched call (at the cell centres) and stored.
+hours cover the servable part of the requested window are read from the database, and all
+the others are fetched from the wrapped provider in one batched call (at the cell centres)
+and stored.
 
-Misses are fetched under one lock per process, re-checking the cache once it is held, so
-concurrent cold Plans for the same cells cost one upstream fetch instead of one each. The
-price is that a miss for other cells waits for the fetch in progress (a second or two); hits
-never wait. Across processes a stored series is only ever replaced by one fetched at the
-same time or later, so whichever fetch finishes last, the newest weather stays.
+Within a process, fetches in progress are shared by cell: a request missing a cell another
+request is already fetching waits for that fetch instead of fetching it again, while its
+other cells are fetched at once, so concurrent cold Plans for the same cells cost one
+upstream fetch and requests for unrelated cells never wait on each other. Across processes
+a stored series is only ever replaced by one fetched at the same time or later, so
+whichever fetch finishes last, the newest weather stays.
 """
 
 import asyncio
@@ -54,20 +56,18 @@ def _store(rows: Sequence[_Row]) -> None:
             cursor.executemany(_UPSERT, rows)
 
 
-_fetch_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakKeyDictionary()
+type _Fetch = asyncio.Task[dict[str, HourlyForecast]]
+
+_in_flight: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, _Fetch]] = WeakKeyDictionary()
 
 
-def _fetch_lock() -> asyncio.Lock:
-    """The running loop's lock around "re-check the cache, fetch the misses, store them".
+def _fetches_in_flight() -> dict[str, _Fetch]:
+    """The running loop's fetches in progress (fetch and store), by the cell ids they fetch.
 
-    One per event loop, so one per worker process in production (and per test). An
-    ``asyncio.Lock`` belongs to the loop it first waits on, hence the keying.
+    One map per event loop, so one per worker process in production (and per test): a task
+    belongs to the loop it runs on, hence the keying.
     """
-    loop = asyncio.get_running_loop()
-    lock = _fetch_locks.get(loop)
-    if lock is None:
-        lock = _fetch_locks[loop] = asyncio.Lock()
-    return lock
+    return _in_flight.setdefault(asyncio.get_running_loop(), {})
 
 
 def _utc_now() -> datetime:
@@ -191,14 +191,51 @@ class CachingForecastProvider:
             return []
         now = self._now()
         fresh_since = now if self._refresh else now - self._fresh_for
-        first, last = self._servable(start_utc, end_utc)
-        found = await self._cached((c.id for c in unique), first, last, fresh_since)
+        window = self._servable(start_utc, end_utc)
+        found = await self._cached((c.id for c in unique), *window, fresh_since)
         missing = [cell for cell in unique if cell.id not in found]
         if missing:
-            async with _fetch_lock():
-                # A request that held the lock may have fetched some of them meanwhile.
-                found |= await self._cached((c.id for c in missing), first, last, fresh_since)
-                missing = [cell for cell in missing if cell.id not in found]
-                if missing:
-                    found |= await self._fetch(missing, start_utc, end_utc, self._now())
+            found |= await self._fill(missing, start_utc, end_utc, window, fresh_since)
         return [found.get(cell.id) for cell in cells]
+
+    def _start_fetch(self, cells: Sequence[GridCell], start: datetime, end: datetime) -> _Fetch:
+        """Fetch and store ``cells`` in a task other requests can share until it is done."""
+        in_flight = _fetches_in_flight()
+        fetch = asyncio.create_task(self._fetch(cells, start, end, self._now()))
+        for cell in cells:
+            in_flight[cell.id] = fetch
+
+        def finished(_: _Fetch) -> None:
+            for cell in cells:
+                if in_flight.get(cell.id) is fetch:
+                    del in_flight[cell.id]
+
+        fetch.add_done_callback(finished)
+        return fetch
+
+    async def _fill(
+        self,
+        missing: Sequence[GridCell],
+        start: datetime,
+        end: datetime,
+        window: tuple[datetime, datetime],
+        fresh_since: datetime,
+    ) -> dict[str, HourlyForecast]:
+        """Fetch the ``missing`` cells, sharing any fetch already in progress for some of them.
+
+        Shared cells are read back from the database once those fetches finish; any they did
+        not get (failed, stale for a refresh, or a narrower window) are fetched here. Fetches
+        are shielded so a cancelled request never cancels one another request is waiting on.
+        """
+        in_flight = _fetches_in_flight()
+        shared = {in_flight[c.id] for c in missing if c.id in in_flight}
+        waited = [c for c in missing if c.id in in_flight]
+        own = [c for c in missing if c.id not in in_flight]
+        found = await asyncio.shield(self._start_fetch(own, start, end)) if own else {}
+        if waited:
+            await asyncio.gather(*(asyncio.shield(f) for f in shared), return_exceptions=True)
+            found |= await self._cached((c.id for c in waited), *window, fresh_since)
+            rest = [c for c in waited if c.id not in found]
+            if rest:
+                found |= await asyncio.shield(self._start_fetch(rest, start, end))
+        return found

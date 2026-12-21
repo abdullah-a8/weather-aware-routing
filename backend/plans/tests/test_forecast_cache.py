@@ -214,6 +214,93 @@ async def test_a_concurrent_request_for_other_cells_fetches_only_those() -> None
     assert results[1] == [_series(41.75), _series(41.25)]
 
 
+class CellGatedProvider(RecordingProvider):
+    """A ``RecordingProvider`` that holds back answers for ``gated`` locations until
+    ``release`` is set; other locations are answered at once."""
+
+    def __init__(self, gated: frozenset[LatLng]) -> None:
+        super().__init__()
+        self.gated = gated
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> list[HourlyForecast | None]:
+        if self.gated.intersection(locations):
+            self.entered.set()
+            await self.release.wait()
+        return await super().hourly_forecasts(locations, start_utc=start_utc, end_utc=end_utc)
+
+
+async def test_a_request_for_other_cells_never_waits_for_a_fetch_in_progress() -> None:
+    inner = CellGatedProvider(gated=frozenset({RAWLINS}))
+    slow = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+    )
+    await inner.entered.wait()  # RAWLINS is being fetched and will not finish yet
+
+    other = await asyncio.wait_for(
+        _cache(inner).hourly_forecasts([LARAMIE], start_utc=START, end_utc=END), timeout=2
+    )
+
+    assert other == [_series(41.25)]
+    assert not slow.done()
+    inner.release.set()
+    assert await slow == [_series(41.75)]
+    assert inner.calls == [[LARAMIE], [RAWLINS]]
+
+
+async def test_a_request_sharing_a_cell_in_progress_fetches_only_its_other_cells() -> None:
+    inner = CellGatedProvider(gated=frozenset({RAWLINS}))
+    first = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+    )
+    await inner.entered.wait()
+    second = asyncio.create_task(
+        _cache(inner).hourly_forecasts([LARAMIE, RAWLINS], start_utc=START, end_utc=END)
+    )
+    for _ in range(50):  # LARAMIE is fetched at once while RAWLINS is still held back
+        if [LARAMIE] in inner.calls:
+            break
+        await asyncio.sleep(0.01)
+    assert inner.calls == [[LARAMIE]]
+    assert not second.done()  # it still needs RAWLINS from the first request's fetch
+
+    inner.release.set()
+
+    assert await second == [_series(41.25), _series(41.75)]
+    assert await first == [_series(41.75)]
+    assert inner.calls == [[LARAMIE], [RAWLINS]]  # RAWLINS was fetched once, for both
+
+
+class FailingOnceProvider(GatedProvider):
+    """A ``GatedProvider`` whose first answer is ``None`` (a failed fetch) for every location."""
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> list[HourlyForecast | None]:
+        answer = await super().hourly_forecasts(locations, start_utc=start_utc, end_utc=end_utc)
+        return [None] * len(locations) if len(self.calls) == 1 else answer
+
+
+async def test_a_cell_the_shared_fetch_failed_to_get_is_fetched_by_the_waiting_request() -> None:
+    inner = FailingOnceProvider()
+    first = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+    )
+    await inner.entered.wait()
+    second = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+    )
+    await asyncio.sleep(0.05)
+    inner.release.set()
+
+    assert await first == [None]
+    assert await second == [_series(41.75)]
+    assert inner.calls == [[RAWLINS], [RAWLINS]]
+
+
 async def test_coverage_is_judged_on_the_hours_returned_not_the_window_asked_for() -> None:
     # The upstream series stops at END (e.g. the forecast horizon), short of the asked END + 5 h.
     inner = RecordingProvider()

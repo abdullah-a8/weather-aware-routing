@@ -65,7 +65,6 @@ export function PlanView({
 		<PlanViewProvider key={plan.id}>
 			<MapLayout
 				label="Plan"
-				brand={false}
 				panel={
 					<div className="flex min-h-full flex-col gap-4 px-4 pt-1 pb-4 md:pt-4">
 						<PlanHeader plan={plan} />

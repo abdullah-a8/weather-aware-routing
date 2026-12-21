@@ -542,6 +542,9 @@ describe("Plan view states", () => {
 		expect(
 			screen.getByText("Check the link, or plan the trip again."),
 		).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Weather-Aware Routing" }),
+		).toHaveAttribute("href", "/");
 		expect(screen.getByRole("link", { name: "Plan a trip" })).toHaveAttribute(
 			"href",
 			"/",

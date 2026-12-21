@@ -85,7 +85,6 @@ function Planner() {
 	return (
 		<MapLayout
 			label="Trip"
-			brand={false}
 			panel={
 				<div className="flex min-h-full flex-col px-4 pt-1 pb-4 md:pt-4">
 					<h1 className="sr-only">Plan a trip</h1>

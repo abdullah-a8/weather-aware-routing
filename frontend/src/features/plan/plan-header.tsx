@@ -18,7 +18,11 @@ import { formatCalendarDate, formatPounds } from "@/lib/format";
 import { shortPlaceLabel } from "@/lib/place";
 import { formatZonedDateTime } from "@/lib/time";
 
-/** The Trip this Plan answers, when its forecast is from, and what to do next. */
+/**
+ * The Trip this Plan answers, when its forecast is from (when it was fetched;
+ * for older Plans, when the Plan was built; for a Scenario, the recorded
+ * date), and what to do next.
+ */
 export function PlanHeader({ plan }: { plan: Plan }) {
 	const { trip, scenario } = plan;
 	const headingRef = useRef<HTMLHeadingElement>(null);
@@ -99,7 +103,10 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 				<p className="text-xs text-muted-foreground">
 					Forecast from{" "}
 					<span className="text-foreground">
-						{formatZonedDateTime(plan.created_at, browserZone())}
+						{formatZonedDateTime(
+							plan.forecast_fetched_at ?? plan.created_at,
+							browserZone(),
+						)}
 					</span>
 				</p>
 			)}

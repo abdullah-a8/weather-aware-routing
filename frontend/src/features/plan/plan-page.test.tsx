@@ -1,5 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import type { Plan } from "@/api/types";
 import { type ApiCall, apiError, mockApi } from "@/test/api";
 import francine from "@/test/fixtures/hurricane-francine-rain.plan.json";
@@ -224,6 +232,47 @@ describe("Plan view", () => {
 			name: "Heatmap: Risk for this load",
 		});
 		expect(within(scale).getByText("No data")).toBeInTheDocument();
+	});
+
+	describe("Forecast from", () => {
+		const zoneBefore = process.env.TZ;
+		beforeAll(() => {
+			process.env.TZ = "UTC";
+		});
+		afterAll(() => {
+			process.env.TZ = zoneBefore;
+		});
+
+		const served = (plan: Plan) =>
+			renderPlan(`/plan/${plan.id}`, ({ path }) =>
+				path === `/api/plans/${plan.id}` ? Response.json(plan) : undefined,
+			);
+
+		it("dates a live Plan's forecast by when it was fetched, not when the Plan was built", async () => {
+			await served({
+				...LIVE,
+				id: "fetched",
+				created_at: "2026-12-21T10:30:00Z",
+				forecast_fetched_at: "2026-12-21T09:15:00Z",
+			});
+
+			expect(await screen.findByText(/^Forecast from/)).toHaveTextContent(
+				"Forecast from Mon 21 Dec, 9:15 AM UTC",
+			);
+		});
+
+		it("falls back to when the Plan was built if the fetch time is unknown", async () => {
+			await served({
+				...LIVE,
+				id: "older",
+				created_at: "2026-12-21T10:30:00Z",
+				forecast_fetched_at: null,
+			});
+
+			expect(await screen.findByText(/^Forecast from/)).toHaveTextContent(
+				"Forecast from Mon 21 Dec, 10:30 AM UTC",
+			);
+		});
 	});
 
 	it("has no forecast warning when every Checkpoint has a forecast", async () => {

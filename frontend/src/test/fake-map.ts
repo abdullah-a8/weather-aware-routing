@@ -1,0 +1,144 @@
+import { type Mock, vi } from "vitest";
+
+type Listener = (event: Record<string, unknown>) => void;
+type FakeSource = {
+	spec: Record<string, unknown>;
+	data: unknown;
+	setData: Mock<(data: unknown) => void>;
+	play: Mock<() => void>;
+	pause: Mock<() => void>;
+};
+type Layer = {
+	id: string;
+	type: string;
+	source?: string;
+	[key: string]: unknown;
+};
+
+/**
+ * Just enough of a MapLibre map to drive the Plan map's native layers in
+ * jsdom: it records sources, the layer order, feature state, paint changes
+ * and camera moves, and lets a test fire layer events.
+ */
+export class FakeMap {
+	layers: Layer[] = [
+		{ id: "water", type: "fill" },
+		{ id: "roads", type: "line" },
+		{ id: "place-labels", type: "symbol" },
+	];
+	sources = new Map<string, FakeSource>();
+	featureState = new Map<string, Record<string, unknown>>();
+	paint = new Map<string, Record<string, unknown>>();
+	listeners: { type: string; layer?: string; listener: Listener }[] = [];
+	canvas = { style: { cursor: "" } };
+	container = { clientHeight: 800, querySelector: () => null };
+	zoom = 5;
+	easeTo = vi.fn();
+	fitBounds = vi.fn();
+	rendered: unknown[] = [];
+
+	getStyle = () => ({ layers: this.layers });
+	getLayersOrder = () => this.layers.map((l) => l.id);
+	getLayer = (id: string) => this.layers.find((l) => l.id === id);
+	addLayer = (layer: Layer, before?: string) => {
+		const at = before ? this.layers.findIndex((l) => l.id === before) : -1;
+		if (at === -1) this.layers.push(layer);
+		else this.layers.splice(at, 0, layer);
+	};
+	removeLayer = (id: string) => {
+		this.layers = this.layers.filter((l) => l.id !== id);
+	};
+	addSource = (id: string, spec: Record<string, unknown>) => {
+		const source: FakeSource = {
+			spec,
+			data: spec.data,
+			setData: vi.fn((data: unknown) => {
+				source.data = data;
+			}),
+			play: vi.fn(),
+			pause: vi.fn(),
+		};
+		this.sources.set(id, source);
+	};
+	getSource = (id: string) => this.sources.get(id);
+	removeSource = (id: string) => this.sources.delete(id);
+	setFeatureState = (
+		{ source, id }: { source: string; id: number | string },
+		state: Record<string, unknown>,
+	) => {
+		const key = `${source}:${id}`;
+		this.featureState.set(key, { ...this.featureState.get(key), ...state });
+	};
+	setPaintProperty = (layer: string, name: string, value: unknown) => {
+		this.paint.set(layer, { ...this.paint.get(layer), [name]: value });
+	};
+	on = (type: string, layerOrListener: string | Listener, maybe?: Listener) => {
+		if (typeof layerOrListener === "string")
+			this.listeners.push({
+				type,
+				layer: layerOrListener,
+				listener: maybe as Listener,
+			});
+		else this.listeners.push({ type, listener: layerOrListener });
+		return this;
+	};
+	once = this.on;
+	off = (
+		type: string,
+		layerOrListener: string | Listener,
+		maybe?: Listener,
+	) => {
+		const listener =
+			typeof layerOrListener === "string" ? maybe : layerOrListener;
+		this.listeners = this.listeners.filter(
+			(l) => !(l.type === type && l.listener === listener),
+		);
+		return this;
+	};
+	queryRenderedFeatures = () => this.rendered;
+	getCanvas = () => this.canvas;
+	getContainer = () => this.container;
+	getZoom = () => this.zoom;
+	setMissingStyleImageResolver = vi.fn();
+	hasImage = () => false;
+	addImage = vi.fn();
+
+	/** Fires a map event, as for a pointer over `layer` (or the map). */
+	fire(
+		type: string,
+		layer: string | undefined,
+		event: Record<string, unknown> = {},
+	) {
+		for (const l of this.listeners)
+			if (l.type === type && l.layer === layer)
+				l.listener({ point: [0, 0], ...event });
+	}
+
+	layerIds() {
+		return this.layers.map((l) => l.id);
+	}
+}
+
+/** A stand-in for `maplibregl.Marker`, recording where it was put. */
+export class FakeMarker {
+	static last: FakeMarker | null = null;
+	element: HTMLElement;
+	lngLat: [number, number] = [0, 0];
+	added = false;
+	constructor({ element }: { element: HTMLElement }) {
+		this.element = element;
+		FakeMarker.last = this;
+	}
+	setLngLat(lngLat: [number, number]) {
+		this.lngLat = lngLat;
+		return this;
+	}
+	addTo() {
+		this.added = true;
+		return this;
+	}
+	remove() {
+		this.added = false;
+		return this;
+	}
+}

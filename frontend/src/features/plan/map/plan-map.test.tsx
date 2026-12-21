@@ -1,0 +1,282 @@
+import { act, render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Corridor, Plan } from "@/api/types";
+import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
+import { FakeMap, FakeMarker } from "@/test/fake-map";
+import wyomingCorridor from "@/test/fixtures/wyoming-high-wind.corridor.json";
+import wyoming from "@/test/fixtures/wyoming-high-wind.plan.json";
+import {
+	createPlanViewStore,
+	PlanViewProvider,
+	type PlanViewStore,
+} from "../plan-view-store";
+import { FitToRoutes } from "./fit-to-routes";
+import { LAYERS, SOURCES } from "./map-style";
+import { RouteLayers } from "./route-layers";
+import { TruckMarker } from "./truck-marker";
+
+const context = vi.hoisted(() => ({
+	value: null as unknown as Record<string, unknown>,
+}));
+vi.mock("@/components/ui/map", async () => ({
+	...(await import("@/test/map-mock")),
+	useMap: () => context.value,
+}));
+
+const PLAN = wyoming as unknown as Plan;
+const [I80, I70] = PLAN.routes;
+let map: FakeMap;
+let store: PlanViewStore;
+
+beforeEach(() => {
+	map = new FakeMap();
+	store = createPlanViewStore();
+	context.value = {
+		map,
+		mapLib: { Marker: FakeMarker },
+		isLoaded: true,
+		isGlobe: false,
+		resolvedTheme: "dark",
+	};
+	vi.stubGlobal(
+		"matchMedia",
+		vi.fn(() => ({ matches: false })),
+	);
+	// Frames run synchronously so map updates can be asserted directly.
+	vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
+		run(0);
+		return 0;
+	});
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+function withStore(children: ReactNode) {
+	return <PlanViewProvider store={store}>{children}</PlanViewProvider>;
+}
+
+describe("RouteLayers", () => {
+	it("stacks the Routes under the basemap's labels and the Checkpoints on top", () => {
+		render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+
+		expect(map.layerIds()).toEqual([
+			"water",
+			"roads",
+			LAYERS.otherRoutes,
+			LAYERS.otherRoutesHit,
+			LAYERS.selectedCasing,
+			LAYERS.selectedLine,
+			"place-labels",
+			LAYERS.checkpoints,
+		]);
+	});
+
+	it("draws the selected Route as Risk Level stretches and its Checkpoints", () => {
+		render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I80} onSelectRoute={() => {}} />,
+			),
+		);
+
+		const stretches = map.getSource(SOURCES.selected)?.data as {
+			features: { properties: { risk: string } }[];
+		};
+		expect(stretches.features.map((f) => f.properties.risk)).toContain(
+			"no_travel",
+		);
+		const checkpoints = map.getSource(SOURCES.checkpoints)?.data as {
+			features: unknown[];
+		};
+		expect(checkpoints.features).toHaveLength(I80.checkpoints.length);
+	});
+
+	it("swaps the data in place when another Route is selected", () => {
+		const view = render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+		const source = map.getSource(SOURCES.checkpoints);
+
+		view.rerender(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I80} onSelectRoute={() => {}} />,
+			),
+		);
+
+		expect(map.getSource(SOURCES.checkpoints)).toBe(source);
+		expect(source?.setData).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				features: expect.arrayContaining([expect.anything()]),
+			}),
+		);
+		expect((source?.data as { features: unknown[] }).features).toHaveLength(
+			I80.checkpoints.length,
+		);
+	});
+
+	it("highlights a hovered Checkpoint, and flies to a pinned one", () => {
+		render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+
+		act(() =>
+			map.fire("mousemove", LAYERS.checkpoints, { features: [{ id: 3 }] }),
+		);
+		expect(store.get()).toMatchObject({ hovered: 3, hoverFrom: "map" });
+		expect(map.featureState.get(`${SOURCES.checkpoints}:3`)).toEqual({
+			hover: true,
+		});
+
+		act(() => map.fire("click", LAYERS.checkpoints, { features: [{ id: 3 }] }));
+		expect(store.get().pinned).toBe(3);
+		expect(map.easeTo).toHaveBeenCalledWith(
+			expect.objectContaining({
+				center: [I70.checkpoints[3].lng, I70.checkpoints[3].lat],
+			}),
+		);
+
+		act(() => map.fire("mouseleave", LAYERS.checkpoints));
+		expect(store.get().hovered).toBeNull();
+		expect(map.featureState.get(`${SOURCES.checkpoints}:3`)).toEqual({
+			hover: false,
+			pinned: true,
+		});
+
+		// A click on empty map unpins.
+		act(() => map.fire("click", undefined));
+		expect(store.get().pinned).toBeNull();
+	});
+
+	it("selects an unselected Route clicked on the map", () => {
+		const onSelectRoute = vi.fn();
+		render(
+			withStore(
+				<RouteLayers
+					plan={PLAN}
+					selected={I70}
+					onSelectRoute={onSelectRoute}
+				/>,
+			),
+		);
+
+		act(() =>
+			map.fire("mousemove", LAYERS.otherRoutesHit, { features: [{ id: 0 }] }),
+		);
+		expect(map.canvas.style.cursor).toBe("pointer");
+		act(() =>
+			map.fire("click", LAYERS.otherRoutesHit, {
+				features: [{ id: 0, properties: { id: "route-1" } }],
+			}),
+		);
+		expect(onSelectRoute).toHaveBeenCalledWith("route-1");
+		act(() => map.fire("mouseleave", LAYERS.otherRoutesHit));
+		expect(map.canvas.style.cursor).toBe("");
+	});
+
+	it("removes its layers and sources when it goes away", () => {
+		const view = render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+		view.unmount();
+		expect(map.layerIds()).toEqual(["water", "roads", "place-labels"]);
+		expect(map.sources.size).toBe(0);
+	});
+});
+
+describe("TruckMarker", () => {
+	it("follows the Forecast Hour along the selected Route without re-rendering", () => {
+		render(
+			withStore(
+				<TruckMarker route={I70} departureUtc={PLAN.trip.departure_utc} />,
+			),
+		);
+		const marker = FakeMarker.last;
+		expect(marker?.added).toBe(true);
+		expect(marker?.lngLat[0]).toBeCloseTo(I70.checkpoints[0].lng, 4);
+
+		// 8 h 15 min in: on the 30-minute break.
+		act(() => store.set({ hour: 8.25 }));
+		expect(marker?.lngLat[0]).toBeCloseTo(I70.rest_stops[0].lng, 2);
+		expect(marker?.element).toHaveTextContent("On break");
+
+		act(() => store.set({ hour: 20 }));
+		expect(marker?.element).toHaveTextContent("Arrived");
+		expect(marker?.element).toHaveAttribute("data-state", "arrived");
+	});
+});
+
+describe("FitToRoutes", () => {
+	it("frames every Route once", () => {
+		const view = render(<FitToRoutes plan={PLAN} />);
+		view.rerender(<FitToRoutes plan={PLAN} />);
+
+		expect(map.fitBounds).toHaveBeenCalledTimes(1);
+		const [[west, south], [east, north]] = map.fitBounds.mock.calls[0][0];
+		expect(west).toBeLessThan(-111.8);
+		expect(east).toBeGreaterThan(-105);
+		expect(south).toBeLessThan(39.5);
+		expect(north).toBeGreaterThan(41);
+	});
+});
+
+describe("CorridorHeatmap", () => {
+	const corridor = wyomingCorridor as unknown as Corridor;
+
+	beforeEach(() => {
+		// jsdom has no 2D canvas: a context that accepts pixels is enough.
+		vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+			() =>
+				({
+					createImageData: (w: number, h: number) => ({
+						data: new Uint8ClampedArray(w * h * 4),
+					}),
+					putImageData: vi.fn(),
+				}) as unknown as CanvasRenderingContext2D,
+		);
+	});
+
+	it("goes under the Routes and fades in once painted", () => {
+		render(
+			withStore(
+				<>
+					<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />
+					<CorridorHeatmap corridor={corridor} />
+				</>,
+			),
+		);
+
+		const ids = map.layerIds();
+		expect(ids.indexOf(LAYERS.heatmap)).toBe(
+			ids.indexOf(LAYERS.otherRoutes) - 1,
+		);
+		expect(map.paint.get(LAYERS.heatmap)).toEqual({ "raster-opacity": 0.9 });
+		expect(map.getSource(SOURCES.heatmap)?.pause).toHaveBeenCalled();
+	});
+
+	it("repaints for a new hour and hides when switched off", () => {
+		render(withStore(<CorridorHeatmap corridor={corridor} />));
+		const source = map.getSource(SOURCES.heatmap);
+		const painted = source?.pause.mock.calls.length ?? 0;
+
+		act(() => store.set({ hour: 12.5 }));
+		expect(source?.pause.mock.calls.length).toBe(painted + 1);
+
+		act(() => store.set({ layer: "off" }));
+		expect(map.paint.get(LAYERS.heatmap)).toEqual({ "raster-opacity": 0 });
+
+		act(() => store.set({ layer: "wind" }));
+		expect(map.paint.get(LAYERS.heatmap)).toEqual({ "raster-opacity": 0.9 });
+	});
+});

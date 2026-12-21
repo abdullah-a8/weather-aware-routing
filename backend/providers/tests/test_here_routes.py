@@ -2,7 +2,8 @@ import copy
 import itertools
 import json
 import logging
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -19,6 +20,8 @@ from providers.errors import (
     ProviderUnavailableError,
     RouteNotFoundError,
 )
+from providers.here import routing
+from providers.here.detours import farthest_point
 from providers.here.polyline import decode_polyline
 from providers.here.routing import HERE_ROUTES_URL, HereRouteProvider
 from providers.tests.conftest import load_fixture
@@ -236,6 +239,27 @@ async def test_fewer_than_three_routes_are_topped_up_with_a_labelled_detour(
     # Labelled by where the detour strays farthest from the main route, near Medicine Bow.
     assert len(towns.asked) == 1
     assert haversine_mi(towns.asked[0], LatLng(41.86, -106.06)) < 3
+
+
+@respx.mock
+async def test_finding_where_a_detour_strays_runs_off_the_event_loop(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Comparing every sample of two long polylines takes a while: it must not stall the loop.
+    threads: list[int] = []
+
+    def recorded(route: Sequence[LatLng], main: Sequence[LatLng]) -> LatLng:
+        threads.append(threading.get_ident())
+        return farthest_point(route, main)
+
+    monkeypatch.setattr(routing, "farthest_point", recorded)
+    _here_with_detours("here_routes_laramie_rawlins_first_only.json")
+
+    routes = await _laramie_to_rawlins(client, _Towns("Medicine Bow, WY"))
+
+    assert routes[1].label == "Detour via Medicine Bow, WY"
+    assert len(threads) == 1
+    assert threads[0] != threading.get_ident()
 
 
 @respx.mock

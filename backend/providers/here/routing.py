@@ -129,7 +129,9 @@ class HereRouteProvider:
         town = None
         if self._towns is not None:
             try:
-                town = await self._towns.town_near(farthest_point(detour.polyline, main.polyline))
+                # Pairwise distances over two polylines: too slow for the event loop.
+                point = await asyncio.to_thread(farthest_point, detour.polyline, main.polyline)
+                town = await self._towns.town_near(point)
             except ProviderError as error:
                 logger.info("detour town lookup failed: %s", error)
         road = next((r for r in detour.roads if f"via {r}" not in taken), None)

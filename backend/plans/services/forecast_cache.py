@@ -3,12 +3,16 @@
 Every location is snapped to its forecast grid cell; cells with a fresh cached series whose
 hours cover the requested window are read from the database, and all the others are fetched from the
 wrapped provider in one batched call (at the cell centres) and stored. Concurrent requests
-that miss the same cells both fetch and both upsert, so a race costs a duplicate fetch but
-never an error.
+that miss the same cells both fetch; a stored series is only ever replaced by one fetched at
+the same time or later, so whichever finishes last, the newest weather stays.
 """
 
+import json
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
+
+from asgiref.sync import sync_to_async
+from django.db import connection
 
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
@@ -19,6 +23,29 @@ from plans.models import CachedForecast
 FRESH_FOR = timedelta(hours=1)  # Open-Meteo's best-match models update about hourly
 
 type _Json = dict[str, object]
+
+
+_TABLE = CachedForecast._meta.db_table
+# Insert, or replace a cached series only with one fetched at the same time or later: a slow
+# fetch that started earlier must not overwrite newer weather another request stored first.
+_UPSERT = f"""
+    INSERT INTO {_TABLE} (cell_id, fetched_at, start_utc, end_utc, series)
+    VALUES (%s, %s, %s, %s, %s::jsonb)
+    ON CONFLICT (cell_id) DO UPDATE SET
+        fetched_at = EXCLUDED.fetched_at,
+        start_utc = EXCLUDED.start_utc,
+        end_utc = EXCLUDED.end_utc,
+        series = EXCLUDED.series
+    WHERE {_TABLE}.fetched_at <= EXCLUDED.fetched_at
+"""  # noqa: S608 - the table name is ours; values are bound parameters
+
+type _Row = tuple[str, datetime, datetime, datetime, str]
+
+
+def _store(rows: Sequence[_Row]) -> None:
+    if rows:
+        with connection.cursor() as cursor:
+            cursor.executemany(_UPSERT, rows)
 
 
 def _utc_now() -> datetime:
@@ -101,20 +128,17 @@ class CachingForecastProvider:
             for cell, forecast in zip(cells, series, strict=True)
             if forecast is not None
         }
-        await CachedForecast.objects.abulk_create(
+        await sync_to_async(_store)(
             [
-                CachedForecast(
-                    cell_id=cell_id,
-                    fetched_at=now,
-                    start_utc=forecast.hours_utc[0],
-                    end_utc=forecast.hours_utc[-1],
-                    series=_series_to_json(forecast),
+                (
+                    cell_id,
+                    now,
+                    forecast.hours_utc[0],
+                    forecast.hours_utc[-1],
+                    json.dumps(_series_to_json(forecast)),
                 )
                 for cell_id, forecast in fetched.items()
-            ],
-            update_conflicts=True,
-            unique_fields=["cell_id"],
-            update_fields=["fetched_at", "start_utc", "end_utc", "series"],
+            ]
         )
         return fetched
 

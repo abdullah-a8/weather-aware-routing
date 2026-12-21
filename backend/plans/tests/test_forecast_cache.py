@@ -186,3 +186,57 @@ async def test_coverage_is_judged_on_the_hours_returned_not_the_window_asked_for
     await _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
 
     assert inner.calls == [[RAWLINS], [RAWLINS]]  # the short series never counts as covering
+
+
+class WeatherProvider:
+    """Answers every location with the same series of ``wind_mph``."""
+
+    def __init__(self, wind_mph: float) -> None:
+        self.wind_mph = wind_mph
+        self.calls = 0
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> list[HourlyForecast | None]:
+        self.calls += 1
+        return [_series(self.wind_mph) for _ in locations]
+
+
+async def test_an_older_fetch_finishing_last_never_overwrites_a_newer_one() -> None:
+    # Two workers miss the same cell: the one that fetched at NOW + 1 min stores first, then
+    # the one that fetched at NOW (older weather) finishes and tries to store too.
+    newer, older = WeatherProvider(40.0), WeatherProvider(10.0)
+    await CachingForecastProvider(newer, now=Clock(NOW + timedelta(minutes=1))).hourly_forecasts(
+        [RAWLINS], start_utc=START, end_utc=END
+    )
+    late = await CachingForecastProvider(older, now=Clock(NOW)).hourly_forecasts(
+        [RAWLINS],
+        start_utc=START,
+        end_utc=END + timedelta(hours=1),  # not covered: it fetches
+    )
+    reader = WeatherProvider(0.0)
+
+    cached = await CachingForecastProvider(
+        reader, now=Clock(NOW + timedelta(minutes=2))
+    ).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+
+    assert older.calls == 1
+    assert late == [_series(10.0)]  # the late caller still gets what it fetched
+    assert reader.calls == 0
+    assert cached == [_series(40.0)]
+
+
+async def test_a_newer_fetch_replaces_an_older_one() -> None:
+    await CachingForecastProvider(WeatherProvider(10.0), now=Clock(NOW)).hourly_forecasts(
+        [RAWLINS], start_utc=START, end_utc=END
+    )
+    later = NOW + timedelta(minutes=90)
+    await CachingForecastProvider(WeatherProvider(40.0), now=Clock(later)).hourly_forecasts(
+        [RAWLINS], start_utc=START, end_utc=END
+    )
+
+    cached = await CachingForecastProvider(WeatherProvider(0.0), now=Clock(later)).hourly_forecasts(
+        [RAWLINS], start_utc=START, end_utc=END
+    )
+
+    assert cached == [_series(40.0)]

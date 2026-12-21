@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from domain.forecast import HourlyForecast
+from domain.risk import RiskLevel, assess
 from domain.weather import Conditions
 
 T0 = datetime(2026, 1, 10, 0, 0, tzinfo=UTC)
@@ -114,6 +115,56 @@ def test_hours_must_be_consecutive_utc_stamps(hours: tuple[datetime, ...]) -> No
             temperature_f=(0.0,) * n,
             weather_code=(0,) * n,
         )
+
+
+def _wind_series(start: datetime, wind_mph: tuple[float, ...]) -> HourlyForecast:
+    n = len(wind_mph)
+    return HourlyForecast(
+        hours_utc=tuple(start + timedelta(hours=i) for i in range(n)),
+        wind_mph=wind_mph,
+        gust_mph=(None,) * n,
+        rain_in_per_h=(0.0,) * n,
+        snow_in_per_h=(0.0,) * n,
+        temperature_f=(None,) * n,
+        weather_code=(None,) * n,
+    )
+
+
+@pytest.mark.parametrize(
+    ("before_mph", "after_mph", "minutes", "expected_mph"),
+    [
+        (20.5, 25.9, 50, 25.0),  # 20.5 + 5.4 * 50/60
+        (31.0, 35.8, 50, 35.0),  # 31.0 + 4.8 * 50/60
+        (41.0, 45.8, 50, 45.0),
+        (51.0, 55.8, 50, 55.0),
+    ],
+    ids=["25 mph", "35 mph", "45 mph", "55 mph"],
+)
+def test_interpolated_wind_exactly_on_a_band_edge_is_that_edge_not_a_hair_under(
+    before_mph: float, after_mph: float, minutes: int, expected_mph: float
+) -> None:
+    # Four hours into the series, the float offset carries noise that put these a hair under.
+    forecast = _wind_series(T0, (0.0, 0.0, 0.0, 0.0, before_mph, after_mph))
+
+    conditions = forecast.conditions_at(T0 + timedelta(hours=4, minutes=minutes))
+
+    assert conditions is not None
+    assert conditions.wind_mph == expected_mph
+
+
+def test_recorded_wyoming_wind_between_42_9_and_46_5_mph_at_12_35_is_45_mph() -> None:
+    # Wyoming Scenario, cell 0.25:160:-422: the series starts 2026-03-12T13:00Z, and hours 23
+    # and 24 (12:00 and 13:00 on 03-13) give 42.9 and 46.5 mph; 42.9 + 3.6 * 35/60 = 45.0.
+    start = datetime(2026, 3, 12, 13, 0, tzinfo=UTC)
+    forecast = _wind_series(start, (0.0,) * 23 + (42.9, 46.5))
+
+    conditions = forecast.conditions_at(datetime(2026, 3, 13, 12, 35, tzinfo=UTC))
+
+    assert conditions is not None
+    assert conditions.wind_mph == 45.0
+    assessment = assess(conditions, load_weight_lb=45_000)
+    assert assessment is not None
+    assert assessment.wind == RiskLevel.NO_TRAVEL  # 45-54 mph with a Load over 30,000 lb
 
 
 @pytest.mark.parametrize(

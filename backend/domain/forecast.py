@@ -8,6 +8,7 @@ from itertools import pairwise
 from domain.weather import Conditions
 
 HOUR = timedelta(hours=1)
+WIND_DECIMALS = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,10 @@ class HourlyForecast:
             return a + (b - a) * fraction
 
         wind = between(self.wind_mph)
+        if wind is not None:
+            # Far finer than the forecast's 0.1 mph, coarse enough to drop float noise that
+            # would put a wind landing exactly on a band edge a hair under it.
+            wind = round(wind, WIND_DECIMALS)
         rain = self.rain_in_per_h[containing]
         snow = self.snow_in_per_h[containing]
         if wind is None or rain is None or snow is None:

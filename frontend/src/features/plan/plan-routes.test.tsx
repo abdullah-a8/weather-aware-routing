@@ -68,7 +68,7 @@ describe("Route detail", () => {
 			name: "Checkpoint timeline for via I-80 W",
 		});
 		expect(
-			within(timeline).getByText("Wind 47 mph · load rule"),
+			within(timeline).getByText("Wind 47 mph, gusts 75 · load rule · 45°F"),
 		).toBeInTheDocument();
 	});
 
@@ -243,18 +243,28 @@ describe("Route detail", () => {
 		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
 	});
 
-	it("shows a Checkpoint's weather by icon, each value still named for screen readers", async () => {
+	it("sums up a Checkpoint in two short lines beside its clock time, the zone named on its day's heading", async () => {
 		const { user } = await openWyoming();
 		await user.click(cardButton(/via I-70 W/));
 
 		const row = screen.getByRole("button", { name: /^Mile 25, Moderate,/ });
-		expect(row).toHaveAccessibleDescription(
-			"Wind 34 mph Gust 75 mph Rain 0.00 in/hr Snow 0.00 in/hr Temperature 42°F",
+		// The name keeps the zone the screen leaves to the day heading.
+		expect(row).toHaveAccessibleName(
+			"Mile 25, Moderate, Wind 34 mph, 8:39 AM MDT",
 		);
-		const weather = document.getElementById(
-			row.getAttribute("aria-describedby") ?? "",
+		expect(row).toHaveAccessibleDescription("Wind 34 mph, gusts 75 · 42°F");
+		expect(row.closest("li")).toHaveTextContent(
+			/^8:39 AMMile 25ModerateWind 34 mph, gusts 75 · 42°F$/,
 		);
-		expect(weather?.querySelectorAll("svg")).toHaveLength(5);
+
+		const timeline = screen.getByRole("list", {
+			name: "Checkpoints on via I-70 W",
+		});
+		expect(within(timeline).getAllByRole("listitem")[0]).toHaveTextContent(
+			/^Thu 12 Mar · MDT$/,
+		);
+		// No rain or snow fell on this Route: none is listed as 0.00 in/hr.
+		expect(timeline).not.toHaveTextContent("in/hr");
 	});
 
 	it("lists the Route's Checkpoints, Rest Stops and days", async () => {
@@ -268,6 +278,7 @@ describe("Route detail", () => {
 		expect(timeline.getAllByRole("listitem")).toHaveLength(24);
 		expect(timeline.getByText("30-minute break")).toBeInTheDocument();
 		expect(timeline.getByText("Thu 12 Mar")).toBeInTheDocument();
+		expect(timeline.getByText("MDT")).toBeInTheDocument();
 	});
 
 	it("marks a Detour Route and says when it has no Rest Stops", async () => {

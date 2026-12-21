@@ -3,6 +3,7 @@ import type { Checkpoint, Plan, RestStop, Route } from "@/api/types";
 import wyoming from "@/test/fixtures/wyoming-high-wind.plan.json";
 import {
 	buildTimeline,
+	describeConditions,
 	describeGoverningFactor,
 	restStopName,
 } from "./timeline";
@@ -88,6 +89,34 @@ describe("buildTimeline", () => {
 		]);
 	});
 
+	it("gives each row its clock time, and the zone once per day on its heading", () => {
+		const rows = buildTimeline({
+			checkpoints: [checkpoint(0, 0, "2026-03-12T14:00:00Z")],
+			rest_stops: [stop("break", 10, "2026-03-12T22:00:00Z")],
+		});
+		expect(rows).toMatchObject([
+			{ kind: "day", label: "Thu 12 Mar", zone: "MDT" },
+			{ kind: "checkpoint", time: "8:00 AM", zone: null },
+			{ kind: "rest", time: "4:00 PM", zone: null },
+		]);
+	});
+
+	it("names a row's zone only where it differs from its day heading's", () => {
+		const rows = buildTimeline({
+			checkpoints: [
+				checkpoint(0, 0, "2026-03-12T14:00:00Z"),
+				// Further on, on Pacific time.
+				checkpoint(1, 300, "2026-03-12T20:00:00Z", "America/Los_Angeles"),
+			],
+			rest_stops: [],
+		});
+		expect(rows).toMatchObject([
+			{ kind: "day", zone: "MDT" },
+			{ kind: "checkpoint", time: "8:00 AM", zone: null },
+			{ kind: "checkpoint", time: "1:00 PM", zone: "PDT" },
+		]);
+	});
+
 	it("lays out the recorded Wyoming I-80 Route with its one break", () => {
 		const i80 = (wyoming as unknown as Plan).routes[0];
 		const rows = buildTimeline(i80);
@@ -119,6 +148,68 @@ function weather(overrides: Partial<Checkpoint>): Checkpoint {
 		...overrides,
 	} as Checkpoint;
 }
+
+describe("describeConditions", () => {
+	it("puts the gusts with the wind, then the load rule and the temperature", () => {
+		expect(
+			describeConditions(
+				weather({
+					risk_level: "no_travel",
+					wind_mph: 39.5,
+					gust_mph: 67.3,
+					temperature_f: 53.1,
+					levels: { wind: "no_travel", rain: "low", snow: "low" },
+				}),
+			),
+		).toBe("Wind 40 mph, gusts 67 · load rule · 53°F");
+		expect(
+			describeConditions(
+				weather({ wind_mph: 14.9, gust_mph: 24.6, temperature_f: 50.2 }),
+			),
+		).toBe("Wind 15 mph, gusts 25 · 50°F");
+	});
+
+	it("leaves out gusts no stronger than the wind, and rain or snow that isn't falling", () => {
+		expect(
+			describeConditions(
+				weather({ wind_mph: 4.9, gust_mph: 4.9, temperature_f: 45.5 }),
+			),
+		).toBe("Wind 5 mph · 46°F");
+	});
+
+	it("adds rain or snow that is falling, after the Governing Factor", () => {
+		expect(
+			describeConditions(
+				weather({
+					risk_level: "high",
+					governing_factor: "snow",
+					snow_in_per_h: 1.2,
+					rain_in_per_h: 0.1,
+					temperature_f: 30,
+					levels: { wind: "low", rain: "moderate", snow: "high" },
+				}),
+			),
+		).toBe("Snow 1.20 in/hr · rain 0.10 in/hr · 30°F");
+		expect(
+			describeConditions(
+				weather({ snow_in_per_h: 0.3, temperature_f: null, gust_mph: 15 }),
+			),
+		).toBe("Wind 10 mph, gusts 15 · snow 0.30 in/hr");
+	});
+
+	it("has nothing to say for an Unknown Checkpoint", () => {
+		expect(
+			describeConditions(
+				weather({
+					risk_level: "unknown",
+					governing_factor: null,
+					wind_mph: null,
+					levels: null,
+				}),
+			),
+		).toBeNull();
+	});
+});
 
 describe("describeGoverningFactor", () => {
 	it("names the factor and its value", () => {

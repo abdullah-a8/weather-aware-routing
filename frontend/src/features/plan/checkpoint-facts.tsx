@@ -18,47 +18,32 @@ import { cn } from "@/lib/utils";
 import { RiskChip } from "./risk-chip";
 import { describeGoverningFactor } from "./timeline";
 
-/**
- * The headline of a Checkpoint: where, when, how risky and why. `compact`
- * leaves out the ETA, for the timeline, which shows it in its own column;
- * otherwise (the map's card) the Mile is the card's heading.
- */
-export function CheckpointHeading({
-	checkpoint,
-	compact = false,
-}: {
-	checkpoint: Checkpoint;
-	compact?: boolean;
-}) {
+/** The headline of a Checkpoint on the map's card: where, when, how risky and why. */
+export function CheckpointHeading({ checkpoint }: { checkpoint: Checkpoint }) {
 	const reason = describeGoverningFactor(checkpoint);
-	// Inside the timeline's button only phrasing content is allowed.
-	const Box = compact ? "span" : "div";
-	const Mile = compact ? "span" : "h3";
 	return (
-		<Box className="flex min-w-0 flex-col gap-0.5">
-			<Box className="flex items-center gap-2">
-				<Mile className="font-semibold tabular-nums">
+		<div className="flex min-w-0 flex-col gap-0.5">
+			<div className="flex items-center gap-2">
+				<h3 className="font-semibold tabular-nums">
 					Mile {formatMileCount(checkpoint.mile)}
-				</Mile>
+				</h3>
 				<RiskChip status={checkpoint.risk_level} />
-			</Box>
-			{!compact && (
-				<span className="text-muted-foreground tabular-nums">
-					ETA {formatZonedTime(checkpoint.eta_utc, checkpoint.time_zone)}
-				</span>
-			)}
+			</div>
+			<span className="text-muted-foreground tabular-nums">
+				ETA {formatZonedTime(checkpoint.eta_utc, checkpoint.time_zone)}
+			</span>
 			{reason ? (
 				<span className="font-medium">{reason}</span>
 			) : (
 				<span className="text-muted-foreground">No forecast for this ETA</span>
 			)}
-		</Box>
+		</div>
 	);
 }
 
 /**
- * Every weather value at a Checkpoint, the same in the timeline and the map
- * popup: an icon per value, its name kept for screen readers ("Wind 5 mph").
+ * Every weather value at a Checkpoint, on the map's card: an icon per
+ * value, its name kept for screen readers ("Wind 5 mph").
  */
 export function CheckpointWeather({
 	checkpoint,

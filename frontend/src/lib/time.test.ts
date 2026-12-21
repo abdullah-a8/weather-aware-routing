@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
 	forecastHourLabel,
+	formatZonedClock,
 	formatZonedDateTime,
 	formatZonedDay,
 	formatZonedTime,
 	formatZonedWeekdayTime,
+	zoneAbbreviation,
 	zonedDayKey,
 } from "./time";
 
@@ -18,6 +20,12 @@ describe("zoned times", () => {
 		expect(formatZonedTime("2024-09-11T17:17:04Z", CHICAGO)).toBe(
 			"12:17 PM CDT",
 		);
+	});
+
+	it("splits the clock from the zone where the zone is shown once for many times", () => {
+		expect(formatZonedClock("2026-03-12T14:00:00Z", DENVER)).toBe("8:00 AM");
+		expect(zoneAbbreviation("2026-03-12T14:00:00Z", DENVER)).toBe("MDT");
+		expect(zoneAbbreviation("2026-01-12T14:00:00Z", DENVER)).toBe("MST");
 	});
 
 	it("reads moments the API sends with fractional seconds", () => {

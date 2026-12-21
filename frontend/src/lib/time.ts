@@ -42,6 +42,16 @@ export function formatZonedTime(moment: Moment, zone: string): string {
 	return `${p.time} ${p.zone}`;
 }
 
+/** "8:00 AM", for a list whose zone is shown once. */
+export function formatZonedClock(moment: Moment, zone: string): string {
+	return partsIn(moment, zone).time;
+}
+
+/** "MDT": the zone's abbreviation at that moment. */
+export function zoneAbbreviation(moment: Moment, zone: string): string {
+	return partsIn(moment, zone).zone;
+}
+
 /** "Thu 12 Mar". */
 export function formatZonedDay(moment: Moment, zone: string): string {
 	const p = partsIn(moment, zone);

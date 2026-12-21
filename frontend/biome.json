@@ -15,6 +15,7 @@
 			"**/*.config.ts",
 			"!**/src/routeTree.gen.ts",
 			"!**/src/api/schema.gen.ts",
+			"!**/src/test/fixtures",
 			"!**/src/styles.css"
 		]
 	},

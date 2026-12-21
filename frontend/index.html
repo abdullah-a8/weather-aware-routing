@@ -1,10 +1,23 @@
-
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark" style="color-scheme: dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta
+      name="description"
+      content="Compare truck routes by the weather forecast at each checkpoint's ETA and get a recommended route."
+    />
+    <title>Weather-Aware Routing</title>
+    <script>
+      // Apply the stored theme before first paint (key matches THEME_STORAGE_KEY).
+      try {
+        if (localStorage.getItem("theme") === "light") {
+          document.documentElement.classList.replace("dark", "light");
+          document.documentElement.style.colorScheme = "light";
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

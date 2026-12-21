@@ -12,7 +12,9 @@ const Passthrough = ({ children }: { children?: ReactNode }) => <>{children}</>;
 export const Map = ({ children }: { children?: ReactNode }) => (
 	<div data-testid="map">{children}</div>
 );
-export const MapControls = () => null;
+export const MapControls = ({ children }: { children?: ReactNode }) => (
+	<div data-testid="map-controls">{children}</div>
+);
 export const MapMarker = ({ children }: { children?: ReactNode }) => (
 	<div>{children}</div>
 );

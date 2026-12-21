@@ -75,7 +75,9 @@
   --border: oklch(0.22 0.012 250 / 11%);
   --input: oklch(0.22 0.012 250 / 18%);
   --ring: oklch(0.55 0.11 163);
-
+  /* Everything that floats over the map (panel, map controls, toasts), as
+     `shadow-(--shadow-float)`; no border. */
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.16);
 
   /* Risk scale: keep in sync with src/lib/risk.ts (a test enforces it). */
   --risk-low: #008cba;
@@ -105,7 +107,8 @@
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.7 0.12 163);
-
+  /* Stronger shadows, plus a faint white ring in place of a border. */
+  --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -6px rgb(0 0 0 / 0.55);
 
   --risk-low: #52c1e1;
   --risk-moderate: #f2dd5a;

@@ -9,6 +9,7 @@ import {
 	watchBasemap,
 } from "./basemap";
 import { useAppTheme } from "./theme-provider";
+import { ThemeToggle } from "./theme-toggle";
 
 /** The lower 48 as [[west, south], [east, north]]. */
 export const CONTINENTAL_US: [[number, number], [number, number]] = [
@@ -52,7 +53,9 @@ export function BaseMap({
 				attributionControl={{ compact: true, customAttribution: CREDITS }}
 				className="bg-muted"
 			>
-				<MapControls position="top-right" showZoom showCompass />
+				<MapControls position="top-right" showZoom showCompass>
+					<ThemeToggle />
+				</MapControls>
 				<BasemapTidy />
 				<BasemapWatch basemap={basemap} onFail={() => setBasemap("fallback")} />
 				{children}

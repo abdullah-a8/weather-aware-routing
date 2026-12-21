@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { ThemeToggle } from "./theme-toggle";
 
 export function AppHeader() {
 	return (
-		<header className="z-20 flex h-12 shrink-0 items-center justify-between border-b bg-background px-3 md:px-4">
+		<header className="z-20 flex h-12 shrink-0 items-center border-b bg-background px-3 md:px-4">
 			<Link
 				to="/"
 				className="-mx-1.5 flex items-center gap-2.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -13,7 +12,6 @@ export function AppHeader() {
 					Weather-Aware Routing
 				</span>
 			</Link>
-			<ThemeToggle />
 		</header>
 	);
 }

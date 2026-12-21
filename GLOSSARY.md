@@ -10,6 +10,14 @@ Helps a truck driver choose between candidate routes for a trip by forecasting t
 A single journey request: an **Origin**, a **Destination**, a **Departure Time**, a **Load Weight**, and a **Tare Weight**.
 _Avoid_: Journey, job, request
 
+**Origin**:
+The place the truck leaves from on a **Trip**. The truck may leave loaded or empty.
+_Avoid_: Start, pickup, shipper
+
+**Destination**:
+The place the truck is driving to on a **Trip**.
+_Avoid_: End, drop-off, receiver
+
 **Departure Time**:
 The moment the truck leaves the **Origin**, entered in the **Origin**'s local time. It is the zero point for every **ETA** and for the **Forecast Hour**.
 _Avoid_: Start time, pickup time

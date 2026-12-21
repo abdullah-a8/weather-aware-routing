@@ -4,6 +4,7 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 	page,
 }) => {
 	await page.goto("/");
+	await page.getByRole("button", { name: "Recorded storms" }).click();
 	await page.getByRole("button", { name: /High wind on I-80/ }).click();
 
 	await expect(page).toHaveURL(/\/plan\/[\w-]+$/);

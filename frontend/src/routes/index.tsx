@@ -14,7 +14,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { MapLayout } from "@/components/map-layout";
 import { describePlanError } from "@/features/trip/plan-errors";
 import { PlanProgress } from "@/features/trip/plan-progress";
-import { ScenarioList } from "@/features/trip/scenario-list";
+import { ScenarioPicker } from "@/features/trip/scenario-picker";
 import { TripForm } from "@/features/trip/trip-form";
 import { TripMap } from "@/features/trip/trip-map";
 import type { TripFormValues } from "@/features/trip/trip-schema";
@@ -107,7 +107,7 @@ function Planner() {
 						fieldError={fieldError}
 						prefill={prefill}
 						presets={(sampling) => (
-							<ScenarioList
+							<ScenarioPicker
 								onPick={(scenario) => replay(scenario, sampling())}
 								disabled={pending}
 								pendingSlug={

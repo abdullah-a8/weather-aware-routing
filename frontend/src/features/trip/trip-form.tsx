@@ -45,8 +45,8 @@ type TripFormProps = {
 	/** An error the API reported against one field. */
 	fieldError?: { field: TripFieldName; message: string } | null;
 	/**
-	 * Rendered above the fields: ready-made starting points. Gets the Sampling
-	 * Interval and Hours of Service currently chosen in the form.
+	 * Ready-made starting points, in the top row beside the settings. Gets the
+	 * Sampling Interval and Hours of Service currently chosen in the form.
 	 */
 	presets?: (sampling: () => ScenarioPlanRequest) => ReactNode;
 	/** A Trip to start from (e.g. the Plan the driver came back from). */
@@ -145,6 +145,7 @@ export function TripForm({
 			<div className="flex items-center gap-1">
 				{brand}
 				<div className="ml-auto flex items-center gap-1">
+					{presets?.(sampling)}
 					<TripSettings
 						control={control}
 						open={settings.open}
@@ -154,7 +155,6 @@ export function TripForm({
 					/>
 				</div>
 			</div>
-			{presets?.(sampling)}
 
 			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
 				<legend className="sr-only">Trip</legend>

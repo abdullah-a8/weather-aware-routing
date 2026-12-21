@@ -23,6 +23,7 @@ test("replays the Wyoming Scenario and recommends I-70 over the faster, windswep
 	page,
 }) => {
 	await page.goto("/");
+	await page.getByRole("button", { name: "Recorded storms" }).click();
 	await page.getByRole("button", { name: /High wind on I-80/ }).click();
 
 	await expect(page).toHaveURL(/\/plan\/[\w-]+$/);

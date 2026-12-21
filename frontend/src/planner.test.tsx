@@ -35,6 +35,13 @@ async function renderPlanner(
 	return { ...app, fetchMock };
 }
 
+/** Opens the recorded storms from their button in the trip card. */
+async function openStorms(user: ReturnType<typeof userEvent.setup>) {
+	await user.click(
+		await screen.findByRole("button", { name: "Recorded storms" }),
+	);
+}
+
 async function planTrip(user: ReturnType<typeof userEvent.setup>) {
 	await screen.findByRole("combobox", { name: "Origin" });
 	await fillTrip(user, { from: "Denver", to: "Salt Lake City", load: "42000" });
@@ -183,10 +190,21 @@ describe("Planner", () => {
 		);
 	});
 
-	it("lists the recorded storms as Scenarios", async () => {
-		await renderPlanner(() => Response.json({}));
+	it("lists the recorded storms behind one button", async () => {
+		const { user } = await renderPlanner(() => Response.json({}));
+		const button = await screen.findByRole("button", {
+			name: "Recorded storms",
+		});
+		await user.hover(button);
+		expect(
+			await screen.findByText("Recorded storms", {
+				selector: "[data-slot=tooltip-content]",
+			}),
+		).toBeVisible();
 
-		const list = await screen.findByRole("group", { name: "Scenarios" });
+		await user.click(button);
+
+		const list = await screen.findByRole("list", { name: "Recorded storms" });
 		const wyoming = await within(list).findByRole("button", {
 			name: /High wind on I-80 in southern Wyoming/,
 		});
@@ -194,6 +212,21 @@ describe("Planner", () => {
 		expect(wyoming).toHaveAccessibleDescription(
 			expect.stringContaining("Denver to Salt Lake City"),
 		);
+	});
+
+	it("says when the recorded storms can't be loaded", async () => {
+		mockApi(({ path }) =>
+			path === "/api/scenarios"
+				? apiError(503, "http_503", "Service Unavailable")
+				: Response.json({ suggestions: [] }),
+		);
+		const { user } = await renderApp("/");
+
+		await openStorms(user);
+
+		expect(
+			await screen.findByText("Recorded storms can't be loaded"),
+		).toBeVisible();
 	});
 
 	it("replays a Scenario in one click and opens its Plan", async () => {
@@ -209,6 +242,7 @@ describe("Planner", () => {
 			},
 		);
 
+		await openStorms(user);
 		await user.click(
 			await screen.findByRole("button", { name: /Hurricane Francine/ }),
 		);
@@ -237,7 +271,10 @@ describe("Planner", () => {
 		);
 		await user.click(screen.getByRole("button", { name: "10 mi" }));
 		await user.click(screen.getByRole("switch", { name: "Hours of service" }));
-		await user.click(screen.getByRole("button", { name: /High wind on I-80/ }));
+		await openStorms(user);
+		await user.click(
+			await screen.findByRole("button", { name: /High wind on I-80/ }),
+		);
 
 		await waitFor(() =>
 			expect(router.state.location.pathname).toBe("/plan/pln_storm"),
@@ -254,6 +291,7 @@ describe("Planner", () => {
 				}),
 		);
 
+		await openStorms(user);
 		await user.click(
 			await screen.findByRole("button", { name: /Hurricane Francine/ }),
 		);

@@ -75,8 +75,21 @@ test("on a phone: replay a Scenario, open a Route's detail at full height, go ba
 	const i80 = sheet.getByRole("article", { name: /via I-80 W/ });
 	await i80.getByRole("button", { name: /via I-80 W/ }).click();
 	await expect(page).toHaveURL(/\?route=route-1$/);
-	// The detail takes the sheet to full height.
+	// The detail takes the sheet to full height, which stops below the
+	// forecast bar: it stays on screen and usable over the timeline.
 	await expect(handle(page, AT_FULL)).toBeVisible();
+	const bar = page.getByRole("group", { name: "Forecast controls" });
+	await expect(async () => {
+		const b = await bar.boundingBox();
+		const s = await sheet.boundingBox();
+		if (!b || !s) throw new Error("not laid out");
+		expect(b.y).toBeGreaterThanOrEqual(0);
+		expect(b.y + b.height).toBeLessThanOrEqual(s.y);
+	}).toPass();
+	const hour = page.getByRole("slider", { name: "Forecast Hour" });
+	await hour.focus();
+	await page.keyboard.press("End");
+	await expect(hour).not.toHaveAttribute("aria-valuenow", "0");
 	await expect(
 		sheet
 			.getByRole("region", { name: "Checkpoint timeline for via I-80 W" })

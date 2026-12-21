@@ -128,12 +128,15 @@ export function PlanView({
  * A phone's sheet arrives at a peek, the summary and the recommended
  * Route's card over the map (252 px); half shows all three cards whole on a
  * 390 × 844 phone (60%: 506 px of the 489 they take; on a 740 px phone the
- * third is mostly in view). A Route's detail takes it to full height.
+ * third is mostly in view). A Route's detail takes it to full height, which
+ * stops below the forecast bar so the driver can still scrub and play the
+ * forecast while reading the timeline.
  */
 export const PLAN_SHEET: SheetPoints = {
 	peek: 252,
 	half: 0.6,
 	initial: "peek",
+	riderAtFull: true,
 };
 
 function findRoute(plan: Plan, id: string): Route {

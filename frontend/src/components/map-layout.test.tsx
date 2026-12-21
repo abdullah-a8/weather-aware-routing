@@ -23,7 +23,7 @@ function MapProbe() {
 	);
 }
 
-function layout(props: { expanded?: boolean } = {}) {
+function layout(props: { expanded?: boolean; sheet?: SheetPoints } = {}) {
 	return (
 		<MapLayout
 			label="Plan"
@@ -50,6 +50,7 @@ const resting = () => screen.getByRole("status", { name: "Sheet" });
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 describe("on a phone", () => {
@@ -150,6 +151,31 @@ describe("on a phone", () => {
 		);
 
 		expect(bar.closest("[inert]")).not.toBeNull();
+	});
+
+	it("stops below what rides on it at full height when asked, as a Plan's forecast bar, which stays in view and usable", async () => {
+		// jsdom lays nothing out: the bar is 154 px tall, the screen 768 px.
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+			function (this: HTMLElement) {
+				return this.firstElementChild?.textContent === "Forecast bar" ? 154 : 0;
+			},
+		);
+		const user = userEvent.setup();
+		render(layout({ sheet: { ...SHEET, riderAtFull: true } }));
+		const sheet = screen.getByRole("region", { name: "Plan" });
+		const bar = screen.getByText("Forecast bar");
+
+		await user.click(
+			screen.getByRole("button", { name: "Raise the panel halfway" }),
+		);
+		await user.click(
+			screen.getByRole("button", { name: "Raise the panel fully" }),
+		);
+
+		expect(resting()).toHaveTextContent("full");
+		expect(bar.closest("[inert]")).toBeNull();
+		// 8 px below the screen's top, then the bar, then 8 px to the sheet.
+		expect(sheet).toHaveStyle({ height: "598px" });
 	});
 });
 

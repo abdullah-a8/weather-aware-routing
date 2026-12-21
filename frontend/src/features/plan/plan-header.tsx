@@ -1,8 +1,4 @@
-import {
-	ArrowRight02Icon,
-	CloudAngledZapIcon,
-	PencilEdit02Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowRight02Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
@@ -15,19 +11,19 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatCalendarDate, formatPounds } from "@/lib/format";
+import { formatPounds } from "@/lib/format";
 import { shortPlaceLabel } from "@/lib/place";
 import { formatZonedDateTime } from "@/lib/time";
 import { forecastNote } from "./forecast-note";
 import { PlanMenu } from "./plan-menu";
+import { StatusChips } from "./status-chips";
 
 /**
  * The Trip this Plan answers in one row (places, departure and load, the
- * rest in a tooltip), with ways to edit it or act on the Plan.
+ * rest in a tooltip), with ways to edit it or act on the Plan, then chips
+ * for what changes how the Plan reads.
  */
 export function PlanHeader({ plan }: { plan: Plan }) {
-	const { scenario } = plan;
-
 	return (
 		<header className="flex flex-col gap-3">
 			<div className="flex items-center gap-1">
@@ -55,20 +51,7 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 				<PlanMenu plan={plan} />
 			</div>
 
-			{scenario && (
-				<p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
-					<Icon icon={CloudAngledZapIcon} className="shrink-0" />
-					<span>
-						<span className="font-semibold">
-							Recorded storm · {formatCalendarDate(scenario.forecast_date)}
-						</span>
-						<span className="block text-muted-foreground">
-							{scenario.title}. A replay of the forecast recorded then, not
-							today's weather.
-						</span>
-					</span>
-				</p>
-			)}
+			<StatusChips plan={plan} />
 		</header>
 	);
 }

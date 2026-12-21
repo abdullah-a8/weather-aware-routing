@@ -350,13 +350,8 @@ describe("Plan view", () => {
 		expect(card(/Detour via Lecompte, LA/)).toHaveTextContent("Detour Route");
 	});
 
-	it("warns when no Route is safe and when some Checkpoints are Unknown", async () => {
-		const unsafe: Plan = {
-			...LIVE,
-			id: "unsafe",
-			no_safe_route: true,
-			forecast_status: "partial",
-		};
+	it("warns when no Route is safe", async () => {
+		const unsafe: Plan = { ...LIVE, id: "unsafe", no_safe_route: true };
 		await renderPlan("/plan/unsafe", ({ path }) =>
 			path === "/api/plans/unsafe" ? Response.json(unsafe) : undefined,
 		);
@@ -364,27 +359,53 @@ describe("Plan view", () => {
 		expect(
 			await screen.findByText("No Safe Route at this Departure Time"),
 		).toBeInTheDocument();
-		expect(
-			screen.getByText("Some Checkpoints have no forecast"),
-		).toBeInTheDocument();
-		// Including those a very long Plan had no forecast budget left for.
-		expect(screen.getByText(/a wider Sampling Interval/)).toBeInTheDocument();
 		expect(screen.getByText("Fewest No Travel miles")).toBeInTheDocument();
 	});
 
-	it("warns when every Checkpoint is Unknown", async () => {
-		const blind: Plan = {
-			...LIVE,
-			id: "blind",
-			forecast_status: "unavailable",
-		};
+	it("marks a recorded storm with a chip that says what it replays", async () => {
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
+		const chips = within(
+			await screen.findByRole("list", { name: "Plan status" }),
+		);
+
+		const chip = chips.getByRole("button", {
+			name: "Recorded storm · 12 Mar 2026",
+		});
+		expect(chip).toHaveAccessibleDescription(
+			"High wind on I-80 in southern Wyoming. A replay of the forecast recorded then, not today's weather",
+		);
+		await user.hover(chip);
+		await waitFor(() =>
+			expect(
+				document.querySelector("[data-slot=tooltip-content]"),
+			).toHaveTextContent(
+				"High wind on I-80 in southern Wyoming. A replay of the forecast recorded then, not today's weather",
+			),
+		);
+	});
+
+	it.each([
+		{ status: "partial", chip: "Partial forecast" },
+		{ status: "unavailable", chip: "No forecast" },
+	] as const)("marks a $status forecast with a chip: $chip", async ({
+		status,
+		chip,
+	}) => {
+		const blind: Plan = { ...LIVE, id: "blind", forecast_status: status };
 		await renderPlan("/plan/blind", ({ path }) =>
 			path === "/api/plans/blind" ? Response.json(blind) : undefined,
 		);
 
+		const chips = within(
+			await screen.findByRole("list", { name: "Plan status" }),
+		);
 		expect(
-			await screen.findByText("No Checkpoint has a forecast"),
-		).toBeInTheDocument();
+			chips.getByRole("button", { name: chip }),
+		).toHaveAccessibleDescription(
+			/^Grey on the map and counted as Unknown, never as Low/,
+		);
+		// The long explanation is gone from the panel.
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 
 	it("keys the heatmap's grey as no data", async () => {
@@ -474,10 +495,13 @@ describe("Plan view", () => {
 		});
 	});
 
-	it("has no forecast warning when every Checkpoint has a forecast", async () => {
-		await renderPlan(`/plan/${WYOMING.id}`);
+	it("has no status chips on a live Plan whose every Checkpoint has a forecast", async () => {
+		await renderPlan("/plan/live");
 
 		await screen.findByRole("heading", { level: 1, name: /Denver, CO/ });
+		expect(
+			screen.queryByRole("list", { name: "Plan status" }),
+		).not.toBeInTheDocument();
 		expect(screen.queryByText(/no forecast/i)).not.toBeInTheDocument();
 	});
 });

@@ -19,9 +19,6 @@ export const MapMarker = ({ children }: { children?: ReactNode }) => (
 	<div>{children}</div>
 );
 export const MarkerContent = Passthrough;
-export const MarkerTooltip = ({ children }: { children?: ReactNode }) => (
-	<div role="tooltip">{children}</div>
-);
 export const MarkerLabel = ({ children }: { children?: ReactNode }) => (
 	<span data-testid="marker-label">{children}</span>
 );

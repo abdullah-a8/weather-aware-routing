@@ -214,9 +214,7 @@ test("a Corridor with no cells leaves the map, the slider and the Checkpoints wo
 	const id = await createScenarioPlan(request, "wyoming-high-wind");
 	await openPlan(page, `/plan/${id}`);
 
-	await expect(
-		page.getByText("Corridor weather is unavailable for this Plan."),
-	).toBeVisible();
+	await expect(page.getByText("No weather layer for this Plan")).toBeVisible();
 	await expect(
 		page.getByRole("group", { name: "Heatmap layer" }).getByRole("button", {
 			name: "Wind",
@@ -393,7 +391,7 @@ test.describe("on a 768 × 1024 tablet, with no Corridor weather", () => {
 		const id = await createScenarioPlan(request, "wyoming-high-wind");
 		await openPlan(page, `/plan/${id}`);
 		await expect(
-			page.getByText("Corridor weather is unavailable for this Plan."),
+			page.getByText("No weather layer for this Plan"),
 		).toBeVisible();
 
 		const panel = await page.locator("[data-floating-panel]").boundingBox();

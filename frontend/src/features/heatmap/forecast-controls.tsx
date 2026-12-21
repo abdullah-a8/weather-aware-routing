@@ -73,13 +73,13 @@ export function ForecastControls({
 	usePublishedHeight(bar);
 	const note =
 		weather === "loading"
-			? "Loading Corridor weather…"
+			? "Loading weather…"
 			: weather === "failed"
-				? "Corridor weather couldn't be loaded; the Routes are still accurate."
+				? "Weather layer unavailable"
 				: weather === "empty"
-					? "Corridor weather is unavailable for this Plan."
+					? "No weather layer for this Plan"
 					: layer !== "off" && dataHours?.[layer][wholeHour] === false
-						? "No forecast data for this hour."
+						? "No data for this hour"
 						: null;
 
 	return (

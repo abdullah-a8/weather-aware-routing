@@ -434,7 +434,7 @@ describe("Plan view states", () => {
 		);
 
 		expect(
-			await screen.findByText("No forecast data for this hour."),
+			await screen.findByText("No data for this hour"),
 		).toBeInTheDocument();
 	});
 
@@ -446,7 +446,7 @@ describe("Plan view states", () => {
 		);
 
 		expect(
-			await screen.findByText("Corridor weather is unavailable for this Plan."),
+			await screen.findByText("No weather layer for this Plan"),
 		).toBeInTheDocument();
 		const layers = screen.getByRole("group", { name: "Heatmap layer" });
 		for (const layer of within(layers).getAllByRole("button"))
@@ -463,9 +463,7 @@ describe("Plan view states", () => {
 		);
 
 		expect(
-			await screen.findByText(
-				"Corridor weather couldn't be loaded; the Routes are still accurate.",
-			),
+			await screen.findByText("Weather layer unavailable"),
 		).toBeInTheDocument();
 	});
 });

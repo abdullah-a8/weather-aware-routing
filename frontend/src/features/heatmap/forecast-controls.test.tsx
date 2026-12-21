@@ -218,3 +218,21 @@ describe("the colour strip beside the layer choice", () => {
 		).not.toBeInTheDocument();
 	});
 });
+
+it.each([
+	["loading", "Loading weather…"],
+	["failed", "Weather layer unavailable"],
+	["empty", "No weather layer for this Plan"],
+] as const)("notes weather that is %s in a few words", (weather, note) => {
+	render(
+		<PlanViewProvider store={createPlanViewStore()}>
+			<ForecastControls
+				departureUtc="2026-03-12T14:00:00Z"
+				originZone="America/Denver"
+				weather={weather}
+			/>
+		</PlanViewProvider>,
+	);
+
+	expect(screen.getByText(note)).toBeVisible();
+});

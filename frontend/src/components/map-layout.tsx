@@ -19,7 +19,7 @@ export function MapLayout({ label, panel, map }: MapLayoutProps) {
 	return (
 		<div className="flex h-dvh flex-col overflow-hidden">
 			<AppHeader />
-			<main className="relative min-h-0 flex-1 md:grid md:grid-cols-[minmax(22rem,25rem)_1fr]">
+			<main className="relative min-h-0 flex-1 md:grid md:grid-cols-[minmax(22rem,25rem)_1fr] md:grid-rows-[minmax(0,1fr)]">
 				<section
 					aria-label={label}
 					data-sheet={sheetOpen ? "open" : "peek"}

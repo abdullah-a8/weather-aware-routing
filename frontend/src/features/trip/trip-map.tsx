@@ -43,7 +43,7 @@ function PlaceMarker({
 				)}
 				<MarkerLabel
 					position="top"
-					className="rounded bg-background/90 px-1.5 py-0.5 text-xs font-semibold shadow-sm"
+					className="mb-2 rounded-md border bg-background px-1.5 py-0.5 font-sans text-xs font-semibold shadow-sm"
 				>
 					{shortLabel(place.label)}
 				</MarkerLabel>
@@ -86,7 +86,7 @@ function FitToPlaces({ origin, destination }: TripMapProps) {
 					left: 48,
 					bottom: map.getContainer().clientHeight * SHEET_SHARE + 12,
 				}
-			: { top: 72, right: 72, bottom: 72, left: 72 };
+			: { top: 80, right: 104, bottom: 80, left: 80 };
 
 		if (places.length === 2) {
 			const lngs = places.map((p) => p.lng);

@@ -497,6 +497,14 @@ describe("FitToRoutes", () => {
 		});
 	});
 
+	it("frames them in its own padding, not on top of what a pinned Checkpoint left on the camera", () => {
+		render(withStore(<FitToRoutes plan={PLAN} />));
+
+		expect(map.fitBounds.mock.calls[0][1]).toMatchObject({
+			absolutePadding: true,
+		});
+	});
+
 	it("keeps a plain margin where nothing floats over the map", () => {
 		render(withStore(<FitToRoutes plan={PLAN} />));
 

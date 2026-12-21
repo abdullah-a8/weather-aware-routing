@@ -45,7 +45,14 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 				[west, south],
 				[east, north],
 			],
-			{ padding: mapPadding(map, sheet), maxZoom: 9, duration },
+			// The padding a pinned Checkpoint's glide left on the camera is
+			// replaced, not added to.
+			{
+				padding: mapPadding(map, sheet),
+				absolutePadding: true,
+				maxZoom: 9,
+				duration,
+			},
 		);
 	}, [map, isLoaded, plan, sheet, store]);
 

@@ -226,7 +226,8 @@ export interface components {
          * ComparisonOut
          * @description Why the recommended Route ranks ahead of ``route_id``: the first criterion on which
          *     they differ and both values (miles, Average Risk, or Trip Time in seconds), as compared:
-         *     miles to 0.1, Average Risk to 0.01. All null when they tie on everything.
+         *     miles to 0.1, Average Risk to 0.01. Any miles rank behind none, so a sliver that would
+         *     read 0.0 keeps hundredths (at least 0.01). All null when they tie on everything.
          */
         ComparisonOut: {
             criterion: components["schemas"]["Criterion"] | null;
@@ -274,7 +275,7 @@ export interface components {
             plan_id: string;
             /**
              * Step Deg
-             * @description Grid spacing of the points, in degrees.
+             * @description Grid spacing of the points, in degrees: 0.5, or a coarser multiple of 0.5 when a long Plan's Corridor was thinned to stay within its forecast location budget.
              */
             step_deg: number;
         };
@@ -377,9 +378,14 @@ export interface components {
             /**
              * Created At
              * Format: date-time
-             * @description When the Plan was built: its forecast time.
+             * @description When the Plan was built.
              */
             created_at: string;
+            /**
+             * Forecast Fetched At
+             * @description When the oldest forecast this Plan's Checkpoints and Corridor use was fetched (UTC). Null for a Scenario Plan (see scenario.forecast_date), when no forecast was available, and for Plans saved before fetch times were recorded.
+             */
+            forecast_fetched_at: string | null;
             forecast_status: components["schemas"]["ForecastStatus"];
             /** Id */
             id: string;

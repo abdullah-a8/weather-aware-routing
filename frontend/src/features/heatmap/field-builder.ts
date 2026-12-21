@@ -9,7 +9,8 @@ export type FieldGridRequest = {
 /**
  * Builds a Corridor's field grid off the main thread, in a Web Worker, so a
  * large Corridor never holds up the Routes or the controls. Where there is no
- * Worker (tests) or it fails, the grid is built in a later task instead.
+ * Worker (tests), it cannot be started, or it fails, the grid is built in a
+ * later task instead.
  * Aborting drops the result (and stops the worker).
  */
 export function buildFieldGridOffThread(
@@ -23,27 +24,36 @@ export function buildFieldGridOffThread(
 	};
 	if (typeof Worker === "undefined") return inLaterTask(request, signal);
 	return new Promise((resolve, reject) => {
-		const worker = new Worker(new URL("./field.worker.ts", import.meta.url), {
-			type: "module",
-			name: "corridor-field",
-		});
+		let worker: Worker | undefined;
 		const stop = () => {
-			worker.terminate();
+			worker?.terminate();
 			reject(signal.reason);
 		};
-		signal.addEventListener("abort", stop, { once: true });
-		worker.onmessage = ({ data }: MessageEvent<FieldGrid>) => {
+		const fallBack = () => {
 			signal.removeEventListener("abort", stop);
-			worker.terminate();
-			resolve(data);
-		};
-		worker.onerror = (event) => {
-			event.preventDefault();
-			signal.removeEventListener("abort", stop);
-			worker.terminate();
+			worker?.terminate();
 			inLaterTask(request, signal).then(resolve, reject);
 		};
-		worker.postMessage(request);
+		try {
+			worker = new Worker(new URL("./field.worker.ts", import.meta.url), {
+				type: "module",
+				name: "corridor-field",
+			});
+			signal.addEventListener("abort", stop, { once: true });
+			worker.onmessage = ({ data }: MessageEvent<FieldGrid>) => {
+				signal.removeEventListener("abort", stop);
+				worker?.terminate();
+				resolve(data);
+			};
+			worker.onerror = (event) => {
+				event.preventDefault();
+				fallBack();
+			};
+			worker.postMessage(request);
+		} catch {
+			// Workers blocked (e.g. by a content policy) or the request refused.
+			fallBack();
+		}
 	});
 }
 

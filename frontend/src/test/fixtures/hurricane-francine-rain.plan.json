@@ -1,6 +1,6 @@
 {
- "id": "3LTcZIEzEyUBJtLj",
- "created_at": "2026-12-21T10:24:45.334353Z",
+ "id": "8_npWyND21y4WzGR",
+ "created_at": "2026-12-21T12:54:20.747371Z",
  "forecast_fetched_at": null,
  "trip": {
   "origin": {
@@ -694,7 +694,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 0.0
     },
     {
      "index": 1,
@@ -716,7 +717,8 @@
       "snow": "low"
      },
      "risk_level": "severe",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 26.510277
     },
     {
      "index": 2,
@@ -738,7 +740,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 33.120846
     },
     {
      "index": 3,
@@ -760,7 +763,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 39.25774
     },
     {
      "index": 4,
@@ -782,7 +786,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 54.27248
     },
     {
      "index": 5,
@@ -804,7 +809,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 66.355608
     },
     {
      "index": 6,
@@ -826,7 +832,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 78.059812
     },
     {
      "index": 7,
@@ -848,7 +855,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 83.339413
     },
     {
      "index": 8,
@@ -870,7 +878,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 94.238477
     },
     {
      "index": 9,
@@ -892,7 +901,8 @@
       "snow": "low"
      },
      "risk_level": "moderate",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 102.062067
     },
     {
      "index": 10,
@@ -914,7 +924,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 104.496499
     },
     {
      "index": 11,
@@ -936,7 +947,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 117.34157
     },
     {
      "index": 12,
@@ -958,7 +970,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 130.564921
     },
     {
      "index": 13,
@@ -980,7 +993,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 134.138243
     },
     {
      "index": 14,
@@ -1002,7 +1016,8 @@
       "snow": "low"
      },
      "risk_level": "severe",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 151.0
     }
    ],
    "summary": {
@@ -1012,7 +1027,7 @@
     "severe_mi": 36.3,
     "no_travel_mi": 0.0,
     "unknown_mi": 0.0,
-    "average_risk": 0.385
+    "average_risk": 0.39
    }
   },
   {
@@ -1873,7 +1888,7 @@
      29.9511
     ]
    ],
-   "distance_mi": 370.55,
+   "distance_mi": 370.545,
    "drive_s": 21039,
    "trip_s": 21039,
    "arrival_utc": "2024-09-11T17:50:39Z",
@@ -1900,7 +1915,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 0.0
     },
     {
      "index": 1,
@@ -1922,7 +1938,8 @@
       "snow": "low"
      },
      "risk_level": "severe",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 26.510277
     },
     {
      "index": 2,
@@ -1944,7 +1961,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 33.120846
     },
     {
      "index": 3,
@@ -1966,7 +1984,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 39.25774
     },
     {
      "index": 4,
@@ -1988,7 +2007,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 53.27248
     },
     {
      "index": 5,
@@ -2010,7 +2030,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 65.355608
     },
     {
      "index": 6,
@@ -2032,7 +2053,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 77.059812
     },
     {
      "index": 7,
@@ -2054,7 +2076,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 82.339489
     },
     {
      "index": 8,
@@ -2076,7 +2099,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 93.2388
     },
     {
      "index": 9,
@@ -2098,7 +2122,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 110.035367
     },
     {
      "index": 10,
@@ -2120,7 +2145,8 @@
       "snow": "low"
      },
      "risk_level": "no_travel",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 119.040475
     },
     {
      "index": 11,
@@ -2142,7 +2168,8 @@
       "snow": "low"
      },
      "risk_level": "high",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 135.959148
     },
     {
      "index": 12,
@@ -2164,7 +2191,8 @@
       "snow": "low"
      },
      "risk_level": "no_travel",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 161.237867
     },
     {
      "index": 13,
@@ -2186,7 +2214,8 @@
       "snow": "low"
      },
      "risk_level": "moderate",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 169.084218
     },
     {
      "index": 14,
@@ -2208,7 +2237,8 @@
       "snow": "low"
      },
      "risk_level": "high",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 191.405029
     },
     {
      "index": 15,
@@ -2230,7 +2260,8 @@
       "snow": "low"
      },
      "risk_level": "severe",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 212.0
     }
    ],
    "summary": {
@@ -2240,7 +2271,7 @@
     "severe_mi": 35.27,
     "no_travel_mi": 50.0,
     "unknown_mi": 0.0,
-    "average_risk": 1.151
+    "average_risk": 1.15
    }
   },
   {
@@ -3144,7 +3175,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 0.0
     },
     {
      "index": 1,
@@ -3166,7 +3198,8 @@
       "snow": "low"
      },
      "risk_level": "severe",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 26.510277
     },
     {
      "index": 2,
@@ -3188,7 +3221,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 33.120846
     },
     {
      "index": 3,
@@ -3210,7 +3244,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 39.25774
     },
     {
      "index": 4,
@@ -3232,7 +3267,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 54.27248
     },
     {
      "index": 5,
@@ -3254,7 +3290,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 66.365663
     },
     {
      "index": 6,
@@ -3276,7 +3313,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 79.059812
     },
     {
      "index": 7,
@@ -3298,7 +3336,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 84.993556
     },
     {
      "index": 8,
@@ -3320,7 +3359,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 89.772221
     },
     {
      "index": 9,
@@ -3342,7 +3382,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 104.722011
     },
     {
      "index": 10,
@@ -3364,7 +3405,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 128.056211
     },
     {
      "index": 11,
@@ -3386,7 +3428,8 @@
       "snow": "low"
      },
      "risk_level": "moderate",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 138.238488
     },
     {
      "index": 12,
@@ -3408,7 +3451,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 150.803506
     },
     {
      "index": 13,
@@ -3430,7 +3474,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 165.597632
     },
     {
      "index": 14,
@@ -3452,7 +3497,8 @@
       "snow": "low"
      },
      "risk_level": "high",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 169.685996
     },
     {
      "index": 15,
@@ -3474,7 +3520,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 183.362319
     },
     {
      "index": 16,
@@ -3496,7 +3543,8 @@
       "snow": "low"
      },
      "risk_level": "no_travel",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 196.106681
     },
     {
      "index": 17,
@@ -3518,7 +3566,8 @@
       "snow": "low"
      },
      "risk_level": "no_travel",
-     "governing_factor": "rain"
+     "governing_factor": "rain",
+     "line_index": 199.372411
     },
     {
      "index": 18,
@@ -3540,7 +3589,8 @@
       "snow": "low"
      },
      "risk_level": "low",
-     "governing_factor": "wind"
+     "governing_factor": "wind",
+     "line_index": 216.0
     }
    ],
    "summary": {
@@ -3550,7 +3600,7 @@
     "severe_mi": 25.0,
     "no_travel_mi": 47.94,
     "unknown_mi": 0.0,
-    "average_risk": 0.767
+    "average_risk": 0.77
    }
   }
  ]

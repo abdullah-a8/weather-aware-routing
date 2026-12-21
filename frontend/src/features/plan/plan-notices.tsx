@@ -5,7 +5,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /** Warnings that change how the whole Plan should be read. */
 export function PlanNotices({ plan }: { plan: Plan }) {
-	const unknownMiles = plan.routes.some((r) => r.summary.unknown_mi > 0);
 	return (
 		<>
 			{plan.no_safe_route && (
@@ -22,22 +21,21 @@ export function PlanNotices({ plan }: { plan: Plan }) {
 					</AlertDescription>
 				</Alert>
 			)}
-			{(plan.forecast_status !== "complete" || unknownMiles) && (
+			{plan.forecast_status !== "complete" && (
 				<Alert>
 					<CircleHelpIcon aria-hidden="true" />
-					<AlertTitle>{forecastTitle(plan.forecast_status)}</AlertTitle>
+					<AlertTitle>
+						{plan.forecast_status === "unavailable"
+							? "No Checkpoint has a forecast"
+							: "Some Checkpoints have no forecast"}
+					</AlertTitle>
 					<AlertDescription>
-						Checkpoints without a forecast are Unknown: they count as Unknown
-						Miles, shown striped grey, and are never treated as Low.
+						The forecast couldn't be fetched or doesn't reach their ETA. They
+						are Unknown: counted as Unknown Miles, shown striped grey, and never
+						treated as Low.
 					</AlertDescription>
 				</Alert>
 			)}
 		</>
 	);
-}
-
-function forecastTitle(status: Plan["forecast_status"]): string {
-	if (status === "unavailable") return "No forecasts could be fetched";
-	if (status === "partial") return "Some forecasts could not be fetched";
-	return "Some ETAs are beyond the forecast";
 }

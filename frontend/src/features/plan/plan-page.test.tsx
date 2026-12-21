@@ -185,7 +185,7 @@ describe("Plan view", () => {
 		expect(card(/Detour via Lecompte, LA/)).toHaveTextContent("Detour Route");
 	});
 
-	it("warns when no Route is safe and when forecasts were missing", async () => {
+	it("warns when no Route is safe and when some Checkpoints are Unknown", async () => {
 		const unsafe: Plan = {
 			...LIVE,
 			id: "unsafe",
@@ -200,9 +200,31 @@ describe("Plan view", () => {
 			await screen.findByText("No Safe Route at this Departure Time"),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("Some forecasts could not be fetched"),
+			screen.getByText("Some Checkpoints have no forecast"),
 		).toBeInTheDocument();
 		expect(screen.getByText("Fewest No Travel miles")).toBeInTheDocument();
+	});
+
+	it("warns when every Checkpoint is Unknown", async () => {
+		const blind: Plan = {
+			...LIVE,
+			id: "blind",
+			forecast_status: "unavailable",
+		};
+		renderPlan("/plan/blind", ({ path }) =>
+			path === "/api/plans/blind" ? Response.json(blind) : undefined,
+		);
+
+		expect(
+			await screen.findByText("No Checkpoint has a forecast"),
+		).toBeInTheDocument();
+	});
+
+	it("has no forecast warning when every Checkpoint has a forecast", async () => {
+		renderPlan(`/plan/${WYOMING.id}`);
+
+		await screen.findByRole("heading", { level: 1, name: /Denver, CO/ });
+		expect(screen.queryByText(/no forecast/i)).not.toBeInTheDocument();
 	});
 });
 

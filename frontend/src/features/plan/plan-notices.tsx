@@ -32,8 +32,9 @@ export function PlanNotices({ plan }: { plan: Plan }) {
 					<AlertDescription>
 						The forecast couldn't be fetched, doesn't reach their ETA, or a very
 						long Plan used up its forecast budget (a wider Sampling Interval
-						needs fewer). They are Unknown: counted as Unknown Miles, shown
-						striped grey, and never treated as Low.
+						needs fewer). They are Unknown: counted as Unknown Miles, shown grey
+						on the map (hollow rings at Checkpoints) and striped in the Route
+						Summary bar, and never treated as Low.
 					</AlertDescription>
 				</Alert>
 			)}

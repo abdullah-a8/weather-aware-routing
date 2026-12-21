@@ -1,6 +1,11 @@
 """The parts of HERE Routing v8 responses the providers read, validated on the way in."""
 
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field
+
+# A span's road metres or drive seconds: a finite amount, never negative.
+type Measure = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class _Model(BaseModel):
@@ -14,8 +19,8 @@ class RouteNumber(_Model):
 
 class Span(_Model):
     offset: int  # index of the section polyline point where the span starts
-    length: float
-    duration: float
+    length: Measure
+    duration: Measure
     route_numbers: tuple[RouteNumber, ...] = Field(default=(), alias="routeNumbers")
 
 

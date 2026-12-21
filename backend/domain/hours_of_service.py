@@ -5,6 +5,7 @@ The driver starts fully rested and the 70-hour cycle is ignored (ADR 0004).
 
 from dataclasses import dataclass
 from enum import StrEnum
+from math import isfinite
 
 BREAK_AFTER_DRIVE_S = 8 * 3600.0
 BREAK_S = 30 * 60.0
@@ -56,7 +57,13 @@ class DriveSchedule:
 
 
 def schedule_drive(total_drive_s: float, *, hours_of_service: bool) -> DriveSchedule:
-    """Place Rest Stops for ``total_drive_s`` of driving; none when Hours of Service are off."""
+    """Place Rest Stops for ``total_drive_s`` of driving; none when Hours of Service are off.
+
+    Raises ``ValueError`` unless ``total_drive_s`` is a finite amount of time, never negative
+    (an endless drive would never stop scheduling).
+    """
+    if not (isfinite(total_drive_s) and total_drive_s >= 0):
+        raise ValueError(f"drive time must be finite and not negative, got {total_drive_s}")
     if not hours_of_service:
         return DriveSchedule(total_drive_s=total_drive_s, rest_stops=())
     stops: list[RestStop] = []

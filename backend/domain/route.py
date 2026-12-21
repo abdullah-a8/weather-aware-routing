@@ -4,6 +4,7 @@ from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import accumulate, pairwise
+from math import isfinite
 
 from domain.geo import LatLng, haversine_mi
 
@@ -45,6 +46,8 @@ class Route:
         profile = self.drive_profile
         if len(profile) < 2 or (profile[0].distance_mi, profile[0].drive_s) != (0.0, 0.0):
             raise ValueError("route drive profile must start at (0, 0) and have an end point")
+        if not all(isfinite(p.distance_mi) and isfinite(p.drive_s) for p in profile):
+            raise ValueError("route drive profile values must be finite")
         for before, after in pairwise(profile):
             if after.distance_mi < before.distance_mi or after.drive_s < before.drive_s:
                 raise ValueError("route drive profile must never decrease")

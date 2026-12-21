@@ -98,3 +98,12 @@ def test_elapsed_never_runs_backwards_and_never_beats_drive_time(
 @given(total=_drive, at=_drive)
 def test_with_hours_of_service_off_elapsed_is_drive_time(total: float, at: float) -> None:
     assert schedule_drive(total, hours_of_service=False).elapsed_s(min(at, total)) == min(at, total)
+
+
+@pytest.mark.parametrize("total", [float("inf"), float("nan"), -1.0])
+@pytest.mark.parametrize("hours_of_service", [True, False])
+def test_a_drive_time_that_is_not_a_finite_amount_is_refused(
+    total: float, hours_of_service: bool
+) -> None:
+    with pytest.raises(ValueError, match="drive time"):
+        schedule_drive(total, hours_of_service=hours_of_service)

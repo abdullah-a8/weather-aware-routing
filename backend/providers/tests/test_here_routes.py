@@ -1,5 +1,6 @@
 import copy
 import itertools
+import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -26,6 +27,13 @@ DENVER = LatLng(39.7392, -104.9903)
 SALT_LAKE_CITY = LatLng(40.7608, -111.891)
 DEPARTURE = datetime(2026, 12, 22, 15, 0, tzinfo=UTC)
 M_PER_MI = 1609.344
+
+
+def _json(body: object) -> httpx.Response:
+    """A JSON answer that may carry the non-finite numbers Python's JSON reader accepts."""
+    return httpx.Response(
+        200, content=json.dumps(body), headers={"content-type": "application/json"}
+    )
 
 
 def _provider(client: httpx.AsyncClient) -> HereRouteProvider:
@@ -426,7 +434,24 @@ def _no_road_length(route: dict[str, Any]) -> None:
             span["length"] = 0
 
 
-_UNROUTABLE = [_no_sections, _span_past_the_polyline, _no_road_length]
+def _set_last_span(field: str, value: float) -> Callable[[dict[str, Any]], None]:
+    def breakage(route: dict[str, Any]) -> None:
+        route["sections"][0]["spans"][-1][field] = value
+
+    breakage.__name__ = f"_span_{field}_{value}"
+    return breakage
+
+
+_NON_FINITE_SPANS = [
+    _set_last_span("duration", float("inf")),
+    _set_last_span("duration", float("nan")),
+    _set_last_span("length", float("inf")),
+    _set_last_span("length", float("nan")),
+    _set_last_span("duration", -60.0),
+    _set_last_span("length", -100.0),
+]
+
+_UNROUTABLE = [_no_sections, _span_past_the_polyline, _no_road_length, *_NON_FINITE_SPANS]
 
 
 @respx.mock
@@ -440,7 +465,7 @@ async def test_an_alternative_that_is_no_valid_route_is_skipped_and_the_others_k
         cast(dict[str, Any], load_fixture("here_routes_denver_salt_lake_city.json"))
     )
     breakage(body["routes"][1])
-    respx.get(HERE_ROUTES_URL).respond(json=body)
+    respx.get(HERE_ROUTES_URL).mock(return_value=_json(body))
 
     with caplog.at_level(logging.INFO):
         routes = cast(list[Route], await _routes(client))
@@ -460,7 +485,7 @@ async def test_when_no_alternative_is_a_valid_route_the_provider_is_unavailable(
     )
     for route in body["routes"]:
         breakage(route)
-    respx.get(HERE_ROUTES_URL).respond(json=body)
+    respx.get(HERE_ROUTES_URL).mock(return_value=_json(body))
 
     with pytest.raises(ProviderUnavailableError):
         await _routes(client)
@@ -482,7 +507,7 @@ async def test_a_generated_detour_that_is_no_valid_route_is_dropped(
             cast(dict[str, Any], load_fixture(VIA_FIXTURES[f"{lat:.2f},{lng:.2f}"]))
         )
         breakage(detour["routes"][0])
-        return httpx.Response(200, json=detour)
+        return _json(detour)
 
     respx.get(HERE_ROUTES_URL).mock(side_effect=answer)
 

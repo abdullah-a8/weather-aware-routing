@@ -213,3 +213,24 @@ def test_a_profile_covering_no_distance_is_rejected() -> None:
             polyline=(LatLng(40.0, -100.0), LatLng(41.0, -100.0)),
             drive_profile=(ProfilePoint(0.0, 0.0), ProfilePoint(0.0, 60.0)),
         )
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        ProfilePoint(float("inf"), 60.0),
+        ProfilePoint(float("nan"), 60.0),
+        ProfilePoint(1.0, float("inf")),
+        ProfilePoint(1.0, float("nan")),
+    ],
+    ids=["infinite distance", "NaN distance", "infinite drive time", "NaN drive time"],
+)
+def test_a_profile_with_non_finite_values_is_rejected(end: ProfilePoint) -> None:
+    with pytest.raises(ValueError, match="route"):
+        Route(
+            id="x",
+            label="x",
+            is_detour=False,
+            polyline=(LatLng(40.0, -100.0), LatLng(41.0, -100.0)),
+            drive_profile=(ProfilePoint(0.0, 0.0), ProfilePoint(0.5, 30.0), end),
+        )

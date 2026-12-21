@@ -145,7 +145,12 @@ describe("Route detail", () => {
 			"aria-pressed",
 			"true",
 		);
+		expect(label("via I-70 W, recommended")).toHaveAttribute(
+			"data-variant",
+			"sign",
+		);
 		expect(label("via I-80 W")).toHaveTextContent("I-80 W · 8 h 42 min");
+		expect(label("via I-80 W")).toHaveAttribute("data-variant", "plain");
 		expect(label("via I-80 W")).toHaveAttribute("aria-pressed", "false");
 		expect(label("via US-40 W")).toHaveTextContent("US-40 W · 10 h 11 min");
 	});
@@ -350,18 +355,33 @@ describe("Route detail", () => {
 });
 
 describe("No Safe Route", () => {
-	it("marks the Route with the fewest No Travel miles in grey, on its card and its detail", async () => {
-		const unsafe: Plan = { ...LIVE, id: "unsafe", no_safe_route: true };
-		const { user } = await renderPlan("/plan/unsafe", ({ path }) =>
+	const unsafe: Plan = { ...LIVE, id: "unsafe", no_safe_route: true };
+	const openUnsafe = async () => {
+		const app = await renderPlan("/plan/unsafe", ({ path }) =>
 			path === "/api/plans/unsafe" ? Response.json(unsafe) : undefined,
 		);
 		await screen.findByRole("heading", { level: 1 });
+		return app;
+	};
+
+	it("marks the Route with the least No Travel in grey, on its card and its detail", async () => {
+		const { user } = await openUnsafe();
 
 		const card = article(/via I-70 W/);
-		expect(card).toHaveTextContent("Fewest No Travel miles");
+		expect(card).toHaveTextContent("Least No Travel");
 		expect(card).not.toHaveTextContent("Recommended");
 
 		await user.click(cardButton(/via I-70 W/));
-		expect(article(/via I-70 W/)).toHaveTextContent("Fewest No Travel miles");
+		expect(article(/via I-70 W/)).toHaveTextContent("Least No Travel");
+	});
+
+	it("labels that Route on the map like any selected Route, never as the green sign", async () => {
+		await openUnsafe();
+
+		const label = screen.getByRole("button", {
+			name: "via I-70 W, least No Travel: select this Route",
+		});
+		expect(label).toHaveAttribute("data-variant", "selected");
+		expect(label).toHaveTextContent("I-70 W · 9 h 22 min");
 	});
 });

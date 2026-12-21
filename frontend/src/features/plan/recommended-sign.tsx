@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 /**
  * The Recommendation's mark: a small guide sign with the white inset border
  * of the brand mark. Green means go; with No Safe Route it turns plain grey
- * and reads "Fewest No Travel miles".
+ * and reads "Least No Travel".
  */
 export function RecommendedSign({
 	noSafeRoute = false,
@@ -22,7 +22,7 @@ export function RecommendedSign({
 				className,
 			)}
 		>
-			{noSafeRoute ? "Fewest No Travel miles" : "Recommended"}
+			{noSafeRoute ? "Least No Travel" : "Recommended"}
 		</span>
 	);
 }

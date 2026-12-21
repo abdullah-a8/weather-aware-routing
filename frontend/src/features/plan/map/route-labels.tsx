@@ -9,9 +9,10 @@ import { labelAnchors } from "../route-geometry";
 
 /**
  * Each Route's name and Trip time, pinned where it runs apart from the
- * others. The Recommendation's label is a green guide sign, the selected
- * Route's is inverted, the others are translucent chips; any label selects
- * its Route and opens its detail.
+ * others. The Recommendation's label is a green guide sign (but with No
+ * Safe Route nothing is green), the selected Route's is inverted, the
+ * others are translucent chips; any label selects its Route and opens its
+ * detail.
  */
 export function RouteLabels({
 	plan,
@@ -31,7 +32,13 @@ export function RouteLabels({
 				key={route.id}
 				route={route}
 				at={at}
-				recommended={route.id === plan.recommendation.route_id}
+				recommended={
+					route.id === plan.recommendation.route_id
+						? plan.no_safe_route
+							? "least No Travel"
+							: "recommended"
+						: null
+				}
 				selected={route.id === selectedId}
 				onSelectRoute={onSelectRoute}
 			/>
@@ -49,11 +56,14 @@ function RouteLabel({
 }: {
 	route: Route;
 	at: [number, number];
-	recommended: boolean;
+	/** How the Recommendation's label names it; null on the other Routes. */
+	recommended: "recommended" | "least No Travel" | null;
 	selected: boolean;
 	onSelectRoute: (routeId: string) => void;
 }) {
 	const label = useRef<HTMLButtonElement>(null);
+	const variant =
+		recommended === "recommended" ? "sign" : selected ? "selected" : "plain";
 	useLabelRoom(at, label);
 	return (
 		<MapMarker longitude={at[0]} latitude={at[1]}>
@@ -66,14 +76,16 @@ function RouteLabel({
 						onSelectRoute(route.id);
 					}}
 					aria-pressed={selected}
-					aria-label={`${route.label}${recommended ? ", recommended" : ""}: select this Route`}
+					aria-label={`${route.label}${recommended ? `, ${recommended}` : ""}: select this Route`}
+					data-variant={variant}
 					className={cn(
 						"relative flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-sans text-xs font-semibold whitespace-nowrap shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
-						recommended
-							? "border-transparent bg-primary text-primary-foreground after:pointer-events-none after:absolute after:inset-[2px] after:rounded-[4px] after:border after:border-primary-foreground/70"
-							: selected
-								? "border-foreground/40 bg-foreground text-background"
-								: "bg-background/80 text-foreground backdrop-blur-sm hover:bg-background",
+						{
+							sign: "border-transparent bg-primary text-primary-foreground after:pointer-events-none after:absolute after:inset-[2px] after:rounded-[4px] after:border after:border-primary-foreground/70",
+							selected: "border-foreground/40 bg-foreground text-background",
+							plain:
+								"bg-background/80 text-foreground backdrop-blur-sm hover:bg-background",
+						}[variant],
 					)}
 				>
 					{routeName(route.label)}

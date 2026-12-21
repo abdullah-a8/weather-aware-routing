@@ -20,7 +20,8 @@ async def test_wyoming_wind_recommends_i70_over_the_faster_i80() -> None:
 
     i80 = plan.routes[0]
     assert (i80.id, i80.label) == ("route-1", "via I-80 W")
-    assert (i80.summary.no_travel_mi, i80.summary.severe_mi) == (75.0, 125.0)
+    assert (i80.summary.no_travel_mi, i80.summary.severe_mi) == (75.0, 100.0)
+    assert i80.distance_mi == 534.8  # HERE's road miles, not the polyline's 534.23
     recommendation = plan.recommendation
     assert recommendation.route_id == "route-2"
     assert recommendation.ranking == ["route-2", "route-3", "route-1"]
@@ -65,6 +66,13 @@ async def test_a_scenario_plan_is_labelled_and_echoes_the_recorded_trip() -> Non
     )
     assert (trip.sampling_interval_mi, trip.hours_of_service) == (25, True)
     assert plan.created_at == NOW
+    # One I-70 Checkpoint falls in a cell the recording lacks (see test_scenarios).
+    assert plan.forecast_status is ForecastStatus.PARTIAL
+
+
+async def test_a_fully_recorded_scenario_plan_has_complete_forecasts() -> None:
+    plan = plan_payload(await create_scenario_plan("hurricane-francine-rain", now=NOW))
+
     assert plan.forecast_status is ForecastStatus.COMPLETE
 
 
@@ -86,7 +94,13 @@ async def test_checkpoints_carry_weather_levels_and_local_zones() -> None:
     plan = plan_payload(await create_scenario_plan("wyoming-high-wind", now=NOW))
 
     checkpoints = [c for route in plan.routes for c in route.checkpoints]
-    assert all(c.risk_level is not RiskStatus.UNKNOWN for c in checkpoints)
+    unknown = [
+        (route.id, c.mile)
+        for route in plan.routes
+        for c in route.checkpoints
+        if c.risk_level is RiskStatus.UNKNOWN
+    ]
+    assert unknown == [("route-2", 250.0)]  # the one unrecorded cell at 25 mi
     assert {c.time_zone for c in checkpoints} == {"America/Denver"}
     windiest = max(checkpoints, key=lambda c: c.wind_mph or 0.0)
     assert windiest.risk_level is RiskStatus.NO_TRAVEL

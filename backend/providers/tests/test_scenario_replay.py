@@ -12,8 +12,18 @@ ROUTE = Route(
     id="route-1",
     label="via I-80 W",
     is_detour=False,
-    polyline=(LatLng(41.31144, -105.59111), LatLng(41.79107, -107.23867)),
-    drive_profile=(ProfilePoint(0.0, 0.0), ProfilePoint(99.5, 5583.0)),
+    polyline=(
+        LatLng(41.31144, -105.59111),
+        LatLng(41.6, -106.2),
+        LatLng(41.79107, -107.23867),
+    ),
+    # Road miles pinned to polyline points where known, as HERE's span offsets give them.
+    drive_profile=(
+        ProfilePoint(0.0, 0.0, vertex=0),
+        ProfilePoint(40.25, 2400.0),
+        ProfilePoint(51.0, 3000.0, vertex=1),
+        ProfilePoint(99.5, 5583.0, vertex=2),
+    ),
 )
 
 

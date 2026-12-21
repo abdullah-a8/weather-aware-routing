@@ -1,13 +1,13 @@
-"""Turning HERE routes into a polyline, a drive profile and the roads they use."""
+"""Turning HERE routes into a polyline, a drive profile in road miles and the roads they use."""
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from domain.geo import LatLng
 from domain.route import ProfilePoint
 from providers.here.polyline import decode_polyline
-from providers.here.schema import HereRoute, Span
+from providers.here.schema import HereRoute, Section, Span
 
 M_PER_MI = 1609.344
 _DIRECTIONS = {"north": "N", "south": "S", "east": "E", "west": "W"}
@@ -29,23 +29,23 @@ class ParsedRoute:
         return self.drive_profile[-1].drive_s
 
 
-def _stitch(polylines: Iterable[tuple[LatLng, ...]]) -> tuple[LatLng, ...]:
-    """One polyline from consecutive ones, dropping repeated junction points."""
+def _stitch(sections: Sequence[Section]) -> tuple[tuple[LatLng, ...], tuple[ProfilePoint, ...]]:
+    """One polyline from the sections' polylines (dropping repeated junction points) and one
+    cumulative drive profile from their spans, each span end pinned to its polyline vertex."""
     points: list[LatLng] = []
-    for polyline in polylines:
-        start = 1 if points and polyline and points[-1] == polyline[0] else 0
-        points.extend(polyline[start:])
-    return tuple(points)
-
-
-def _profile(spans: Iterable[Span]) -> tuple[ProfilePoint, ...]:
-    points = [ProfilePoint(0.0, 0.0)]
+    profile = [ProfilePoint(0.0, 0.0, vertex=0)]
     distance_m = drive_s = 0.0
-    for span in spans:
-        distance_m += span.length
-        drive_s += span.duration
-        points.append(ProfilePoint(distance_m / M_PER_MI, drive_s))
-    return tuple(points)
+    for section in sections:
+        polyline = decode_polyline(section.polyline)
+        skip = 1 if points and polyline and points[-1] == polyline[0] else 0
+        first_vertex = len(points) - skip  # global index of the section's point 0
+        points.extend(polyline[skip:])
+        span_ends = [*(span.offset for span in section.spans[1:]), len(polyline) - 1]
+        for span, end in zip(section.spans, span_ends, strict=True):
+            distance_m += span.length
+            drive_s += span.duration
+            profile.append(ProfilePoint(distance_m / M_PER_MI, drive_s, first_vertex + end))
+    return tuple(points), tuple(profile)
 
 
 def _roads(spans: Iterable[Span]) -> tuple[str, ...]:
@@ -69,9 +69,9 @@ def _roads(spans: Iterable[Span]) -> tuple[str, ...]:
 
 def parse_route(route: HereRoute) -> ParsedRoute:
     """Stitch a HERE route's sections into one polyline and one cumulative drive profile."""
-    spans = [span for section in route.sections for span in section.spans]
+    polyline, profile = _stitch(route.sections)
     return ParsedRoute(
-        polyline=_stitch(decode_polyline(section.polyline) for section in route.sections),
-        drive_profile=_profile(spans),
-        roads=_roads(spans),
+        polyline=polyline,
+        drive_profile=profile,
+        roads=_roads(span for section in route.sections for span in section.spans),
     )

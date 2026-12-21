@@ -8,6 +8,7 @@ import httpx
 import pytest
 import respx
 
+from domain.evaluation import TripParameters, schedule_route
 from domain.geo import LatLng, haversine_mi
 from domain.route import ProfilePoint, Route
 from providers.errors import (
@@ -16,6 +17,7 @@ from providers.errors import (
     ProviderUnavailableError,
     RouteNotFoundError,
 )
+from providers.here.polyline import decode_polyline
 from providers.here.routing import HERE_ROUTES_URL, HereRouteProvider
 from providers.tests.conftest import load_fixture
 
@@ -43,7 +45,7 @@ async def test_three_here_routes_become_domain_routes_best_first(
     assert [r.label for r in routes] == ["via I-80 W", "via I-70 W", "via US-40 W"]
     assert not any(r.is_detour for r in routes)
     first = routes[0]
-    assert first.drive_profile[0] == ProfilePoint(0.0, 0.0)
+    assert first.drive_profile[0] == ProfilePoint(0.0, 0.0, vertex=0)
     assert first.drive_profile[-1].distance_mi == pytest.approx(860_682 / M_PER_MI)
     assert first.drive_profile[-1].drive_s == 29_506
     assert len(first.drive_profile) == 52  # one point per span, plus the start
@@ -426,3 +428,52 @@ async def test_a_slow_here_alternative_is_kept_however_slow(client: httpx.AsyncC
         ("via US-40 W", False),
     ]
     assert routes[2].drive_profile[-1].drive_s == 2 * 34_868
+
+
+@respx.mock
+async def test_each_span_end_is_pinned_to_its_polyline_point(client: httpx.AsyncClient) -> None:
+    body = cast(dict[str, Any], load_fixture("here_routes_denver_salt_lake_city.json"))
+    respx.get(HERE_ROUTES_URL).respond(json=body)
+
+    first = cast(list[Route], await _routes(client))[0]
+
+    offsets = [span["offset"] for span in body["routes"][0]["sections"][0]["spans"]]
+    assert [p.vertex for p in first.drive_profile] == [0, *offsets[1:], len(first.polyline) - 1]
+
+
+@respx.mock
+async def test_stitched_sections_pin_the_second_sections_spans_after_the_first(
+    client: httpx.AsyncClient,
+) -> None:
+    _here_with_detours("here_routes_laramie_rawlins_first_only.json")
+
+    detour = (await _laramie_to_rawlins(client, _Towns(None)))[1]
+
+    via = cast(dict[str, Any], load_fixture("here_routes_laramie_rawlins_via_2.json"))
+    first, second = via["routes"][0]["sections"]
+    first_points = len(decode_polyline(first["polyline"]))
+    # The second section starts on the first one's last point (the waypoint, not repeated).
+    expected = [
+        0,
+        *(span["offset"] for span in first["spans"][1:]),
+        first_points - 1,
+        *(first_points - 1 + span["offset"] for span in second["spans"][1:]),
+        len(detour.polyline) - 1,
+    ]
+    assert [p.vertex for p in detour.drive_profile] == expected
+
+
+@respx.mock
+async def test_checkpoints_are_placed_in_here_road_miles(client: httpx.AsyncClient) -> None:
+    respx.get(HERE_ROUTES_URL).respond(json=load_fixture("here_routes_denver_salt_lake_city.json"))
+    us40 = cast(list[Route], await _routes(client))[2]
+    trip = TripParameters(
+        departure_utc=DEPARTURE, load_weight_lb=0, sampling_interval_mi=10, hours_of_service=True
+    )
+
+    scheduled = schedule_route(us40, trip)
+
+    # HERE measures US-40 at 788,984 m = 490.252 road miles; its polyline only 488.6 mi.
+    assert scheduled.distance_mi == pytest.approx(490.252, abs=1e-3)
+    assert [round(c.mile, 3) for c in scheduled.checkpoints[-2:]] == [490.0, 490.252]
+    assert sum(c.coverage_mi for c in scheduled.checkpoints) == pytest.approx(490.252, abs=1e-3)

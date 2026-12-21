@@ -13,6 +13,7 @@ class RouteNumber(_Model):
 
 
 class Span(_Model):
+    offset: int  # index of the section polyline point where the span starts
     length: float
     duration: float
     route_numbers: tuple[RouteNumber, ...] = Field(default=(), alias="routeNumbers")

@@ -39,7 +39,8 @@ class _Route(_Model):
     label: str
     is_detour: bool
     polyline: str  # HERE flexible polyline, 5 decimal places
-    drive_profile: tuple[tuple[float, float], ...]  # (miles, drive seconds)
+    # (road miles, drive seconds, polyline vertex or null), one per routing span end
+    drive_profile: tuple[tuple[float, float, int | None], ...]
 
 
 class _Series(_Model):
@@ -57,7 +58,7 @@ class _Forecasts(_Model):
 
 
 class _ScenarioFile(_Model):
-    format: Literal[1]
+    format: Literal[2]
     slug: str
     title: str
     description: str
@@ -110,7 +111,7 @@ def scenario_to_json(scenario: Scenario) -> str:
         raise ValueError("every recorded series must start at the same hour")
     start = starts.pop() if starts else trip.departure_utc
     document = _ScenarioFile(
-        format=1,
+        format=2,
         slug=info.slug,
         title=info.title,
         description=info.description,
@@ -130,7 +131,7 @@ def scenario_to_json(scenario: Scenario) -> str:
                 label=r.label,
                 is_detour=r.is_detour,
                 polyline=encode_polyline(r.polyline),
-                drive_profile=tuple((p.distance_mi, p.drive_s) for p in r.drive_profile),
+                drive_profile=tuple((p.distance_mi, p.drive_s, p.vertex) for p in r.drive_profile),
             )
             for r in scenario.routes
         ),
@@ -169,7 +170,9 @@ def scenario_from_json(text: str | bytes) -> Scenario:
                 label=r.label,
                 is_detour=r.is_detour,
                 polyline=decode_polyline(r.polyline),
-                drive_profile=tuple(ProfilePoint(mi, s) for mi, s in r.drive_profile),
+                drive_profile=tuple(
+                    ProfilePoint(mi, s, vertex) for mi, s, vertex in r.drive_profile
+                ),
             )
             for r in document.routes
         ),

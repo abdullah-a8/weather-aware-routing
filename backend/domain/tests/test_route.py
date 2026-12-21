@@ -22,8 +22,11 @@ def _route(profile: tuple[ProfilePoint, ...] | None = None) -> Route:
     )
 
 
-def test_length_is_the_sum_of_polyline_segments() -> None:
-    assert RouteGeometry(_route()).length_mi == pytest.approx(2 * MI_PER_DEGREE_LAT, abs=1e-3)
+def test_length_is_the_road_length_of_the_profile_not_the_polyline() -> None:
+    # The polyline measures ~138.19 mi; the routing API says the road is 140 mi.
+    geometry = RouteGeometry(_route((ProfilePoint(0.0, 0.0), ProfilePoint(140.0, 7200.0))))
+
+    assert geometry.length_mi == 140.0
 
 
 @pytest.mark.parametrize(
@@ -87,15 +90,58 @@ def test_total_drive_time_is_the_last_profile_point() -> None:
     assert RouteGeometry(_route()).total_drive_s == 10800.0
 
 
-def test_a_profile_measured_in_a_slightly_different_length_is_stretched_onto_the_polyline() -> None:
-    # The routing API's road length is 140 mi, the polyline measures ~138.19 mi.
+def test_road_miles_map_onto_the_polyline_span_by_span() -> None:
+    # The first span (40-41°N, ~69.09 mi as the crow flies) is 100 road miles, the second
+    # (41-42°N) 40 road miles: each span's polyline is scaled to its own road length.
     geometry = RouteGeometry(
-        _route((ProfilePoint(0.0, 0.0), ProfilePoint(70.0, 3600.0), ProfilePoint(140.0, 7200.0)))
+        _route(
+            (
+                ProfilePoint(0.0, 0.0, vertex=0),
+                ProfilePoint(100.0, 3600.0, vertex=1),
+                ProfilePoint(140.0, 7200.0, vertex=2),
+            )
+        )
     )
 
-    assert geometry.drive_s_at(geometry.length_mi) == pytest.approx(7200.0)
-    assert geometry.drive_s_at(geometry.length_mi / 2) == pytest.approx(3600.0)
-    assert geometry.mile_at_drive_s(3600.0) == pytest.approx(geometry.length_mi / 2)
+    assert geometry.length_mi == 140.0
+    assert geometry.point_at(50.0).lat == pytest.approx(40.5)
+    assert geometry.point_at(100.0).lat == pytest.approx(41.0)
+    assert geometry.point_at(120.0).lat == pytest.approx(41.5)
+    assert geometry.drive_s_at(120.0) == pytest.approx(5400.0)
+    assert geometry.mile_at_drive_s(1800.0) == pytest.approx(50.0)
+
+
+def test_without_span_vertices_road_miles_stretch_evenly_over_the_polyline() -> None:
+    geometry = RouteGeometry(
+        _route((ProfilePoint(0.0, 0.0), ProfilePoint(100.0, 3600.0), ProfilePoint(140.0, 7200.0)))
+    )
+
+    assert geometry.point_at(70.0).lat == pytest.approx(41.0)
+    assert geometry.drive_s_at(100.0) == pytest.approx(3600.0)
+
+
+def test_a_span_over_repeated_points_spreads_its_miles_evenly() -> None:
+    route = Route(
+        id="r1",
+        label="Main",
+        is_detour=False,
+        polyline=(
+            LatLng(40.0, -100.0),
+            LatLng(41.0, -100.0),
+            LatLng(41.0, -100.0),
+            LatLng(41.0, -100.0),
+        ),
+        drive_profile=(
+            ProfilePoint(0.0, 0.0),
+            ProfilePoint(70.0, 3600.0, vertex=1),
+            ProfilePoint(72.0, 3700.0, vertex=3),
+        ),
+    )
+
+    geometry = RouteGeometry(route)
+
+    assert geometry.length_mi == 72.0
+    assert geometry.point_at(71.0) == LatLng(41.0, -100.0)
 
 
 @pytest.mark.parametrize(
@@ -115,6 +161,18 @@ def test_a_profile_measured_in_a_slightly_different_length_is_stretched_onto_the
             (LatLng(40.0, -100.0), LatLng(41.0, -100.0)),
             (ProfilePoint(0.0, 0.0), ProfilePoint(1.0, 60.0), ProfilePoint(2.0, 30.0)),
         ),
+        (
+            (LatLng(40.0, -100.0), LatLng(41.0, -100.0)),
+            (ProfilePoint(0.0, 0.0), ProfilePoint(1.0, 60.0, vertex=2)),
+        ),
+        (
+            (LatLng(40.0, -100.0), LatLng(41.0, -100.0), LatLng(42.0, -100.0)),
+            (
+                ProfilePoint(0.0, 0.0),
+                ProfilePoint(1.0, 60.0, vertex=2),
+                ProfilePoint(2.0, 120.0, vertex=1),
+            ),
+        ),
     ],
     ids=[
         "single-point polyline",
@@ -122,6 +180,8 @@ def test_a_profile_measured_in_a_slightly_different_length_is_stretched_onto_the
         "profile not starting at zero",
         "distance going backwards",
         "drive time going backwards",
+        "vertex past the polyline",
+        "vertices going backwards",
     ],
 )
 def test_malformed_routes_are_rejected(

@@ -2,14 +2,20 @@
 
 Every location is snapped to its forecast grid cell; cells with a fresh cached series whose
 hours cover the requested window are read from the database, and all the others are fetched from the
-wrapped provider in one batched call (at the cell centres) and stored. Concurrent requests
-that miss the same cells both fetch; a stored series is only ever replaced by one fetched at
-the same time or later, so whichever finishes last, the newest weather stays.
+wrapped provider in one batched call (at the cell centres) and stored.
+
+Misses are fetched under one lock per process, re-checking the cache once it is held, so
+concurrent cold Plans for the same cells cost one upstream fetch instead of one each. The
+price is that a miss for other cells waits for the fetch in progress (a second or two); hits
+never wait. Across processes a stored series is only ever replaced by one fetched at the
+same time or later, so whichever fetch finishes last, the newest weather stays.
 """
 
+import asyncio
 import json
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
+from weakref import WeakKeyDictionary
 
 from asgiref.sync import sync_to_async
 from django.db import connection
@@ -46,6 +52,22 @@ def _store(rows: Sequence[_Row]) -> None:
     if rows:
         with connection.cursor() as cursor:
             cursor.executemany(_UPSERT, rows)
+
+
+_fetch_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakKeyDictionary()
+
+
+def _fetch_lock() -> asyncio.Lock:
+    """The running loop's lock around "re-check the cache, fetch the misses, store them".
+
+    One per event loop, so one per worker process in production (and per test). An
+    ``asyncio.Lock`` belongs to the loop it first waits on, hence the keying.
+    """
+    loop = asyncio.get_running_loop()
+    lock = _fetch_locks.get(loop)
+    if lock is None:
+        lock = _fetch_locks[loop] = asyncio.Lock()
+    return lock
 
 
 def _utc_now() -> datetime:
@@ -107,11 +129,11 @@ class CachingForecastProvider:
         self._now = now
 
     async def _cached(
-        self, cell_ids: Iterable[str], start: datetime, end: datetime, now: datetime
+        self, cell_ids: Iterable[str], start: datetime, end: datetime, fresh_since: datetime
     ) -> dict[str, HourlyForecast]:
         entries = CachedForecast.objects.filter(
             cell_id__in=list(cell_ids),
-            fetched_at__gte=now - self._fresh_for,
+            fetched_at__gte=fresh_since,
             start_utc__lte=start,
             end_utc__gte=end,
         )
@@ -149,9 +171,16 @@ class CachingForecastProvider:
         unique = list(dict.fromkeys(cells))
         if not unique:
             return []
-        now = self._now()
-        found = await self._cached((c.id for c in unique), start_utc, end_utc, now)
+        fresh_since = self._now() - self._fresh_for
+        found = await self._cached((c.id for c in unique), start_utc, end_utc, fresh_since)
         missing = [cell for cell in unique if cell.id not in found]
         if missing:
-            found |= await self._fetch(missing, start_utc, end_utc, now)
+            async with _fetch_lock():
+                # A request that held the lock may have fetched some of them meanwhile.
+                found |= await self._cached(
+                    (c.id for c in missing), start_utc, end_utc, fresh_since
+                )
+                missing = [cell for cell in missing if cell.id not in found]
+                if missing:
+                    found |= await self._fetch(missing, start_utc, end_utc, self._now())
         return [found.get(cell.id) for cell in cells]

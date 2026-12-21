@@ -158,19 +158,57 @@ async def test_no_locations_make_no_call() -> None:
     assert inner.calls == []
 
 
-async def test_concurrent_duplicate_fetches_are_harmless() -> None:
-    inner = RecordingProvider()
+class GatedProvider(RecordingProvider):
+    """A ``RecordingProvider`` whose answers wait until ``release`` is set."""
 
-    results = await asyncio.gather(
-        _cache(inner).hourly_forecasts([RAWLINS, LARAMIE], start_utc=START, end_utc=END),
-        _cache(inner).hourly_forecasts([LARAMIE, RAWLINS], start_utc=START, end_utc=END),
+    def __init__(self) -> None:
+        super().__init__()
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> list[HourlyForecast | None]:
+        self.entered.set()
+        await self.release.wait()
+        return await super().hourly_forecasts(locations, start_utc=start_utc, end_utc=end_utc)
+
+
+async def test_concurrent_cold_requests_for_the_same_cells_fetch_them_once() -> None:
+    inner = GatedProvider()
+    first = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS, LARAMIE], start_utc=START, end_utc=END)
     )
+    await inner.entered.wait()  # the first request is fetching ...
+    second = asyncio.create_task(
+        _cache(inner).hourly_forecasts([LARAMIE, RAWLINS], start_utc=START, end_utc=END)
+    )
+    await asyncio.sleep(0.2)  # ... and the second has had ample time to miss the cache too
+    inner.release.set()
 
+    results = await asyncio.gather(first, second)
+
+    assert inner.calls == [[RAWLINS, LARAMIE]]
     assert results[0] == [_series(41.75), _series(41.25)]
     assert results[1] == [_series(41.25), _series(41.75)]
-    after = RecordingProvider()
-    await _cache(after).hourly_forecasts([RAWLINS, LARAMIE], start_utc=START, end_utc=END)
-    assert after.calls == []
+
+
+async def test_a_concurrent_request_for_other_cells_fetches_only_those() -> None:
+    inner = GatedProvider()
+    first = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+    )
+    await inner.entered.wait()
+    second = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS, LARAMIE], start_utc=START, end_utc=END)
+    )
+    await asyncio.sleep(0.2)
+    inner.release.set()
+
+    results = await asyncio.gather(first, second)
+
+    assert inner.calls == [[RAWLINS], [LARAMIE]]
+    assert results[1] == [_series(41.75), _series(41.25)]
 
 
 async def test_coverage_is_judged_on_the_hours_returned_not_the_window_asked_for() -> None:

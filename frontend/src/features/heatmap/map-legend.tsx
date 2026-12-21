@@ -22,7 +22,7 @@ export function MapLegend({ className }: { className?: string }) {
 		<Collapsible.Root
 			defaultOpen={defaultOpen}
 			className={cn(
-				"w-52 rounded-xl border bg-background/92 text-xs shadow-lg backdrop-blur-md",
+				"w-28 rounded-xl border data-open:w-52 bg-background/92 text-xs shadow-lg backdrop-blur-md",
 				className,
 			)}
 		>

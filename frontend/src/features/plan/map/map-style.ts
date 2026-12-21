@@ -62,7 +62,7 @@ const SHEET_SHARE = 0.62;
 export function mapPadding(map: MapLibreMap) {
 	if (window.matchMedia(MOBILE).matches) {
 		const height = map.getContainer().clientHeight;
-		return { top: 64, right: 40, left: 24, bottom: height * SHEET_SHARE + 120 };
+		return { top: 56, right: 48, left: 24, bottom: height * SHEET_SHARE + 104 };
 	}
 	return { top: 72, right: 72, bottom: 150, left: 72 };
 }

@@ -53,7 +53,7 @@ export function ForecastControls({
 	return (
 		<div
 			className={cn(
-				"flex flex-col gap-2 rounded-xl border bg-background/92 p-2.5 shadow-lg backdrop-blur-md",
+				"flex flex-col gap-1.5 rounded-xl border bg-background/92 p-2 shadow-lg backdrop-blur-md sm:gap-2 sm:p-2.5",
 				className,
 			)}
 		>
@@ -113,6 +113,11 @@ export function ForecastControls({
 						</ToggleGroupItem>
 					))}
 				</ToggleGroup>
+				<MobileLayerSelect
+					layer={layer}
+					disabled={weather !== "ready"}
+					onChange={(next) => store.set({ layer: next })}
+				/>
 			</div>
 			<Slider.Root
 				value={hour}
@@ -155,11 +160,6 @@ export function ForecastControls({
 					</span>
 				))}
 			</div>
-			<MobileLayerSelect
-				layer={layer}
-				disabled={weather !== "ready"}
-				onChange={(next) => store.set({ layer: next })}
-			/>
 			{weather !== "ready" && (
 				<p className="text-xs text-muted-foreground">
 					{weather === "loading"
@@ -182,23 +182,19 @@ function MobileLayerSelect({
 	onChange: (layer: PlanViewState["layer"]) => void;
 }) {
 	return (
-		<label className="flex items-center gap-2 text-xs sm:hidden">
-			<span className="text-muted-foreground">Heatmap</span>
-			<select
-				value={layer}
-				disabled={disabled}
-				onChange={(e) => onChange(e.target.value as PlanViewState["layer"])}
-				className="h-7 flex-1 rounded-md border bg-background px-2 text-xs"
-			>
-				{LAYER_CHOICES.map((choice) => (
-					<option key={choice.value} value={choice.value}>
-						{choice.value === "off"
-							? "Off"
-							: HEATMAP_SCALES[choice.value].label}
-					</option>
-				))}
-			</select>
-		</label>
+		<select
+			aria-label="Heatmap layer"
+			value={layer}
+			disabled={disabled}
+			onChange={(e) => onChange(e.target.value as PlanViewState["layer"])}
+			className="h-7 w-32 shrink-0 rounded-md border bg-background px-1.5 text-xs sm:hidden"
+		>
+			{LAYER_CHOICES.map((choice) => (
+				<option key={choice.value} value={choice.value}>
+					{choice.value === "off" ? "Off" : HEATMAP_SCALES[choice.value].label}
+				</option>
+			))}
+		</select>
 	);
 }
 

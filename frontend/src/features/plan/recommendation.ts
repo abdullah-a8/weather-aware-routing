@@ -1,20 +1,21 @@
 import type { Comparison, Recommendation, Route } from "@/api/types";
 import {
 	formatDurationDifference,
-	formatMileCount,
 	formatMileCountPair,
 	formatMiles,
 } from "@/lib/format";
 
 export type RecommendationExplanation = {
 	/**
-	 * One sentence: why this Route. Against the fastest Route when that one was
-	 * passed over ("Recommended: I-70 W avoids 75 No Travel miles on I-80 W,
-	 * for 40 min more Trip Time."), else against the runner-up.
+	 * One short line: why this Route. Against the fastest Route when that one
+	 * was passed over, with what it costs ("Avoids 75 mi of No Travel on
+	 * I‑80 W · +40 min"), else against the runner-up.
 	 */
 	headline: string;
-	/** Per other Route id: why it ranks below the recommended one. */
+	/** Per other Route id: why it ranks below the recommended one, in a sentence. */
 	reasons: Record<string, string>;
+	/** Per other Route id: the one fact it loses on, chip-short ("75 mi No Travel"). */
+	chips: Record<string, string>;
 };
 
 const MILE_LEVELS = {
@@ -26,6 +27,14 @@ const MILE_LEVELS = {
 /** "via I-80 W" → "I-80 W"; Detour labels read fine as they are. */
 export function routeName(label: string): string {
 	return label.startsWith("via ") ? label.slice(4) : label;
+}
+
+/**
+ * A Route's name inside a line of text: "I‑70 W" never breaks after its
+ * hyphen, as a non-breaking hyphen takes its place.
+ */
+function nameInText(label: string): string {
+	return routeName(label).replace(/\b([A-Z]{1,2})-(\d)/g, "$1\u2011$2");
 }
 
 /**
@@ -44,34 +53,35 @@ export function explainRecommendation(
 		recommendation.comparisons.map((c) => [c.route_id, c]),
 	);
 	if (!recommended || comparisons.size === 0) {
-		return { headline: "Recommended: the only Route found.", reasons: {} };
+		return { headline: "Only route found", reasons: {}, chips: {} };
 	}
 
 	const fastest = routes.reduce((a, b) => (b.trip_s < a.trip_s ? b : a));
 	const passedOver =
 		fastest.trip_s < recommended.trip_s ? comparisons.get(fastest.id) : null;
 	const reasons: Record<string, string> = {};
+	const chips: Record<string, string> = {};
 	for (const comparison of comparisons.values()) {
 		reasons[comparison.route_id] = reason(
 			comparison,
 			recommended,
 			byId.get(comparison.route_id),
 		);
+		chips[comparison.route_id] = lossChip(comparison);
 	}
 	const versusFastest =
 		passedOver && againstFastest(passedOver, recommended, fastest);
-	if (versusFastest) {
-		return { headline: `Recommended: ${versusFastest}.`, reasons };
-	}
+	if (versusFastest) return { headline: versusFastest, reasons, chips };
 	const subject =
 		comparisons.get(recommendation.ranking[1]) ?? [...comparisons.values()][0];
 	return {
-		headline: `Recommended: ${headline(subject, byId.get(subject.route_id), recommended)}.`,
+		headline: headline(subject, byId.get(subject.route_id), recommended),
 		reasons,
+		chips,
 	};
 }
 
-/** "I-70 W avoids 75 No Travel miles on I-80 W, for 40 min more Trip Time". */
+/** "Avoids 75 mi of No Travel on I‑80 W · +40 min". */
 function againstFastest(
 	comparison: Comparison,
 	recommended: Route,
@@ -85,21 +95,20 @@ function againstFastest(
 	if (criterion === null || criterion === "trip_time" || mine === null) {
 		return null;
 	}
-	const name = routeName(recommended.label);
-	const other = routeName(fastest.label);
-	const cost = `for ${formatDurationDifference(recommended.trip_s - fastest.trip_s)} more Trip Time`;
+	const other = nameInText(fastest.label);
+	const cost = `· +${formatDurationDifference(recommended.trip_s - fastest.trip_s)}`;
 	if (theirs === null) {
 		// Only Average Risk can be missing: every Checkpoint of it is Unknown.
-		return `${name} has a usable forecast (Average Risk ${risk(mine)}) and ${other} has none, ${cost}`;
+		return `Usable forecast, avg. risk ${risk(mine)} — ${other} has none ${cost}`;
 	}
 	if (criterion === "average_risk") {
-		return `${name} has a lower Average Risk than ${other} (${risk(mine)} against ${risk(theirs)}), ${cost}`;
+		return `Lower avg. risk than ${other} (${risk(mine)} vs ${risk(theirs)}) ${cost}`;
 	}
 	const level = MILE_LEVELS[criterion];
 	const [few, more] = formatMileCountPair(mine, theirs);
 	return mine === 0
-		? `${name} avoids ${formatMileCount(theirs)} ${level} miles on ${other}, ${cost}`
-		: `${name} has fewer ${level} miles than ${other} (${few} mi against ${more} mi), ${cost}`;
+		? `Avoids ${formatMiles(theirs)} of ${level} on ${other} ${cost}`
+		: `Fewer ${level} miles than ${other} (${few} vs ${more} mi) ${cost}`;
 }
 
 function headline(
@@ -107,72 +116,98 @@ function headline(
 	other: Route | undefined,
 	recommended: Route,
 ): string {
-	const name = other ? routeName(other.label) : "the next Route";
+	const name = other ? nameInText(other.label) : "the next route";
 	const {
 		criterion,
 		recommended_value: mine,
 		other_value: theirs,
 	} = comparison;
 	if (criterion === null || mine === null) {
-		return `ties with ${name} on every measure`;
+		return `Ties with ${name} on every measure`;
 	}
 	if (theirs === null) {
-		return `Average Risk ${risk(mine)} — ${name} has no usable forecast`;
+		return `Avg. risk ${risk(mine)} — ${name} has no usable forecast`;
 	}
 	if (criterion === "trip_time") {
 		return noRiskToCompare(recommended, other)
-			? `shortest Trip Time — ${NOT_COMPARED}`
-			: `same risk, ${formatDurationDifference(theirs - mine)} faster than ${name}`;
+			? `Shortest trip time — ${NOT_COMPARED}`
+			: `Same risk, ${formatDurationDifference(theirs - mine)} faster than ${name}`;
 	}
 	if (criterion === "average_risk") {
 		const { high_mi, severe_mi, no_travel_mi } = recommended.summary;
 		const among =
 			high_mi + severe_mi + no_travel_mi === 0
-				? "among Routes with no High, Severe or No Travel miles"
-				: "at the same High, Severe and No Travel miles";
-		return `lowest Average Risk ${among} — ${risk(mine)} against ${risk(theirs)} on ${name}`;
+				? ", with no High or worse miles"
+				: " at the same High or worse miles";
+		return `Lowest avg. risk${among} — ${risk(mine)} vs ${risk(theirs)} on ${name}`;
 	}
 	const level = MILE_LEVELS[criterion];
 	const [few, more] = formatMileCountPair(mine, theirs);
 	return mine === 0
-		? `no ${level} miles — ${name} has ${formatMiles(theirs)}`
-		: `fewer ${level} miles — ${few} mi against ${more} mi on ${name}`;
+		? `Avoids ${level} — ${name} has ${formatMiles(theirs)}`
+		: `Fewer ${level} miles — ${few} vs ${more} mi on ${name}`;
 }
 
+/** "Ranked below I‑70 W: 75 mi No Travel, against none". */
 function reason(
 	comparison: Comparison,
 	recommended: Route,
 	other: Route | undefined,
 ): string {
-	const recommendedName = routeName(recommended.label);
-	const otherName = other ? routeName(other.label) : "this Route";
+	const recommendedName = nameInText(recommended.label);
 	const {
 		criterion,
 		recommended_value: mine,
 		other_value: theirs,
 	} = comparison;
 	if (criterion === null || mine === null) {
-		return `Ties with ${recommendedName} on every measure.`;
+		return `Ties with ${recommendedName} on every measure`;
 	}
 	const lead = `Ranked below ${recommendedName}:`;
 	if (theirs === null) {
-		return `${lead} ${otherName} has no usable forecast, so its Average Risk is unknown.`;
+		return `${lead} no usable forecast, so its avg. risk is unknown`;
 	}
 	if (criterion === "trip_time") {
 		const slower = `${formatDurationDifference(theirs - mine)} slower`;
 		return noRiskToCompare(recommended, other)
-			? `${lead} ${slower} — ${NOT_COMPARED}.`
-			: `${lead} same risk, ${slower}.`;
+			? `${lead} ${slower} — ${NOT_COMPARED}`
+			: `${lead} same risk, ${slower}`;
 	}
 	if (criterion === "average_risk") {
-		return `${lead} Average Risk ${risk(theirs)} against ${risk(mine)}.`;
+		return `${lead} avg. risk ${risk(theirs)}, against ${risk(mine)}`;
 	}
 	const level = MILE_LEVELS[criterion];
 	const [few, more] = formatMileCountPair(mine, theirs);
-	return `${lead} ${more} ${level} miles against ${mine === 0 ? "none" : `${few} mi`}.`;
+	return `${lead} ${more} mi ${level}, against ${mine === 0 ? "none" : `${few} mi`}`;
 }
 
-const NOT_COMPARED = "weather risk could not be compared";
+/**
+ * The one fact a Route loses on, short enough for a chip on its card:
+ * "75 mi No Travel", "+0.05 avg. risk", "22 min slower".
+ */
+export function lossChip(comparison: Comparison): string {
+	const {
+		criterion,
+		recommended_value: mine,
+		other_value: theirs,
+	} = comparison;
+	if (criterion === null || mine === null) return "Ties on every measure";
+	if (theirs === null) return "No usable forecast";
+	if (criterion === "trip_time") {
+		return `${formatDurationDifference(theirs - mine)} slower`;
+	}
+	if (criterion === "average_risk") {
+		// The difference between the two values as shown, to the hundredth.
+		const hundredths = Math.round(theirs * 100) - Math.round(mine * 100);
+		return hundredths < 1
+			? "+<0.01 avg. risk"
+			: `+${(hundredths / 100).toFixed(2)} avg. risk`;
+	}
+	const [, more] = formatMileCountPair(mine, theirs);
+	return `${more} mi ${MILE_LEVELS[criterion]}`;
+}
+
+const NOT_COMPARED = "risk couldn't be compared";
 
 /** Neither Route has a usable forecast, so equal risk only means unknown risk. */
 function noRiskToCompare(recommended: Route, other: Route | undefined) {

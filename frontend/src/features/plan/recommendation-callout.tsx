@@ -42,12 +42,7 @@ export function RecommendationCallout({
 					</span>
 				</span>
 			</div>
-			<p className="text-pretty">{keepRouteNamesWhole(explanation.headline)}</p>
+			<p className="text-pretty">{explanation.headline}</p>
 		</section>
 	);
-}
-
-/** "I-70 W" never breaks after its hyphen: a non-breaking hyphen takes its place. */
-function keepRouteNamesWhole(text: string): string {
-	return text.replace(/\b([A-Z]{1,2})-(\d)/g, "$1\u2011$2");
 }

@@ -53,12 +53,17 @@ describe("explainRecommendation on the recorded Scenarios", () => {
 		const plan = wyoming as unknown as Plan;
 		const why = explainRecommendation(plan.recommendation, plan.routes);
 
+		// Route names keep together with a non-breaking hyphen.
 		expect(why.headline).toBe(
-			"Recommended: I-70 W avoids 75 No Travel miles on I-80 W, for 40 min more Trip Time.",
+			"Avoids 75 mi of No Travel on I\u201180 W · +40 min",
 		);
 		expect(why.reasons).toEqual({
-			"route-1": "Ranked below I-70 W: 75 No Travel miles against none.",
-			"route-3": "Ranked below I-70 W: Average Risk 0.15 against 0.10.",
+			"route-1": "Ranked below I\u201170 W: 75 mi No Travel, against none",
+			"route-3": "Ranked below I\u201170 W: avg. risk 0.15, against 0.10",
+		});
+		expect(why.chips).toEqual({
+			"route-1": "75 mi No Travel",
+			"route-3": "+0.05 avg. risk",
 		});
 	});
 
@@ -67,11 +72,15 @@ describe("explainRecommendation on the recorded Scenarios", () => {
 		const why = explainRecommendation(plan.recommendation, plan.routes);
 
 		expect(why.headline).toBe(
-			"Recommended: no No Travel miles — Detour via Lecompte, LA has 47.9 mi.",
+			"Avoids No Travel — Detour via Lecompte, LA has 47.9 mi",
 		);
 		expect(why.reasons["route-2"]).toBe(
-			"Ranked below I-10 E: 50 No Travel miles against none.",
+			"Ranked below I\u201110 E: 50 mi No Travel, against none",
 		);
+		expect(why.chips).toEqual({
+			"route-2": "50 mi No Travel",
+			"route-3": "47.9 mi No Travel",
+		});
 	});
 });
 
@@ -106,13 +115,12 @@ describe("explainRecommendation when the fastest Route is passed over", () => {
 			recommended_value: 0,
 			other_value: 125,
 		});
-		expect(why.headline).toBe(
-			"Recommended: I-70 W avoids 125 Severe miles on I-80 W, for 1 h more Trip Time.",
-		);
+		expect(why.headline).toBe("Avoids 125 mi of Severe on I\u201180 W · +1 h");
 		expect(why.reasons).toEqual({
-			b: "Ranked below I-70 W: Average Risk 0.15 against 0.10.",
-			c: "Ranked below I-70 W: 125 Severe miles against none.",
+			b: "Ranked below I\u201170 W: avg. risk 0.15, against 0.10",
+			c: "Ranked below I\u201170 W: 125 mi Severe, against none",
 		});
+		expect(why.chips).toEqual({ b: "+0.05 avg. risk", c: "125 mi Severe" });
 	});
 
 	it("when both have miles at the deciding level", () => {
@@ -122,8 +130,9 @@ describe("explainRecommendation when the fastest Route is passed over", () => {
 			other_value: 50,
 		});
 		expect(why.headline).toBe(
-			"Recommended: I-70 W has fewer High miles than I-80 W (25 mi against 50 mi), for 1 h more Trip Time.",
+			"Fewer High miles than I\u201180 W (25 vs 50 mi) · +1 h",
 		);
+		expect(why.chips.c).toBe("50 mi High");
 	});
 
 	it("when Average Risk decides", () => {
@@ -133,8 +142,9 @@ describe("explainRecommendation when the fastest Route is passed over", () => {
 			other_value: 0.45,
 		});
 		expect(why.headline).toBe(
-			"Recommended: I-70 W has a lower Average Risk than I-80 W (0.10 against 0.45), for 1 h more Trip Time.",
+			"Lower avg. risk than I\u201180 W (0.10 vs 0.45) · +1 h",
 		);
+		expect(why.chips.c).toBe("+0.35 avg. risk");
 	});
 });
 
@@ -152,8 +162,12 @@ describe("explainRecommendation by deciding criterion", () => {
 			],
 		);
 		expect(why.headline).toBe(
-			"Recommended: fewer No Travel miles — 12.5 mi against 40 mi on I-70 W.",
+			"Fewer No Travel miles — 12.5 vs 40 mi on I\u201170 W",
 		);
+		expect(why.reasons.b).toBe(
+			"Ranked below I\u201180 W: 40 mi No Travel, against 12.5 mi",
+		);
+		expect(why.chips.b).toBe("40 mi No Travel");
 	});
 
 	it("Severe miles", () => {
@@ -162,12 +176,11 @@ describe("explainRecommendation by deciding criterion", () => {
 			"severe_miles",
 			[{ criterion: "severe_miles", recommended_value: 0, other_value: 125 }],
 		);
-		expect(why.headline).toBe(
-			"Recommended: no Severe miles — I-70 W has 125 mi.",
-		);
+		expect(why.headline).toBe("Avoids Severe — I\u201170 W has 125 mi");
 		expect(why.reasons.b).toBe(
-			"Ranked below I-80 W: 125 Severe miles against none.",
+			"Ranked below I\u201180 W: 125 mi Severe, against none",
 		);
+		expect(why.chips.b).toBe("125 mi Severe");
 	});
 
 	it("High miles, some on each Route", () => {
@@ -176,12 +189,11 @@ describe("explainRecommendation by deciding criterion", () => {
 			"high_miles",
 			[{ criterion: "high_miles", recommended_value: 25, other_value: 50 }],
 		);
-		expect(why.headline).toBe(
-			"Recommended: fewer High miles — 25 mi against 50 mi on I-70 W.",
-		);
+		expect(why.headline).toBe("Fewer High miles — 25 vs 50 mi on I\u201170 W");
 		expect(why.reasons.b).toBe(
-			"Ranked below I-80 W: 50 High miles against 25 mi.",
+			"Ranked below I\u201180 W: 50 mi High, against 25 mi",
 		);
+		expect(why.chips.b).toBe("50 mi High");
 	});
 
 	it("High miles that differ only in the tenths the ranking compares", () => {
@@ -197,11 +209,12 @@ describe("explainRecommendation by deciding criterion", () => {
 			],
 		);
 		expect(why.headline).toBe(
-			"Recommended: fewer High miles — 100.1 mi against 100.2 mi on I-70 W.",
+			"Fewer High miles — 100.1 vs 100.2 mi on I\u201170 W",
 		);
 		expect(why.reasons.b).toBe(
-			"Ranked below I-80 W: 100.2 High miles against 100.1 mi.",
+			"Ranked below I\u201180 W: 100.2 mi High, against 100.1 mi",
 		);
+		expect(why.chips.b).toBe("100.2 mi High");
 	});
 
 	it("No Travel miles below a tenth of a mile", () => {
@@ -216,9 +229,8 @@ describe("explainRecommendation by deciding criterion", () => {
 				},
 			],
 		);
-		expect(why.headline).toBe(
-			"Recommended: no No Travel miles — I-70 W has <0.1 mi.",
-		);
+		expect(why.headline).toBe("Avoids No Travel — I\u201170 W has <0.1 mi");
+		expect(why.chips.b).toBe("<0.1 mi No Travel");
 	});
 
 	it("Average Risk among Routes with no High, Severe or No Travel miles", () => {
@@ -237,7 +249,7 @@ describe("explainRecommendation by deciding criterion", () => {
 			],
 		);
 		expect(why.headline).toBe(
-			"Recommended: lowest Average Risk among Routes with no High, Severe or No Travel miles — 0.10 against 0.15 on US-40 W.",
+			"Lowest avg. risk, with no High or worse miles — 0.10 vs 0.15 on US\u201140 W",
 		);
 	});
 
@@ -257,8 +269,12 @@ describe("explainRecommendation by deciding criterion", () => {
 			],
 		);
 		expect(why.headline).toBe(
-			"Recommended: lowest Average Risk at the same High, Severe and No Travel miles — 1.20 against 1.35 on US-40 W.",
+			"Lowest avg. risk at the same High or worse miles — 1.20 vs 1.35 on US\u201140 W",
 		);
+		expect(why.reasons.b).toBe(
+			"Ranked below I\u201170 W: avg. risk 1.35, against 1.20",
+		);
+		expect(why.chips.b).toBe("+0.15 avg. risk");
 	});
 
 	it("Trip Time, when the risk is the same", () => {
@@ -273,12 +289,11 @@ describe("explainRecommendation by deciding criterion", () => {
 				},
 			],
 		);
-		expect(why.headline).toBe(
-			"Recommended: same risk, 42 min faster than I-80 W.",
-		);
+		expect(why.headline).toBe("Same risk, 42 min faster than I\u201180 W");
 		expect(why.reasons.b).toBe(
-			"Ranked below I-70 W: same risk, 42 min slower.",
+			"Ranked below I\u201170 W: same risk, 42 min slower",
 		);
+		expect(why.chips.b).toBe("42 min slower");
 	});
 
 	it("Trip Time, when neither Route has a usable forecast", () => {
@@ -297,12 +312,11 @@ describe("explainRecommendation by deciding criterion", () => {
 				},
 			],
 		);
-		expect(why.headline).toBe(
-			"Recommended: shortest Trip Time — weather risk could not be compared.",
-		);
+		expect(why.headline).toBe("Shortest trip time — risk couldn't be compared");
 		expect(why.reasons.b).toBe(
-			"Ranked below I-70 W: 42 min slower — weather risk could not be compared.",
+			"Ranked below I\u201170 W: 42 min slower — risk couldn't be compared",
 		);
+		expect(why.chips.b).toBe("42 min slower");
 	});
 
 	it("Average Risk, when the other Route has no usable forecast", () => {
@@ -319,11 +333,12 @@ describe("explainRecommendation by deciding criterion", () => {
 		);
 		// I-80 W is faster, so the headline answers why not I-80 W.
 		expect(why.headline).toBe(
-			"Recommended: I-70 W has a usable forecast (Average Risk 0.00) and I-80 W has none, for 1 min more Trip Time.",
+			"Usable forecast, avg. risk 0.00 — I\u201180 W has none · +1 min",
 		);
 		expect(why.reasons.b).toBe(
-			"Ranked below I-70 W: I-80 W has no usable forecast, so its Average Risk is unknown.",
+			"Ranked below I\u201170 W: no usable forecast, so its avg. risk is unknown",
 		);
+		expect(why.chips.b).toBe("No usable forecast");
 	});
 
 	it("Average Risk against a runner-up with no usable forecast", () => {
@@ -342,8 +357,9 @@ describe("explainRecommendation by deciding criterion", () => {
 			],
 		);
 		expect(why.headline).toBe(
-			"Recommended: Average Risk 0.25 — I-80 W has no usable forecast.",
+			"Avg. risk 0.25 — I\u201180 W has no usable forecast",
 		);
+		expect(why.chips.b).toBe("No usable forecast");
 	});
 
 	it("Trip Time, won by a second", () => {
@@ -358,10 +374,29 @@ describe("explainRecommendation by deciding criterion", () => {
 				},
 			],
 		);
-		expect(why.headline).toBe(
-			"Recommended: same risk, 1 s faster than I-80 W.",
+		expect(why.headline).toBe("Same risk, 1 s faster than I\u201180 W");
+		expect(why.reasons.b).toBe(
+			"Ranked below I\u201170 W: same risk, 1 s slower",
 		);
-		expect(why.reasons.b).toBe("Ranked below I-70 W: same risk, 1 s slower.");
+		expect(why.chips.b).toBe("1 s slower");
+	});
+
+	it("Average Risk that differs below the hundredths shown", () => {
+		const why = explain(
+			[
+				route("a", "via I-70 W", 100, { average_risk: 0.101 }),
+				route("b", "via US-40 W", 200, { average_risk: 0.104 }),
+			],
+			"average_risk",
+			[
+				{
+					criterion: "average_risk",
+					recommended_value: 0.101,
+					other_value: 0.104,
+				},
+			],
+		);
+		expect(why.chips.b).toBe("+<0.01 avg. risk");
 	});
 
 	it("a tie on every criterion", () => {
@@ -370,16 +405,16 @@ describe("explainRecommendation by deciding criterion", () => {
 			null,
 			[{ criterion: null, recommended_value: null, other_value: null }],
 		);
-		expect(why.headline).toBe(
-			"Recommended: ties with I-80 W on every measure.",
-		);
-		expect(why.reasons.b).toBe("Ties with I-70 W on every measure.");
+		expect(why.headline).toBe("Ties with I\u201180 W on every measure");
+		expect(why.reasons.b).toBe("Ties with I\u201170 W on every measure");
+		expect(why.chips.b).toBe("Ties on every measure");
 	});
 
 	it("a single Route", () => {
 		const why = explain([route("a", "via I-70 W", 100)], null, []);
-		expect(why.headline).toBe("Recommended: the only Route found.");
+		expect(why.headline).toBe("Only route found");
 		expect(why.reasons).toEqual({});
+		expect(why.chips).toEqual({});
 	});
 });
 

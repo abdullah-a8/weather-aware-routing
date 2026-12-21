@@ -15,7 +15,7 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 	await expect(sheet.getByRole("article")).toHaveCount(3);
 	await expect(
 		page.getByRole("region", { name: "Recommendation" }),
-	).toContainText(/I.70 W avoids 75 No Travel miles on I.80 W/);
+	).toContainText(/Avoids 75 mi of No Travel on I.80 W/);
 
 	const i80 = sheet.getByRole("article", { name: /via I-80 W/ });
 	await i80.getByRole("button", { name: /via I-80 W/ }).click();

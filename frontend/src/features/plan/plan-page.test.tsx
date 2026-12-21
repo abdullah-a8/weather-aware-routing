@@ -96,9 +96,7 @@ describe("Plan view", () => {
 		).toBeInTheDocument();
 		expect(
 			// Route names keep together with a non-breaking hyphen.
-			screen.getByText(
-				"Recommended: I\u201170 W avoids 75 No Travel miles on I\u201180 W, for 40 min more Trip Time.",
-			),
+			screen.getByText("Avoids 75 mi of No Travel on I\u201180 W · +40 min"),
 		).toBeInTheDocument();
 		expect(document.title).toBe(
 			"Denver, CO → Salt Lake City, UT · Weather-Aware Routing",
@@ -226,7 +224,7 @@ describe("Plan view", () => {
 		const i80 = card(/via I-80 W/);
 		expect(i80).toHaveTextContent("No Travel 75 mi");
 		expect(i80).toHaveTextContent(
-			"Ranked below I-70 W: 75 No Travel miles against none.",
+			"Ranked below I\u201170 W: 75 mi No Travel, against none",
 		);
 	});
 

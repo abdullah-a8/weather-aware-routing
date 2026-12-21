@@ -35,7 +35,7 @@ test("replays the Wyoming Scenario and recommends I-70 over the faster, windswep
 	// The Recommendation, said once and marked on its card.
 	const recommendation = page.getByRole("region", { name: "Recommendation" });
 	await expect(recommendation).toContainText(
-		/I.70 W avoids 75 No Travel miles on I.80 W, for 40 min more Trip Time\./,
+		/Avoids 75 mi of No Travel on I.80 W · \+40 min/,
 	);
 	await expect(card(page, "via I-70 W")).toContainText("Recommended");
 	await expect(card(page, "via I-80 W")).not.toContainText("Recommended");
@@ -45,7 +45,7 @@ test("replays the Wyoming Scenario and recommends I-70 over the faster, windswep
 	await expect(i80).toContainText("No Travel 75 mi");
 	await expect(i80).toContainText("Severe 100 mi");
 	await expect(i80).toContainText(
-		"Ranked below I-70 W: 75 No Travel miles against none.",
+		/Ranked below I.70 W: 75 mi No Travel, against none/,
 	);
 
 	// A Scenario Plan is labelled, and its recorded forecast can't be refreshed:

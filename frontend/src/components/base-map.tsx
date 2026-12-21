@@ -50,7 +50,14 @@ export function BaseMap({
 				attributionControl={false}
 				className="bg-muted"
 			>
-				<MapControls position="top-right" showZoom showCompass>
+				{/* Phones zoom by pinching: their short map keeps the stack short,
+				    clear of the forecast bar above the sheet. */}
+				<MapControls
+					position="top-right"
+					showZoom
+					showCompass
+					className="max-md:[&>[data-control=zoom]]:hidden"
+				>
 					<ThemeToggle />
 					<MapCredits />
 				</MapControls>

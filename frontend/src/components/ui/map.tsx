@@ -923,9 +923,19 @@ const positionClasses = {
 	"bottom-right": "bottom-10 right-2",
 };
 
-function ControlGroup({ children }: { children: React.ReactNode }) {
+function ControlGroup({
+	name,
+	children,
+}: {
+	/** Marks the group (`data-control`), so a screen size can style it. */
+	name?: string;
+	children: React.ReactNode;
+}) {
 	return (
-		<div className="bg-background shadow-(--shadow-float) [&>button:not(:last-child)]:border-border flex flex-col overflow-hidden rounded-full [&>button:not(:last-child)]:border-b">
+		<div
+			data-control={name}
+			className="bg-background shadow-(--shadow-float) [&>button:not(:last-child)]:border-border flex flex-col overflow-hidden rounded-full [&>button:not(:last-child)]:border-b"
+		>
 			{children}
 		</div>
 	);
@@ -1035,7 +1045,7 @@ function MapControls({
 			)}
 		>
 			{showZoom && (
-				<ControlGroup>
+				<ControlGroup name="zoom">
 					<ControlButton onClick={handleZoomIn} label="Zoom in">
 						<Icon icon={PlusSignIcon} />
 					</ControlButton>

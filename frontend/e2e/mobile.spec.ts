@@ -104,4 +104,39 @@ test.describe("on a 390 × 844 phone", () => {
 			expect(p.y + p.height).toBeLessThanOrEqual(c.y);
 		}).toPass({ timeout: 5_000 });
 	});
+
+	test("with the sheet raised, the map's controls stay clear of the forecast bar and of toasts", async ({
+		page,
+		request,
+	}) => {
+		const id = await createScenarioPlan(request, "wyoming-high-wind");
+		await page.goto(`/plan/${id}`);
+		await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+			"data-routes-drawn",
+			"dark",
+		);
+		const credits = page.getByRole("button", { name: "Map credits" });
+		const bar = await page
+			.getByRole("group", { name: "Forecast controls" })
+			.boundingBox();
+		const button = await credits.boundingBox();
+		if (!bar || !button) throw new Error("not laid out");
+		expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+
+		await credits.click();
+		await expect(
+			page
+				.getByRole("dialog", { name: "Map credits" })
+				.getByRole("link", { name: "OpenFreeMap" }),
+		).toBeVisible();
+		await page.keyboard.press("Escape");
+
+		// A toast (copied, or not where the clipboard is blocked) leaves the
+		// control stack uncovered.
+		await page.getByRole("button", { name: "More" }).click();
+		await page.getByRole("menuitem", { name: "Copy link" }).click();
+		const toast = await page.locator("[data-sonner-toast]").boundingBox();
+		if (!toast) throw new Error("no toast");
+		expect(toast.x + toast.width).toBeLessThanOrEqual(button.x);
+	});
 });

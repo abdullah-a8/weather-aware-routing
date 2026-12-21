@@ -138,7 +138,8 @@ class RouteOut(Schema):
 class ComparisonOut(Schema):
     """Why the recommended Route ranks ahead of ``route_id``: the first criterion on which
     they differ and both values (miles, Average Risk, or Trip Time in seconds), as compared:
-    miles to 0.1, Average Risk to 0.01. All null when they tie on everything."""
+    miles to 0.1, Average Risk to 0.01. Any miles rank behind none, so a sliver that would
+    read 0.0 keeps hundredths (at least 0.01). All null when they tie on everything."""
 
     route_id: str
     criterion: Criterion | None

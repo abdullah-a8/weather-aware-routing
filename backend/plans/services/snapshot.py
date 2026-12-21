@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 
 from domain.evaluation import EvaluatedCheckpoint, EvaluatedRoute, Evaluation, LocatedRestStop
 from domain.geo import LatLng
-from domain.recommendation import Criterion
+from domain.recommendation import Criterion, has_miles
 from domain.risk import RiskLevel
 from domain.summary import RouteSummary
 from plans.schemas.plan import (
@@ -119,15 +119,24 @@ def routes_out(evaluation: Evaluation, zone_at: ZoneLookup) -> list[RouteOut]:
     return [_route(r, zone_at) for r in evaluation.routes]
 
 
+def _compared_miles(miles: float) -> float:
+    """Miles to 0.1 as compared; a sliver that would read 0.0 keeps hundredths (at least
+    0.01), since any miles rank behind none."""
+    rounded = round(miles, 1)
+    if rounded == 0 and has_miles(miles):
+        return max(round(miles, 2), 0.01)
+    return rounded
+
+
 def _compared_value(summary: RouteSummary, criterion: Criterion) -> float | None:
     """The value as the Recommendation compares it (see ``domain.recommendation``)."""
     match criterion:
         case Criterion.NO_TRAVEL_MILES:
-            return round(summary.no_travel_mi, 1)
+            return _compared_miles(summary.no_travel_mi)
         case Criterion.SEVERE_MILES:
-            return round(summary.severe_mi, 1)
+            return _compared_miles(summary.severe_mi)
         case Criterion.HIGH_MILES:
-            return round(summary.high_mi, 1)
+            return _compared_miles(summary.high_mi)
         case Criterion.AVERAGE_RISK:
             return _opt(summary.average_risk, 2)
         case Criterion.TRIP_TIME:

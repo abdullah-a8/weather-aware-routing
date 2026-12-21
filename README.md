@@ -128,7 +128,7 @@ Routes are ranked ascending by:
 4. Average Risk
 5. Trip Time
 
-Miles are compared rounded to 0.1 mi and Average Risk to 0.01, so float noise never decides. An Average Risk of none (every Checkpoint Unknown) ranks last on that key. The spec's order starts at Severe miles; No Travel goes first so a closed road never beats a hazardous one ([ADR 0001](docs/adr/0001-no-travel-ranks-before-severe.md)). If every Route has No Travel miles, the Plan still recommends the best one but is marked **No Safe Route**.
+Miles are compared rounded to 0.1 mi and Average Risk to 0.01, so float noise never decides, except that any miles at a level, however few, rank behind none: a sliver of No Travel at a Destination never ties with an open road. An Average Risk of none (every Checkpoint Unknown) ranks last on that key. The spec's order starts at Severe miles; No Travel goes first so a closed road never beats a hazardous one ([ADR 0001](docs/adr/0001-no-travel-ranks-before-severe.md)). If every Route has No Travel miles, the Plan still recommends the best one but is marked **No Safe Route**.
 
 ### Assumptions and decisions
 

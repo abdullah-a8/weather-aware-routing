@@ -161,7 +161,7 @@
         "type": "array"
       },
       "ComparisonOut": {
-        "description": "Why the recommended Route ranks ahead of ``route_id``: the first criterion on which\nthey differ and both values (miles, Average Risk, or Trip Time in seconds), as compared:\nmiles to 0.1, Average Risk to 0.01. All null when they tie on everything.",
+        "description": "Why the recommended Route ranks ahead of ``route_id``: the first criterion on which\nthey differ and both values (miles, Average Risk, or Trip Time in seconds), as compared:\nmiles to 0.1, Average Risk to 0.01. Any miles rank behind none, so a sliver that would\nread 0.0 keeps hundredths (at least 0.01). All null when they tie on everything.",
         "properties": {
           "criterion": {
             "anyOf": [

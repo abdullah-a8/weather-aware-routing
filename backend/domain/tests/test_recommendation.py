@@ -65,6 +65,41 @@ def test_float_noise_in_miles_never_decides() -> None:
     assert recommendation.deciding_criterion is Criterion.HIGH_MILES
 
 
+def test_a_sliver_of_no_travel_miles_loses_to_a_route_with_none() -> None:
+    # A 25.04 mi Route ending in No Travel at its Destination (0.02 mi of Coverage, which
+    # rounds to 0.0) against an all-Low 26 mi Route that takes longer: open road wins.
+    sliver = _summary(no_travel=0.02, average=0.0, trip_h=0.50)
+    clear = _summary(average=0.0, trip_h=0.52)
+
+    recommendation = recommend({"sliver": sliver, "clear": clear})
+
+    assert recommendation.route_id == "clear"
+    assert recommendation.deciding_criterion is Criterion.NO_TRAVEL_MILES
+    assert recommendation.no_safe_route is False
+
+
+@pytest.mark.parametrize(
+    ("sliver", "criterion"),
+    [
+        (_summary(severe=0.04), Criterion.SEVERE_MILES),
+        (_summary(high=0.04), Criterion.HIGH_MILES),
+    ],
+)
+def test_a_sliver_of_severe_or_high_miles_loses_to_a_route_with_none(
+    sliver: RouteSummary, criterion: Criterion
+) -> None:
+    recommendation = recommend({"sliver": sliver, "clear": _summary(trip_h=20.0)})
+
+    assert recommendation.route_id == "clear"
+    assert recommendation.deciding_criterion is criterion
+
+
+def test_every_route_with_a_sliver_of_no_travel_miles_is_no_safe_route() -> None:
+    recommendation = recommend({"a": _summary(no_travel=0.02), "b": _summary(no_travel=0.04)})
+
+    assert recommendation.no_safe_route is True
+
+
 def test_float_noise_in_average_risk_never_decides() -> None:
     recommendation = recommend(
         {"a": _summary(average=1.2349, trip_h=11.0), "b": _summary(average=1.2251, trip_h=10.0)}
@@ -166,3 +201,33 @@ def test_the_recommended_route_does_not_depend_on_listing_order(
 
     assert sorted(first.ranking) == sorted(named)
     assert named[second.route_id] == named[first.route_id]
+
+
+_miles = st.one_of(st.just(0.0), st.floats(min_value=0.001, max_value=500.0))
+
+
+@given(
+    clear=st.builds(
+        _summary,
+        severe=_miles,
+        high=_miles,
+        average=st.one_of(st.none(), st.floats(min_value=0.0, max_value=4.0)),
+        trip_h=st.floats(min_value=1.0, max_value=60.0),
+    ),
+    closed=st.builds(
+        _summary,
+        no_travel=st.floats(min_value=0.001, max_value=500.0),
+        severe=_miles,
+        high=_miles,
+        average=st.one_of(st.none(), st.floats(min_value=0.0, max_value=4.0)),
+        trip_h=st.floats(min_value=1.0, max_value=60.0),
+    ),
+)
+def test_a_route_without_no_travel_miles_never_ranks_below_one_with_some(
+    clear: RouteSummary, closed: RouteSummary
+) -> None:
+    for summaries in ({"clear": clear, "closed": closed}, {"closed": closed, "clear": clear}):
+        recommendation = recommend(summaries)
+
+        assert recommendation.ranking == ("clear", "closed")
+        assert recommendation.no_safe_route is False

@@ -1,0 +1,55 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ApiError, getJson } from "@/api/http";
+import type {
+	PlaceSuggestion,
+	PlaceSuggestResponse,
+} from "@/api/types.pending";
+import { useDebouncedValue } from "./use-debounced-value";
+
+export const PLACE_QUERY_MIN_LENGTH = 3;
+const DEBOUNCE_MS = 250;
+
+export type PlaceSuggestions = {
+	suggestions: PlaceSuggestion[];
+	/** The text is shorter than PLACE_QUERY_MIN_LENGTH, so nothing is searched. */
+	tooShort: boolean;
+	/** Waiting for typing to settle or for the server. */
+	isSearching: boolean;
+	error: ApiError | null;
+	/** The text the current suggestions answer. */
+	searchedFor: string;
+};
+
+/**
+ * US place suggestions for free text: debounced, at least three characters,
+ * cached per text, keeping the previous list on screen while the next loads.
+ * A superseded request is aborted (TanStack Query cancels it once unobserved).
+ */
+export function usePlaceSuggestions(query: string): PlaceSuggestions {
+	const text = query.trim();
+	const settled = useDebouncedValue(text, DEBOUNCE_MS);
+	const enabled = settled.length >= PLACE_QUERY_MIN_LENGTH;
+
+	const result = useQuery({
+		queryKey: ["places", "suggest", settled],
+		queryFn: ({ signal }) =>
+			getJson<PlaceSuggestResponse>(
+				`/api/places/suggest?q=${encodeURIComponent(settled)}`,
+				{ signal },
+			),
+		enabled,
+		placeholderData: keepPreviousData,
+		staleTime: 5 * 60_000,
+		// The next keystroke is a fresh search; retrying the old one only adds load.
+		retry: false,
+	});
+
+	const tooShort = text.length < PLACE_QUERY_MIN_LENGTH;
+	return {
+		suggestions: !tooShort && enabled ? (result.data?.suggestions ?? []) : [],
+		tooShort,
+		isSearching: !tooShort && (text !== settled || result.isFetching),
+		error: !tooShort && result.error instanceof ApiError ? result.error : null,
+		searchedFor: settled,
+	};
+}

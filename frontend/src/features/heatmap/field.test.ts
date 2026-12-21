@@ -335,6 +335,31 @@ describe("a sparse Corridor", () => {
 	});
 });
 
+describe("the Corridor's edge", () => {
+	it("fades along the edge evenly, not in a lobe around each grid point", () => {
+		// Seven columns by four rows, 0.25° apart: a straight southern edge at 40°N.
+		const cells: CorridorCell[] = [];
+		for (let i = 0; i < 4; i += 1) {
+			for (let j = 0; j < 7; j += 1)
+				cells.push(cell(40 + i / 4, -106 + j / 4, [50]));
+		}
+		const grid = buildFieldGrid(cells, 0.25);
+		const pixels = renderField(
+			grid,
+			cellValuesAt(cells, "wind", 0),
+			bandPalette("wind", "dark"),
+			noDataColour("dark"),
+		);
+		const alpha = (lng: number, lat: number) =>
+			pixelAt(grid, pixels, lng, lat)[3];
+		// Half a cell south of the edge: below a grid point and between two.
+		const below = alpha(-105.25, 39.875);
+		const between = alpha(-105.125, 39.875);
+		expect(Math.abs(below - between)).toBeLessThan(12);
+		expect(alpha(-105.25, 40)).toBe(158); // the edge row itself at full strength
+	});
+});
+
 describe("hoursWithData", () => {
 	it("says which Forecast Hours of a layer have any value", () => {
 		const cells = [

@@ -15,8 +15,9 @@ import { type HeatmapLayer, mixRGBA, type RGBA } from "./scales";
  * so the field stays continuous as it fades out instead of showing seams
  * where a corner goes missing.
  *
- * Risk Levels are classes: a pixel takes level L where the (eased) bilinear
- * share of its grid points at L or worse is at least half. That keeps every
+ * Risk Levels are classes: a pixel takes level L where the share of its grid
+ * points at L or worse, weighted by distance (`radialWeight`), is at least
+ * half. That keeps every
  * grid point's own level at it and for about half a cell around it (an
  * isolated No Travel point is a round No Travel blob), rounds the boundaries,
  * and never invents a level between two neighbours (Low beside No Travel is
@@ -169,8 +170,8 @@ export function buildFieldGrid(
 			// Fade out where the Corridor thins, but never near a grid point:
 			// a lone point or a one-point-wide line keeps its full colour.
 			coverage[p] = Math.max(
-				smoothstep(0.3, 0.75, total / fullWeight),
-				1 - smoothstep(0.5, 0.8, nearestCellDistance(cellAt, gi, gj)),
+				smoothstep(0.15, 0.5, total / fullWeight),
+				1 - smoothstep(0.3, 0.55, nearestCellDistance(cellAt, gi, gj)),
 			);
 		}
 	}
@@ -337,15 +338,19 @@ export function renderLevels(
 			out[p * 4 + 3] = 0;
 			continue;
 		}
-		// Eased fractions round an isolated point's blob to a disc.
-		const fi = ease(fractions[p * 2]);
-		const fj = ease(fractions[p * 2 + 1]);
+		const fi = fractions[p * 2];
+		const fj = fractions[p * 2 + 1];
 		atLeast.fill(0);
 		let present = 0;
 		for (let k = 0; k < 4; k += 1) {
 			const cell = corners[p * 4 + k];
 			if (cell < 0 || cell >= cellCount) continue;
-			const w = (k < 2 ? 1 - fi : fi) * (k % 2 === 0 ? 1 - fj : fj);
+			// Beyond a radial weight's reach (a cell corner whose nearest grid
+			// points are missing, at the Corridor's edge), a trace of the bilinear
+			// weight still names the class of the grid points that are there.
+			const w =
+				radialWeight(fi - (k < 2 ? 0 : 1), fj - (k % 2)) +
+				1e-4 * (k < 2 ? 1 - fi : fi) * (k % 2 === 0 ? 1 - fj : fj);
 			present += w;
 			const level = levels[cell];
 			if (Number.isNaN(level)) continue;
@@ -421,8 +426,15 @@ function towardsNoData(colour: RGBA, noData: RGBA, share: number): RGBA {
 	return margin < EDGE ? mixRGBA(colour, noData, edgeBlend(margin)) : colour;
 }
 
-function ease(t: number): number {
-	return t * t * (3 - 2 * t);
+/**
+ * A grid point's say in the class of a pixel `di`, `dj` cells away: 1 at the
+ * point, flat around it, nothing from a cell away. Depending on distance
+ * alone (not on each axis apart), it rounds class boundaries instead of
+ * squaring them into blocks along the grid.
+ */
+function radialWeight(di: number, dj: number): number {
+	const t = 1 - (di * di + dj * dj);
+	return t > 0 ? t * t : 0;
 }
 
 function paintColour(

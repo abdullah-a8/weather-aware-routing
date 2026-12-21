@@ -53,6 +53,7 @@ export class FakeMap {
 	 */
 	floatOver({ panelRight, barTop }: { panelRight?: number; barTop?: number }) {
 		const rect = (box: Partial<DOMRect>) => ({
+			dataset: {},
 			getBoundingClientRect: () => box,
 		});
 		this.page = {
@@ -61,6 +62,54 @@ export class FakeMap {
 					? rect({ right: panelRight })
 					: selector === "[data-forecast-bar]" && barTop !== undefined
 						? rect({ top: barTop })
+						: null,
+		};
+	}
+
+	/**
+	 * Stands a phone's sheet on the map's bottom edge, as MapLayout does: its
+	 * height, Base UI's snap point offset (how far it is translated down),
+	 * where its top is now (the settled top unless mid-glide), and the
+	 * forecast bar riding `barAbove` px above it, unless set aside.
+	 */
+	sheetOver({
+		height,
+		offset,
+		top,
+		barAbove,
+		barSetAside = false,
+	}: {
+		height: number;
+		offset: number;
+		top?: number;
+		barAbove?: number;
+		barSetAside?: boolean;
+	}) {
+		const sheetTop = top ?? this.container.clientHeight - height + offset;
+		const bar =
+			barAbove === undefined
+				? null
+				: {
+						getBoundingClientRect: () => ({ top: sheetTop - barAbove }),
+						closest: (selector: string) =>
+							selector === "[inert]" && barSetAside ? {} : null,
+					};
+		const sheet = {
+			dataset: { sheet: "half" },
+			offsetHeight: height,
+			style: {
+				getPropertyValue: (name: string) =>
+					name === "--drawer-snap-point-offset" ? `${offset}px` : "",
+			},
+			getBoundingClientRect: () => ({ top: sheetTop }),
+			contains: (node: unknown) => node !== null && node === bar,
+		};
+		this.page = {
+			querySelector: (selector: string) =>
+				selector === "[data-floating-panel]"
+					? sheet
+					: selector === "[data-forecast-bar]"
+						? bar
 						: null,
 		};
 	}

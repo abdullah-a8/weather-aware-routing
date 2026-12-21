@@ -5,7 +5,7 @@ import type { Corridor, Plan } from "@/api/types";
 import {
 	LowerSheetContext,
 	MapSheetContext,
-	type SheetState,
+	type SheetSnap,
 } from "@/components/map-sheet";
 import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
 import { FakeMap, FakeMarker } from "@/test/fake-map";
@@ -165,15 +165,20 @@ describe("RouteLayers", () => {
 		expect(store.get().pinned).toBeNull();
 	});
 
-	it("on a phone, lowers the raised sheet for a pinned Checkpoint and centres it in the map left above it", () => {
+	it("on a phone, lowers the raised sheet for a pinned Checkpoint and centres it in the map left above the peek", () => {
 		vi.stubGlobal(
 			"matchMedia",
 			vi.fn(() => ({ matches: true })),
 		);
-		const lowerSheet = vi.fn();
+		// A 720 px sheet at half height, the 154 px bar 8 px above it.
+		map.sheetOver({ height: 720, offset: 320, barAbove: 162 });
+		// Lowering it takes effect at once: Base UI's offset for the peek.
+		const lowerSheet = vi.fn(() =>
+			map.sheetOver({ height: 720, offset: 468, barAbove: 162 }),
+		);
 		render(
 			withStore(
-				<MapSheetContext value="open">
+				<MapSheetContext value="half">
 					<LowerSheetContext value={lowerSheet}>
 						<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />
 					</LowerSheetContext>
@@ -184,10 +189,10 @@ describe("RouteLayers", () => {
 		act(() => store.set({ pinned: 1 }));
 
 		expect(lowerSheet).toHaveBeenCalledTimes(1);
-		// The lowered sheet is 7rem: 112 px, plus the forecast controls above it.
+		// The 252 px peek and the bar riding on it, then room for a label.
 		expect(map.easeTo).toHaveBeenCalledWith(
 			expect.objectContaining({
-				padding: expect.objectContaining({ bottom: 216 }),
+				padding: { top: 56, right: 64, bottom: 438, left: 64 },
 			}),
 		);
 	});
@@ -226,7 +231,7 @@ describe("RouteLayers", () => {
 		const lowerSheet = vi.fn();
 		render(
 			withStore(
-				<MapSheetContext value="open">
+				<MapSheetContext value="full">
 					<LowerSheetContext value={lowerSheet}>
 						<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />
 					</LowerSheetContext>
@@ -460,26 +465,32 @@ describe("FitToRoutes", () => {
 		expect(north).toBeGreaterThan(41);
 	});
 
-	it("frames them again clear of the bottom sheet when a phone's sheet is raised or lowered", () => {
+	it("frames them again clear of a phone's sheet each time it settles on another snap point", () => {
 		vi.stubGlobal(
 			"matchMedia",
 			vi.fn(() => ({ matches: true })),
 		);
-		const inSheet = (sheet: SheetState) =>
+		const inSheet = (sheet: SheetSnap) =>
 			withStore(
 				<MapSheetContext value={sheet}>
 					<FitToRoutes plan={PLAN} />
 				</MapSheetContext>,
 			);
-		const view = render(inSheet("open"));
-		view.rerender(inSheet("peek"));
-		view.rerender(inSheet("open"));
+		// A 720 px sheet on the 800 px map: a 252 px peek, the bar above it.
+		map.sheetOver({ height: 720, offset: 468, barAbove: 162 });
+		const view = render(inSheet("peek"));
+		// At half (480 px), still gliding up from the peek: framed for where
+		// it will rest.
+		map.sheetOver({ height: 720, offset: 240, top: 548, barAbove: 162 });
+		view.rerender(inSheet("half"));
+		// At full height the bar is set aside.
+		map.sheetOver({ height: 720, offset: 0, barAbove: 162, barSetAside: true });
+		view.rerender(inSheet("full"));
 
 		const bottoms = map.fitBounds.mock.calls.map(
 			([, options]) => options.padding.bottom,
 		);
-		// The 800 px map: the open sheet covers 62% of it, the lowered one 7rem.
-		expect(bottoms).toEqual([600, 216, 600]);
+		expect(bottoms).toEqual([438, 666, 744]);
 	});
 
 	it("frames them in the map left beside the floating panel and above the forecast bar", () => {
@@ -534,13 +545,13 @@ describe("FitToRoutes", () => {
 			"matchMedia",
 			vi.fn(() => ({ matches: true })),
 		);
-		const inSheet = (sheet: SheetState) =>
+		const inSheet = (sheet: SheetSnap) =>
 			withStore(
 				<MapSheetContext value={sheet}>
 					<FitToRoutes plan={PLAN} />
 				</MapSheetContext>,
 			);
-		const view = render(inSheet("open"));
+		const view = render(inSheet("half"));
 		act(() => store.set({ pinned: 2 }));
 		view.rerender(inSheet("peek"));
 

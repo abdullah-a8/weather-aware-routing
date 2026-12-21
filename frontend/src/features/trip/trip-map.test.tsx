@@ -44,6 +44,23 @@ describe("TripMap", () => {
 		);
 	});
 
+	it("on a phone, frames the Origin and Destination in the map left above the sheet", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		// The planner's 312 px sheet: 720 px tall, translated down 408 px.
+		map.sheetOver({ height: 720, offset: 408 });
+		render(<TripMap origin={DENVER} destination={SLC} />);
+
+		expect(map.fitBounds).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				padding: { top: 56, right: 48, bottom: 324, left: 48 },
+			}),
+		);
+	});
+
 	it("before any place is chosen, shows the lower 48 as large as the map beside the panel allows", () => {
 		map.floatOver({ panelRight: 364 });
 		render(<TripMap origin={null} destination={null} />);

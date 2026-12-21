@@ -11,7 +11,7 @@ import type {
 	ScenarioPlanRequest,
 } from "@/api/types";
 import { BrandMark } from "@/components/brand-mark";
-import { MapLayout } from "@/components/map-layout";
+import { MapLayout, type SheetPoints } from "@/components/map-layout";
 import { describePlanError } from "@/features/trip/plan-errors";
 import { PlanProgress } from "@/features/trip/plan-progress";
 import { ScenarioPicker } from "@/features/trip/scenario-picker";
@@ -85,6 +85,7 @@ function Planner() {
 	return (
 		<MapLayout
 			label="Trip"
+			sheet={TRIP_SHEET}
 			panel={
 				<div className="flex min-h-full flex-col px-4 pt-1 pb-4 md:pt-4">
 					<h1 className="sr-only">Plan a trip</h1>
@@ -116,6 +117,13 @@ function Planner() {
 		/>
 	);
 }
+
+/**
+ * A phone's sheet starts high enough for the whole trip card, with a line
+ * to spare for an error under a field (312 px); its peek keeps From and To
+ * in view (168 px, cut in the gap above Departs).
+ */
+const TRIP_SHEET: SheetPoints = { peek: 168, half: 312, initial: "half" };
 
 /**
  * A failed Plan is an event, so it is a toast; one at a time, the latest

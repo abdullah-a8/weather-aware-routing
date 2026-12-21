@@ -1,11 +1,49 @@
-import { type ReactNode, useCallback, useState } from "react";
-import { LowerSheetContext, MapSheetContext } from "./map-sheet";
+import { Drawer } from "@base-ui/react/drawer";
+import {
+	type KeyboardEvent,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import { flushSync } from "react-dom";
+import { usePhone } from "@/hooks/use-phone";
+import {
+	LowerSheetContext,
+	MapSheetContext,
+	SheetRiderContext,
+	type SheetSnap,
+} from "./map-sheet";
+
+/**
+ * Where a page's phone sheet can rest, as Base UI snap points (px above 1,
+ * a share of the screen up to 1), and where it starts. Full height is the
+ * same everywhere.
+ */
+export type SheetPoints = { peek: number; half: number; initial: SheetSnap };
+
+/**
+ * Full height leaves the top tenth of the screen: a one-line toast (8 px
+ * down, about 52 px tall) stays clear of the sheet even on a 740 px phone.
+ */
+const FULL = 0.9;
+const SNAPS: SheetSnap[] = ["peek", "half", "full"];
+
+/** What the handle does next, cycling up and back to a peek. */
+const NEXT: Record<SheetSnap, { snap: SheetSnap; label: string }> = {
+	peek: { snap: "half", label: "Raise the panel halfway" },
+	half: { snap: "full", label: "Raise the panel fully" },
+	full: { snap: "peek", label: "Lower the panel" },
+};
 
 type MapLayoutProps = {
 	/** Accessible name of the panel, e.g. "Trip". */
 	label: string;
 	panel: ReactNode;
 	map: ReactNode;
+	sheet: SheetPoints;
 };
 
 /**
@@ -13,46 +51,132 @@ type MapLayoutProps = {
  * over its top-left corner as a column that scrolls inside (sized by the
  * `--panel-*` tokens; the map frames its content beside it). Below 1024 px a
  * forecast bar spans the bottom, so the column stops above it (the bar
- * publishes its height as `--forecast-bar-height`). On phones the
- * panel is a bottom sheet that can be lowered to see more of the map.
+ * publishes its height as `--forecast-bar-height`).
+ *
+ * On phones the same panel is a non-modal Base UI Drawer over the map, which
+ * stays fully interactive: dragged, or stepped by its handle, between a
+ * peek, half and full height, and never dismissed. Its content scrolls only
+ * at full height, so below that a drag always moves the sheet. The forecast
+ * bar rides on top of it, set aside at full height.
  */
-export function MapLayout({ label, panel, map }: MapLayoutProps) {
-	const [sheetOpen, setSheetOpen] = useState(true);
-	const lowerSheet = useCallback(() => setSheetOpen(false), []);
-	const sheet = sheetOpen ? "open" : "peek";
+export function MapLayout({ label, panel, map, sheet }: MapLayoutProps) {
+	const phone = usePhone();
+	const [snap, setSnap] = useState(sheet.initial);
+	const lowerSheet = useCallback(() => flushSync(() => setSnap("peek")), []);
+	const points = useMemo(
+		() => [sheet.peek, sheet.half, FULL],
+		[sheet.peek, sheet.half],
+	);
 
+	const host = useRef<HTMLDivElement>(null);
+	const content = useRef<HTMLDivElement>(null);
+	const [rider, setRider] = useState<HTMLDivElement | null>(null);
+	// Below full height the content can't scroll: show its top.
+	useEffect(() => {
+		if (phone && snap !== "full" && content.current) {
+			content.current.scrollTop = 0;
+		}
+	}, [phone, snap]);
+
+	const sheetState = phone ? snap : undefined;
 	return (
 		<main
-			data-sheet={sheet}
+			data-sheet={sheetState}
 			className="group/main relative h-dvh overflow-hidden"
 		>
-			<section
-				aria-label={label}
-				data-sheet={sheet}
-				data-floating-panel
-				className="absolute inset-x-0 bottom-0 z-20 flex h-[62%] flex-col rounded-t-2xl bg-background shadow-(--shadow-float) transition-[height] duration-300 ease-out data-[sheet=peek]:h-28 md:inset-x-auto md:top-(--panel-inset) md:bottom-auto md:left-(--panel-inset) md:h-auto! md:max-h-[calc(100%-2*var(--panel-inset))] md:w-(--panel-width) md:rounded-2xl md:max-lg:group-has-[[data-forecast-bar]]/main:max-h-[calc(100%-3*var(--panel-inset)-var(--forecast-bar-height))]"
+			<div ref={host} />
+			<Drawer.Root
+				open
+				modal={false}
+				disablePointerDismissal
+				// Never dismissed: not by a swipe, Escape or a click on the map,
+				// and an Escape still reaches the map's popups.
+				onOpenChange={(_, details) => {
+					details.cancel();
+					details.allowPropagation();
+				}}
+				snapPoints={phone ? points : undefined}
+				snapPoint={points[SNAPS.indexOf(snap)]}
+				// A swipe that would dismiss it rests it on a peek instead.
+				onSnapPointChange={(point, details) => {
+					const next = SNAPS[points.indexOf(point as number)];
+					if (!next) details.cancel();
+					setSnap(next ?? "peek");
+				}}
 			>
-				<button
-					type="button"
-					onClick={() => setSheetOpen((open) => !open)}
-					aria-expanded={sheetOpen}
-					aria-label={sheetOpen ? "Lower the panel" : "Raise the panel"}
-					className="flex h-6 shrink-0 cursor-grab items-center justify-center rounded-t-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
-				>
-					<span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
-				</button>
-				<div
-					data-panel-scroll
-					className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:rounded-2xl"
-				>
-					{panel}
-				</div>
-			</section>
+				<Drawer.Portal container={host}>
+					<Drawer.Viewport className="pointer-events-none absolute inset-0 z-20">
+						<Drawer.Popup
+							role="region"
+							aria-label={label}
+							initialFocus={false}
+							data-floating-panel
+							data-sheet={sheetState}
+							// From tablets up the column never moves.
+							data-base-ui-swipe-ignore={phone ? undefined : ""}
+							className="pointer-events-auto absolute inset-x-0 bottom-0 flex h-[90%] flex-col rounded-t-2xl bg-background shadow-(--shadow-float) outline-none [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] transition-transform duration-200 ease-out data-swiping:duration-0 md:inset-x-auto md:top-(--panel-inset) md:bottom-auto md:left-(--panel-inset) md:h-auto md:max-h-[calc(100%-2*var(--panel-inset))] md:w-(--panel-width) md:rounded-2xl md:[transform:none] md:transition-none md:max-lg:group-has-[[data-forecast-bar]]/main:max-h-[calc(100%-3*var(--panel-inset)-var(--forecast-bar-height))]"
+						>
+							{phone && <SheetHandle snap={snap} onSnap={setSnap} />}
+							<Drawer.Content
+								ref={content}
+								data-panel-scroll
+								className="min-h-0 flex-1 overflow-y-hidden overscroll-contain group-data-[sheet=full]/main:overflow-y-auto md:overflow-y-auto md:rounded-2xl"
+							>
+								{panel}
+							</Drawer.Content>
+							{phone && (
+								<div
+									ref={setRider}
+									inert={snap === "full"}
+									// Its slider and buttons never drag the sheet.
+									data-base-ui-swipe-ignore=""
+									className="absolute inset-x-2 bottom-full mb-2 transition-opacity duration-200 ease-out inert:opacity-0"
+								/>
+							)}
+						</Drawer.Popup>
+					</Drawer.Viewport>
+				</Drawer.Portal>
+			</Drawer.Root>
 			<div className="absolute inset-0">
-				<MapSheetContext value={sheet}>
-					<LowerSheetContext value={lowerSheet}>{map}</LowerSheetContext>
+				<MapSheetContext value={sheetState ?? null}>
+					<LowerSheetContext value={lowerSheet}>
+						<SheetRiderContext value={phone ? rider : null}>
+							{map}
+						</SheetRiderContext>
+					</LowerSheetContext>
 				</MapSheetContext>
 			</div>
 		</main>
+	);
+}
+
+/**
+ * The grip at the sheet's top: drag it (or the sheet), or press it to step
+ * peek → half → full → peek; the arrow keys raise and lower it a step.
+ */
+function SheetHandle({
+	snap,
+	onSnap,
+}: {
+	snap: SheetSnap;
+	onSnap: (snap: SheetSnap) => void;
+}) {
+	const step = (event: KeyboardEvent) => {
+		const by = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+		if (!by) return;
+		event.preventDefault();
+		const index = SNAPS.indexOf(snap) + by;
+		onSnap(SNAPS[Math.max(0, Math.min(SNAPS.length - 1, index))]);
+	};
+	return (
+		<button
+			type="button"
+			aria-label={NEXT[snap].label}
+			onClick={() => onSnap(NEXT[snap].snap)}
+			onKeyDown={step}
+			className="flex h-7 w-full shrink-0 cursor-grab touch-none items-center justify-center rounded-t-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+		>
+			<span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
+		</button>
 	);
 }

@@ -55,27 +55,20 @@ export function PlaceMarker({
 	);
 }
 
-/** Share of the map the open bottom sheet covers on phones (see MapLayout). */
-const SHEET_SHARE = 0.62;
-
 /**
- * On phones the bottom sheet covers the lower part of the map; from tablets
- * up the panel floats over its left. Places need room for their labels and
- * the map controls; the lower 48 alone can come closer to the edges.
+ * On phones the sheet covers the lower part of the map, as far as it
+ * reaches at its snap point; from tablets up the panel floats over its
+ * left. Places need room for their labels and the map controls; the lower
+ * 48 alone can come closer to the edges.
  */
 function framePadding(container: HTMLElement, places: boolean) {
+	const covers = mapCovers(container);
 	if (isPhone()) {
-		return {
-			top: 56,
-			right: 48,
-			left: 48,
-			bottom: container.clientHeight * SHEET_SHARE + 12,
-		};
+		return { top: 56, right: 48, left: 48, bottom: covers.bottom + 12 };
 	}
-	const panel = mapCovers(container).left;
 	return places
-		? { top: 80, right: 104, bottom: 80, left: panel + 80 }
-		: { top: 24, right: 56, bottom: 24, left: panel + 24 };
+		? { top: 80, right: 104, bottom: 80, left: covers.left + 80 }
+		: { top: 24, right: 56, bottom: 24, left: covers.left + 24 };
 }
 
 function FitToPlaces({ origin, destination }: TripMapProps) {

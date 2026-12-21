@@ -9,7 +9,7 @@ import {
 	PlanNotFound,
 	PlanPanelSkeleton,
 } from "@/features/plan/plan-states";
-import { PlanView } from "@/features/plan/plan-view";
+import { PLAN_SHEET, PlanView } from "@/features/plan/plan-view";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 
 type PlanSearch = { route?: string };
@@ -67,6 +67,7 @@ function PlanPlaceholder({
 	return (
 		<MapLayout
 			label="Plan"
+			sheet={PLAN_SHEET}
 			panel={
 				query.isPending ? (
 					<PlanPanelSkeleton />

@@ -8,7 +8,7 @@ import {
 	PopoverTitle,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { BESIDE_CARD } from "./beside-card";
+import { useBesideCard } from "./beside-card";
 import {
 	type DepartureDay,
 	departureDays,
@@ -52,6 +52,7 @@ export function DeparturePicker({
 	const daysRef = useRef<HTMLDivElement | null>(null);
 	const now = new Date();
 	const label = departureLabel(value, now);
+	const besideCard = useBesideCard();
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
@@ -89,7 +90,7 @@ export function DeparturePicker({
 				</span>
 			</PopoverTrigger>
 			<PopoverContent
-				{...BESIDE_CARD}
+				{...besideCard}
 				initialFocus={() =>
 					daysRef.current?.querySelector<HTMLElement>("[tabindex='0']") ?? true
 				}
@@ -135,8 +136,8 @@ function DepartureLists({
 	const date = shownDay(value, days);
 	const times = departureTimes(date, now, value);
 	return (
-		// Shrinks with the room the popup has (a phone's, above the sheet), so
-		// only the lists scroll, never the popup around them.
+		// Shrinks with the room the popup has (a phone's, over the sheet or
+		// the map above it), so only the lists scroll, never the popup.
 		<div className="grid min-h-0 flex-1 grid-cols-[8rem_6.5rem] grid-rows-[minmax(0,1fr)] gap-1">
 			<OptionList
 				ref={daysRef}

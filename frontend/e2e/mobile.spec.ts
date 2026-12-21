@@ -1,6 +1,59 @@
+import type { Page } from "@playwright/test";
 import { createScenarioPlan, expect, test } from "./fixtures";
 
-test("on a phone: replay a Scenario, pick a Route, lower the sheet and change the layer", async ({
+/** A touch drag, as a finger makes it: Playwright's touchscreen only taps. */
+async function touchDrag(
+	page: Page,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
+	{ steps = 10, stepMs = 16 } = {},
+) {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("Input.dispatchTouchEvent", {
+		type: "touchStart",
+		touchPoints: [from],
+	});
+	for (let i = 1; i <= steps; i++) {
+		await cdp.send("Input.dispatchTouchEvent", {
+			type: "touchMove",
+			touchPoints: [
+				{
+					x: from.x + ((to.x - from.x) * i) / steps,
+					y: from.y + ((to.y - from.y) * i) / steps,
+				},
+			],
+		});
+		await page.waitForTimeout(stepMs);
+	}
+	await cdp.send("Input.dispatchTouchEvent", {
+		type: "touchEnd",
+		touchPoints: [],
+	});
+	await cdp.detach();
+}
+
+/** The sheet's handle, named for what a press does next. */
+const handle = (page: Page, name: string) =>
+	page.getByRole("button", { name, exact: true });
+const AT_PEEK = "Raise the panel halfway";
+const AT_HALF = "Raise the panel fully";
+const AT_FULL = "Lower the panel";
+
+async function openScenarioPlan(
+	page: Page,
+	request: Parameters<typeof createScenarioPlan>[0],
+) {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await page.goto(`/plan/${id}`);
+	// The blocked basemap falls back after its timeout: allow for it.
+	await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+		"data-routes-drawn",
+		"dark",
+		{ timeout: 20_000 },
+	);
+}
+
+test("on a phone: replay a Scenario, raise the sheet, open a Route's detail, go back to the list and change the layer", async ({
 	page,
 }) => {
 	await page.goto("/");
@@ -17,6 +70,8 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 		page.getByRole("region", { name: "Recommendation" }),
 	).toContainText(/Avoids 75 mi of No Travel on I.80 W/);
 
+	// A Plan arrives at a peek; the handle raises it to show every card.
+	await handle(page, AT_PEEK).click();
 	const i80 = sheet.getByRole("article", { name: /via I-80 W/ });
 	await i80.getByRole("button", { name: /via I-80 W/ }).click();
 	await expect(page).toHaveURL(/\?route=route-1$/);
@@ -26,10 +81,8 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 			.getByRole("button", { name: /^Mile / }),
 	).toHaveCount(23);
 
-	await page.getByRole("button", { name: "Lower the panel" }).click();
-	await expect(
-		page.getByRole("button", { name: "Raise the panel" }),
-	).toHaveAttribute("aria-expanded", "false");
+	await sheet.getByRole("button", { name: "All routes" }).click();
+	await expect(handle(page, AT_HALF)).toBeVisible();
 
 	// The same segmented layer choice as on wider screens.
 	const wind = page
@@ -43,7 +96,7 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 test.describe("on a 390 × 844 phone", () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test("the Departure Time popover fits above the sheet, only its lists scrolling", async ({
+	test("the Departure Time popover fits on screen, only its lists scrolling", async ({
 		page,
 	}) => {
 		await page.goto("/");
@@ -55,6 +108,7 @@ test.describe("on a 390 × 844 phone", () => {
 		expect(box?.x).toBeGreaterThanOrEqual(0);
 		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
 		expect(box?.y).toBeGreaterThanOrEqual(0);
+		expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(844);
 		expect(
 			await popup.evaluate((node) => node.scrollHeight <= node.clientHeight),
 		).toBe(true);
@@ -68,60 +122,140 @@ test.describe("on a 390 × 844 phone", () => {
 		).toHaveText("Tomorrow, 9:00 AM");
 	});
 
-	test("a Checkpoint pinned from the raised sheet shows its whole popup clear of the forecast controls", async ({
+	test("the trip settings open whole on screen with the sheet at full height", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		await handle(page, AT_HALF).click();
+		await expect(handle(page, AT_FULL)).toBeVisible();
+
+		await page.getByRole("button", { name: "Trip settings" }).click();
+
+		const popup = page.locator("[data-slot=popover-content]");
+		await expect(popup.getByText("Hours of service")).toBeVisible();
+		const box = await popup.boundingBox();
+		if (!box) throw new Error("not laid out");
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(390);
+		expect(box.y).toBeGreaterThanOrEqual(0);
+		expect(box.y + box.height).toBeLessThanOrEqual(844);
+	});
+
+	test("the sheet follows a drag between its snap points, a flick down resting it on a peek", async ({
 		page,
 		request,
 	}) => {
-		const id = await createScenarioPlan(request, "wyoming-high-wind");
-		await page.goto(`/plan/${id}`);
-		await expect(
-			page.getByRole("button", { name: "Lower the panel" }),
-		).toHaveAttribute("aria-expanded", "true");
-		await expect(page.locator(".maplibregl-map")).toHaveAttribute(
-			"data-routes-drawn",
-			"dark",
-		);
+		await openScenarioPlan(page, request);
+		const grip = await handle(page, AT_PEEK).boundingBox();
+		if (!grip) throw new Error("not laid out");
+		const x = grip.x + grip.width / 2;
+		const y = grip.y + grip.height / 2;
 
+		// A slow drag up from the peek to about half the screen.
+		await touchDrag(page, { x, y }, { x, y: 400 }, { steps: 12, stepMs: 30 });
+		await expect(handle(page, AT_HALF)).toBeVisible();
+		const sheet = await page
+			.getByRole("region", { name: "Plan" })
+			.boundingBox();
+		expect(Math.round(sheet?.y ?? 0)).toBe(844 - Math.round(844 * 0.6));
+
+		// A quick flick up on a card goes on to full height.
+		await touchDrag(page, { x, y: 480 }, { x, y: 180 }, { steps: 5 });
+		await expect(handle(page, AT_FULL)).toBeVisible();
+
+		// A quick flick down never dismisses it: it rests on a peek.
+		await touchDrag(page, { x, y: 200 }, { x, y: 830 }, { steps: 5 });
+		await expect(handle(page, AT_PEEK)).toBeVisible();
+	});
+
+	test("with the sheet at half, the map still pans and its Route labels still open a Route", async ({
+		page,
+		request,
+	}) => {
+		await openScenarioPlan(page, request);
+		await handle(page, AT_PEEK).click();
+		await expect(handle(page, AT_HALF)).toBeVisible();
+		const label = page.getByRole("button", {
+			name: "via I-70 W, recommended: select this Route",
+		});
+		const bar = page.getByRole("group", { name: "Forecast controls" });
+		// The camera glides to frame the Routes above the bar on the sheet.
+		await expect(async () => {
+			const box = await label.boundingBox();
+			const top = (await bar.boundingBox())?.y ?? 0;
+			expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(top);
+		}).toPass();
+		await page.waitForTimeout(400);
+		const before = await label.boundingBox();
+		if (!before) throw new Error("not laid out");
+
+		// Pan right and a little up, the label staying in the map left free.
+		await touchDrag(page, { x: 40, y: 140 }, { x: 100, y: 110 });
+		await expect(async () => {
+			const after = await label.boundingBox();
+			expect(Math.round((after?.x ?? 0) - before.x)).toBeGreaterThan(40);
+		}).toPass();
+
+		await label.tap();
+		await expect(
+			page.getByRole("button", { name: "All routes" }),
+		).toBeVisible();
+	});
+
+	test("a Checkpoint pinned from a Route's detail lowers the sheet to a peek and shows its whole popup clear of the forecast controls", async ({
+		page,
+		request,
+	}) => {
+		await openScenarioPlan(page, request);
 		await page
 			.getByRole("article", { name: /via I-70 W/ })
 			.getByRole("button", { name: /via I-70 W/ })
 			.click();
+		// Raised fully, for the timeline.
+		await handle(page, AT_PEEK).click();
+		await handle(page, AT_HALF).click();
+		await expect(handle(page, AT_FULL)).toBeVisible();
 		await page
 			.getByRole("region", { name: "Checkpoint timeline for via I-70 W" })
 			.getByRole("button", { name: /^Mile 25, / })
 			.click();
 
+		await expect(handle(page, AT_PEEK)).toBeVisible();
 		const popup = page.locator(".maplibregl-popup-content");
 		await expect(popup).toContainText("ETA 8:39 AM MDT");
 		const controls = page.getByRole("group", { name: "Forecast controls" });
+		const sheet = page.getByRole("region", { name: "Plan" });
 		// The popup glides into place with the map: wait for it to settle.
 		await expect(async () => {
 			const p = await popup.boundingBox();
 			const c = await controls.boundingBox();
+			const s = await sheet.boundingBox();
 			const map = await page.locator(".maplibregl-map").boundingBox();
-			if (!p || !c || !map) throw new Error("not laid out yet");
+			if (!p || !c || !s || !map) throw new Error("not laid out yet");
 			expect(p.y).toBeGreaterThanOrEqual(map.y);
 			expect(p.y + p.height).toBeLessThanOrEqual(c.y);
+			expect(c.y + c.height).toBeLessThanOrEqual(s.y);
 		}).toPass({ timeout: 5_000 });
 	});
 
-	test("with the sheet raised, the map's controls stay clear of the forecast bar and of toasts", async ({
+	test("with the sheet at half, the map's controls stay clear of the forecast bar and of toasts", async ({
 		page,
 		request,
 	}) => {
-		const id = await createScenarioPlan(request, "wyoming-high-wind");
-		await page.goto(`/plan/${id}`);
-		await expect(page.locator(".maplibregl-map")).toHaveAttribute(
-			"data-routes-drawn",
-			"dark",
-		);
+		await openScenarioPlan(page, request);
+		await handle(page, AT_PEEK).click();
+		await expect(handle(page, AT_HALF)).toBeVisible();
 		const credits = page.getByRole("button", { name: "Map credits" });
-		const bar = await page
-			.getByRole("group", { name: "Forecast controls" })
-			.boundingBox();
+		const bar = page.getByRole("group", { name: "Forecast controls" });
+		// The bar rides on the sheet as it glides up.
+		await expect(async () => {
+			const b = await bar.boundingBox();
+			const button = await credits.boundingBox();
+			if (!b || !button) throw new Error("not laid out");
+			expect(button.y + button.height).toBeLessThanOrEqual(b.y);
+		}).toPass();
 		const button = await credits.boundingBox();
-		if (!bar || !button) throw new Error("not laid out");
-		expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+		if (!button) throw new Error("not laid out");
 
 		await credits.click();
 		await expect(

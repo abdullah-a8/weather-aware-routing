@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Plan, Route } from "@/api/types";
-import { MapLayout } from "@/components/map-layout";
+import { MapLayout, type SheetPoints } from "@/components/map-layout";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { shortPlaceLabel } from "@/lib/place";
 import { PlanMap } from "./map/plan-map";
@@ -78,6 +78,7 @@ export function PlanView({
 		<PlanViewProvider key={plan.id}>
 			<MapLayout
 				label="Plan"
+				sheet={PLAN_SHEET}
 				panel={
 					<div
 						ref={panelRef}
@@ -124,6 +125,18 @@ export function PlanView({
 		</PlanViewProvider>
 	);
 }
+
+/**
+ * A phone's sheet arrives at a peek, the summary and the recommended
+ * Route's card over the map (252 px); half shows all three cards whole on a
+ * 390 × 844 phone (60%: 506 px of the 489 they take; on a 740 px phone the
+ * third is mostly in view).
+ */
+export const PLAN_SHEET: SheetPoints = {
+	peek: 252,
+	half: 0.6,
+	initial: "peek",
+};
 
 function findRoute(plan: Plan, id: string): Route {
 	return plan.routes.find((r) => r.id === id) ?? plan.routes[0];

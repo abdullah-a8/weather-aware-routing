@@ -7,8 +7,8 @@ import { mapPadding, reducedMotion } from "./map-style";
 
 /**
  * Frames every Route of the Plan once, clear of the panel overlays, and again
- * when a phone's bottom sheet is raised or lowered, unless a Checkpoint is
- * pinned. A theme switch reloads the style but keeps the view, so it does not
+ * whenever a phone's sheet settles on another snap point, unless a
+ * Checkpoint is pinned. A theme switch reloads the style but keeps the view, so it does not
  * refit.
  */
 export function FitToRoutes({ plan }: { plan: Plan }) {
@@ -48,7 +48,7 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 			// The padding a pinned Checkpoint's glide left on the camera is
 			// replaced, not added to.
 			{
-				padding: mapPadding(map, sheet),
+				padding: mapPadding(map),
 				absolutePadding: true,
 				maxZoom: 9,
 				duration,

@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { type ComponentProps, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { corridorQueryOptions } from "@/api/queries";
 import type { Plan, Route } from "@/api/types";
 import { BaseMap } from "@/components/base-map";
+import { useSheetRider } from "@/components/map-sheet";
 import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
 import { hoursWithData } from "@/features/heatmap/field";
 import { ForecastControls } from "@/features/heatmap/forecast-controls";
@@ -26,7 +28,7 @@ type PlanMapProps = {
  * Truck Position, and the Forecast Hour controls over it all, with the
  * colour strip that explains the map. From 1024 px the forecast bar starts
  * beside the floating panel; below that it spans the bottom and the panel
- * stops above it.
+ * stops above it. On phones it rides on top of the sheet.
  */
 export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 	// Fetched beside the Plan, not before it: the Routes draw first and the
@@ -70,7 +72,7 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 				<PlanPopup route={selected} />
 				<FitToRoutes plan={plan} />
 			</BaseMap>
-			<ForecastControls
+			<ForecastBar
 				departureUtc={plan.trip.departure_utc}
 				originZone={plan.trip.origin_time_zone}
 				weather={
@@ -83,9 +85,20 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 							: "loading"
 				}
 				dataHours={dataHours}
-				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:inset-x-(--panel-inset) md:group-data-[sheet]/main:bottom-(--panel-inset) lg:right-auto lg:left-[calc(var(--panel-width)+2*var(--panel-inset))] lg:w-[min(48rem,calc(100%-var(--panel-width)-3*var(--panel-inset)))]"
 			/>
 		</div>
+	);
+}
+
+/** The forecast bar over the map's bottom, or riding on a phone's sheet. */
+function ForecastBar(props: ComponentProps<typeof ForecastControls>) {
+	const rider = useSheetRider();
+	if (rider) return createPortal(<ForecastControls {...props} />, rider);
+	return (
+		<ForecastControls
+			{...props}
+			className="absolute inset-x-(--panel-inset) bottom-(--panel-inset) z-10 lg:right-auto lg:left-[calc(var(--panel-width)+2*var(--panel-inset))] lg:w-[min(48rem,calc(100%-var(--panel-width)-3*var(--panel-inset)))]"
+		/>
 	);
 }
 

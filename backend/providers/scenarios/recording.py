@@ -4,8 +4,7 @@ from collections.abc import Sequence
 from datetime import timedelta
 
 from domain.corridor import FORECAST_HOURS
-from domain.evaluation import TripParameters, schedule_route
-from domain.geo import LatLng
+from domain.evaluation import ScheduledRoute, TripParameters, schedule_route
 from domain.grid import FORECAST_STEP_DEG, GridCell, corridor_cells, snap
 from domain.ports import ForecastProvider, RouteProvider
 from domain.route import Route
@@ -16,19 +15,28 @@ MAX_GROSS_WEIGHT_LB = 80_000
 _HOUR = timedelta(hours=1)
 
 
-def _cells(routes: Sequence[Route], info: ScenarioInfo) -> list[GridCell]:
-    """0.25° cells of every Checkpoint at every Sampling Interval and of every Corridor node."""
+def _schedules(routes: Sequence[Route], info: ScenarioInfo) -> list[ScheduledRoute]:
+    """Every Route scheduled at every Sampling Interval, with Hours of Service on (the
+    latest arrivals a Plan can have)."""
     trip = info.trip
-    points: list[LatLng] = []
-    for interval in SAMPLING_INTERVALS_MI:
-        parameters = TripParameters(
-            departure_utc=trip.departure_utc,
-            load_weight_lb=trip.load_weight_lb,
-            sampling_interval_mi=interval,
-            hours_of_service=True,
+    return [
+        schedule_route(
+            route,
+            TripParameters(
+                departure_utc=trip.departure_utc,
+                load_weight_lb=trip.load_weight_lb,
+                sampling_interval_mi=interval,
+                hours_of_service=True,
+            ),
         )
-        for route in routes:
-            points.extend(c.location for c in schedule_route(route, parameters).checkpoints)
+        for interval in SAMPLING_INTERVALS_MI
+        for route in routes
+    ]
+
+
+def _cells(routes: Sequence[Route], schedules: Sequence[ScheduledRoute]) -> list[GridCell]:
+    """0.25° cells of every Checkpoint at every Sampling Interval and of every Corridor node."""
+    points = [c.location for s in schedules for c in s.checkpoints]
     points.extend(cell.centre for cell in corridor_cells(r.polyline for r in routes))
     return sorted({snap(p, FORECAST_STEP_DEG) for p in points})
 
@@ -36,8 +44,9 @@ def _cells(routes: Sequence[Route], info: ScenarioInfo) -> list[GridCell]:
 async def record_scenario(
     info: ScenarioInfo, *, routes: RouteProvider, forecasts: ForecastProvider
 ) -> Scenario:
-    """Ask the providers for the Trip's Routes and, for the hour before departure up to
-    Forecast Hour 48 plus a margin, the hourly forecast of every cell a Plan could look up.
+    """Ask the providers for the Trip's Routes and the hourly forecast of every cell a Plan
+    could look up, from the hour before departure through the later of the last arrival and
+    Forecast Hour 48, plus an hour.
 
     Cells the forecast provider could not serve are left out; they replay as Unknown.
     """
@@ -50,12 +59,15 @@ async def record_scenario(
             departure_utc=trip.departure_utc,
         )
     )
-    cells = _cells(recorded_routes, info)
+    schedules = _schedules(recorded_routes, info)
+    cells = _cells(recorded_routes, schedules)
     departure_hour = trip.departure_utc.replace(minute=0, second=0, microsecond=0)
+    corridor_end = trip.departure_utc + FORECAST_HOURS[-1] * _HOUR
+    last_needed = max([corridor_end, *(s.arrival_utc for s in schedules)])
     series = await forecasts.hourly_forecasts(
         [cell.centre for cell in cells],
         start_utc=departure_hour - _HOUR,
-        end_utc=departure_hour + (FORECAST_HOURS[-1] + 2) * _HOUR,
+        end_utc=last_needed + _HOUR,
     )
     return Scenario(
         info=info,

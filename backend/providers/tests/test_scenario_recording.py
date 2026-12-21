@@ -36,8 +36,9 @@ NORTHBOUND = Route(
 
 
 class _Routes:
-    def __init__(self) -> None:
+    def __init__(self, route: Route = NORTHBOUND) -> None:
         self.asked: list[tuple[int, datetime]] = []
+        self._route = route
 
     async def routes(
         self,
@@ -48,7 +49,7 @@ class _Routes:
         departure_utc: datetime,
     ) -> Sequence[Route]:
         self.asked.append((gross_weight_lb, departure_utc))
-        return [NORTHBOUND]
+        return [self._route]
 
 
 class _Forecasts:
@@ -83,10 +84,11 @@ async def test_records_the_trips_routes_and_the_forecast_for_every_cell_it_can_n
     assert scenario.info == INFO
     assert scenario.routes == (NORTHBOUND,)
     assert routes.asked == [(80_000, datetime(2026, 1, 10, 15, 20, tzinfo=UTC))]
-    # From the hour before departure to 50 h after, covering the 0-48 h Forecast Hours.
+    # From the hour before departure to an hour past Forecast Hour 48 (the 2 h trip ends
+    # long before it).
     assert forecasts.window == (
         datetime(2026, 1, 10, 14, 0, tzinfo=UTC),
-        datetime(2026, 1, 12, 17, 0, tzinfo=UTC),
+        datetime(2026, 1, 12, 16, 20, tzinfo=UTC),
     )
     asked_cells = {snap(p, FORECAST_STEP_DEG).id for p in forecasts.locations}
     # Every 10-mile Checkpoint (which includes the 25 and 50 mile ones' lines) ...
@@ -99,3 +101,25 @@ async def test_records_the_trips_routes_and_the_forecast_for_every_cell_it_can_n
     assert len(forecasts.locations) == len(asked_cells)
     # A cell that could not be fetched is left out, so it replays as Unknown.
     assert len(scenario.forecasts) == len(asked_cells) - 1
+
+
+async def test_a_trip_arriving_after_forecast_hour_48_is_recorded_until_an_hour_past_arrival() -> (
+    None
+):
+    # 29 h of driving with Hours of Service: drive 8, break 0.5, drive 3, rest 10, twice
+    # (22 h of driving in 43 h), then 7 h more: arrival 50 h after departure.
+    long_haul = Route(
+        id="route-1",
+        label="via US-83 N",
+        is_detour=False,
+        polyline=NORTHBOUND.polyline,
+        drive_profile=(ProfilePoint(0.0, 0.0), ProfilePoint(100.0, 29 * 3600.0)),
+    )
+    forecasts = _Forecasts()
+
+    await record_scenario(INFO, routes=_Routes(long_haul), forecasts=forecasts)
+
+    assert forecasts.window == (
+        datetime(2026, 1, 10, 14, 0, tzinfo=UTC),
+        datetime(2026, 1, 12, 18, 20, tzinfo=UTC),  # 15:20 UTC + 50 h + 1 h
+    )

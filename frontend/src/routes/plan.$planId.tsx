@@ -35,6 +35,9 @@ function PlanPage() {
 	if (plan.isSuccess) {
 		return (
 			<PlanView
+				// One view per Plan: its detail, sheet and map state never carry
+				// over to another, nor come back stale on Back.
+				key={planId}
 				plan={plan.data}
 				selectedRouteId={route}
 				onSelectRoute={(routeId) =>

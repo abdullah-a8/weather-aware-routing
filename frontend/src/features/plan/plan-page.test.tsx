@@ -468,6 +468,38 @@ describe("Plan view states", () => {
 	});
 });
 
+describe("Going back to an earlier Plan", () => {
+	it("shows its list, not the detail left open before moving on", async () => {
+		const { router, user } = await renderPlan(`/plan/${WYOMING.id}`);
+		await user.click(
+			within(await screen.findByRole("region", { name: "Routes" })).getByRole(
+				"button",
+				{ name: /via I-70 W/ },
+			),
+		);
+		expect(
+			screen.getByRole("button", { name: "All routes" }),
+		).toBeInTheDocument();
+
+		await act(() =>
+			router.navigate({ to: "/plan/$planId", params: { planId: FRANCINE.id } }),
+		);
+		await screen.findByRole("heading", {
+			level: 1,
+			name: "Houston, TX to New Orleans, LA",
+		});
+		await act(async () => router.history.back());
+
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe(`/plan/${WYOMING.id}`),
+		);
+		await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(3));
+		expect(
+			screen.queryByRole("button", { name: "All routes" }),
+		).not.toBeInTheDocument();
+	});
+});
+
 describe("Refresh forecast", () => {
 	it("follows the refresh in one toast, then opens the new Plan", async () => {
 		let answer: (response: Response) => void = () => {};

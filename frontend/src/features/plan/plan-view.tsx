@@ -34,20 +34,17 @@ export function PlanView({
 	const noSafeRoute = plan.no_safe_route;
 
 	// The Route whose detail is open in place of the list (always the one
-	// it selected), local to this Plan and never in the link: a new Plan
-	// arrives on its list.
-	const [detail, setDetail] = useState<{ planId: string; routeId: string }>();
-	const detailRoute =
-		detail?.planId === plan.id
-			? plan.routes.find((r) => r.id === detail.routeId)
-			: undefined;
+	// it selected), local to this Plan and never in the link: the view is
+	// keyed by Plan, so every Plan arrives on its list.
+	const [detail, setDetail] = useState<string>();
+	const detailRoute = plan.routes.find((r) => r.id === detail);
 	const panelRef = useRef<HTMLDivElement>(null);
 	const focusNext = useRef<string | null>(null);
 
 	/** Selects a Route (card, map line or label) and opens its detail. */
 	const open = (routeId: string) => {
 		if (routeId !== selected.id) onSelectRoute(routeId);
-		setDetail({ planId: plan.id, routeId });
+		setDetail(routeId);
 		focusNext.current = DETAIL_HEADING_ID;
 	};
 	const back = () => {
@@ -75,7 +72,7 @@ export function PlanView({
 	);
 
 	return (
-		<PlanViewProvider key={plan.id}>
+		<PlanViewProvider>
 			<MapLayout
 				label="Plan"
 				sheet={PLAN_SHEET}

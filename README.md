@@ -1,59 +1,233 @@
 # Weather-Aware Truck Routing
 
-A React + Django app that helps a truck driver pick the safest route. It compares three route options by the forecast weather the truck will meet at each checkpoint's ETA, adjusted for load weight, and recommends one.
+A React + Django app that helps a truck driver choose between three routes for a trip. For each route it forecasts the weather the truck will meet at every Checkpoint, at the moment the truck gets there. It classifies that weather into Risk Levels adjusted for the load, and recommends one route with a one-sentence reason.
 
-> Work in progress. The full README, with architecture, the spec-rule-to-code map and the Loom walkthrough, lands with the features.
+Enter an Origin, a Destination, a Departure Time and a Load Weight. You get:
 
-## Run it locally
+- three Routes from HERE truck routing, drawn on the map and coloured by Risk Level;
+- Checkpoints every 10, 25 or 50 road miles, each with its ETA (including Hours of Service breaks and rests), wind, gust, rain, snow, Risk Level and Governing Factor;
+- a Route Summary per Route: distance, Drive Time, Trip Time, arrival, Risk Miles per level and Average Risk;
+- a Recommendation that explains itself, e.g. *"Recommended: I‑70 W avoids 75 No Travel miles on I‑80 W, for 40 min more Trip Time."*;
+- a weather heatmap over the trip Corridor with a 0–48 hour Forecast Hour slider and playback;
+- a permanent link per Plan (`/plan/<id>`), and recorded storm Scenarios that replay offline.
+
+Domain words in this README (Checkpoint, Coverage, Risk Miles...) are defined in [GLOSSARY.md](GLOSSARY.md). The reasons behind the main decisions are in [docs/adr/](docs/adr/).
+
+## Screenshots
+
+_Placeholder: Plan view (desktop), Corridor heatmap mid-playback, phone bottom sheet._
+
+## Quick start
+
+### Docker Compose
 
 ```bash
-cp backend/.env.example backend/.env
+cp backend/.env.example backend/.env   # add a HERE_API_KEY for live Plans
 docker compose up --build
 ```
 
 - App: http://localhost:3000
-- API health: http://localhost:3000/api/health (proxied to Django on :8000)
-- Postgres: localhost:5433
+- API: http://localhost:3000/api/health (Vite proxies `/api` to Django on :8000); interactive docs at http://localhost:3000/api/docs
+- Postgres: localhost:5433 (5433 so a native Postgres on 5432 keeps working)
 
-### Without Docker for the apps
+Without a HERE key the app still runs: the two Scenarios replay fully offline, while live Plans and place search answer 503.
+
+### Native
+
+Needs Python 3.14 with [uv](https://docs.astral.sh/uv/), Node 26 with pnpm 11, and Docker for Postgres.
 
 ```bash
 docker compose up -d db
-cd backend && uv sync && uv run python manage.py migrate && uv run uvicorn config.asgi:application --reload
-cd frontend && pnpm install && pnpm dev
+cd backend && cp .env.example .env && uv sync && uv run python manage.py migrate && uv run uvicorn config.asgi:application --reload
+cd frontend && pnpm install && pnpm dev     # http://localhost:3000
 ```
 
-## Checks
+## Environment variables
 
-| | Backend (`backend/`) | Frontend (`frontend/`) |
+Backend settings come from the environment, or from `backend/.env` for local development (never committed).
+
+| Variable | Default | Purpose |
 |---|---|---|
-| Lint / format | `uv run ruff check . && uv run ruff format --check .` | `pnpm check` |
-| Types | `uv run pyright` | `pnpm typecheck` |
-| Tests | `uv run pytest --cov` | `pnpm test`, `pnpm test:e2e` |
-| API contract | `uv run python manage.py export_openapi_schema --api config.api.api --indent 2 --sorted --output openapi.json` | `pnpm gen:api` |
+| `DJANGO_SECRET_KEY` | none, required | Django signing key |
+| `DJANGO_DEBUG` | `false` | Debug mode |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host header allow-list |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins behind a proxy |
+| `DATABASE_URL` | `postgres://postgres:postgres@localhost:5433/weather_routing` | Postgres connection |
+| `HERE_API_KEY` | empty | HERE Routing v8 and Autosuggest; without it live Plans and place search answer 503 |
+| `PLAN_RATE_LIMIT_PER_MINUTE` | `10` | Plans per client IP per minute |
+| `PLAN_RATE_LIMIT_PER_DAY` | `100` | Plans per client IP per day |
+| `PLACE_RATE_LIMIT_PER_MINUTE` | `60` | Place searches per client IP per minute |
+| `DJANGO_HSTS_SECONDS` | `0` with debug, else one year | HSTS max-age |
+| `LOG_LEVEL` | `INFO` | Root log level |
+| `PORT`, `WEB_CONCURRENCY` | `8000`, `2` | Port and uvicorn workers in the Docker image |
+
+Frontend:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `API_PROXY_TARGET` | `http://localhost:8000` | Where `pnpm dev` and `vite preview` proxy `/api` |
+| `E2E_API_PORT`, `E2E_WEB_PORT` | `8100`, `3100` | Ports of the servers Playwright starts |
+
+## How it works
+
+A Plan is built in one `POST /api/plans` request:
+
+1. **Routes.** HERE Routing v8 with `transportMode=truck` and the Gross Weight (Load + Tare, default Tare 35,000 lb, capped at 80,000 lb) asks for two alternatives. If fewer than three distinct Routes come back, the app routes through points offset to either side of the main Route's midpoint and labels the results as Detour Routes via the town they pass ([ADR 0005](docs/adr/0005-detour-routes-guarantee-three-options.md)). Near-duplicates (80% shared road) and detours more than 60% slower than the fastest Route are dropped.
+2. **Checkpoints.** One at the Origin (mile 0), one every Sampling Interval of HERE's road miles, and one at the Destination (not duplicated when the last interval point is within 0.01 mi of it). Road miles are pinned to the polyline span by span, so mile 250 is where HERE says mile 250 is. Each Checkpoint's Coverage is half the gap back plus half the gap forward; Coverages add up to the Route's length exactly.
+3. **ETAs.** Each Checkpoint's Drive Time comes from HERE's per-span durations, not a constant speed. With Hours of Service on (the default, [ADR 0004](docs/adr/0004-hours-of-service-shape-etas.md)), a 30-minute break comes after 8 h of driving, and a 10-hour rest after 11 h of driving or when the 14-hour duty window ends. Each Rest Stop sits exactly where its limit is reached. The driver starts rested; the 70-hour cycle is ignored. Worked example: 20 h of driving takes 8 + 0.5 + 3 + 10 + 8 + 0.5 + 1 = 31 h of Trip Time. A Checkpoint exactly at a Rest Stop gets the moment the truck arrives, before the rest.
+4. **Forecast lookup.** Open-Meteo hourly forecasts (`wind_speed_10m`, `wind_gusts_10m`, `rain`, `showers`, `snowfall`, plus temperature and weather code for display), in mph and inches. Rain rate is `rain + showers`; snow rate is `snowfall` in inches of snow. Both are sums over the preceding hour, so an ETA reads the hour stamped at or after it. Sustained wind is instantaneous, so it is interpolated linearly between the two hours around the ETA. Gusts read the containing hour.
+5. **Risk.** Each Risk Factor is classified on its own (tables below), wind after the Load Rules. The Checkpoint's Risk Level is the worst of the three, and the factor that set it is the Governing Factor (ties go to wind, then snow, then rain).
+6. **Route Summary.** Risk Miles per level are the summed Coverage of the Checkpoints at that level, and Unknown Miles the Coverage of Unknown ones. Average Risk is the Coverage-weighted mean of Low 0, Moderate 1, High 2, Severe 3 and No Travel 4, leaving Unknown out (none if every Checkpoint is Unknown).
+7. **Recommendation.** Routes are ranked by the tie-break order below. The response carries the deciding criterion and a comparison with every other Route, so the UI can say why in one sentence. If the fastest Route lost, the sentence explains why not that one and what the safer Route costs in time.
+
+### Risk thresholds
+
+Bands are continuous: each lower edge is inclusive and each upper edge exclusive, except where the spec says "more than".
+
+| Level | Wind, sustained mph | Rain, in/hr | Snow, in/hr |
+|---|---|---|---|
+| Low | < 25 | < 0.10 | < 0.5 |
+| Moderate | 25 – < 35 | 0.10 – < 0.25 | 0.5 – < 1.0 |
+| High | 35 – < 45 | 0.25 – < 0.50 | 1.0 – < 2.0 |
+| Severe | 45 – < 55 | 0.50 – 1.00 | 2.0 – 3.0 |
+| No Travel | ≥ 55 | > 1.00 | > 3.0 |
+
+So 35 mph is High, exactly 1.00 in/hr of rain is Severe, and 1.01 is No Travel.
+
+**Load Rules** (wind only, on Load Weight, never Gross Weight; they only ever raise a level):
+
+| Sustained wind | Load Weight | Wind level |
+|---|---|---|
+| ≥ 55 mph | any | No Travel |
+| 45 – < 55 mph | over 30,000 lb | No Travel (instead of Severe) |
+| 35 – < 45 mph | over 40,000 lb | Severe (instead of High) |
+
+Exactly 30,000 or 40,000 lb does not trigger a rule.
+
+### Recommendation tie-break order
+
+Routes are ranked ascending by:
+
+1. No Travel miles
+2. Severe miles
+3. High miles
+4. Average Risk
+5. Trip Time
+
+Miles are compared rounded to 0.1 mi and Average Risk to 0.01, so float noise never decides. An Average Risk of none (every Checkpoint Unknown) ranks last on that key. The spec's order starts at Severe miles; No Travel goes first so a closed road never beats a hazardous one ([ADR 0001](docs/adr/0001-no-travel-ranks-before-severe.md)). If every Route has No Travel miles, the Plan still recommends the best one but is marked **No Safe Route**.
+
+### Assumptions and decisions
+
+- **Sustained wind, not gusts.** Wind is classified on the 10 m sustained speed, as NWS and state DOT high-wind truck advisories are. Gusts are shown but never change a level ([ADR 0002](docs/adr/0002-classify-on-sustained-wind.md)).
+- **Band edges.** As in the table: lower edges inclusive, and the spec's "more than" wins at the top of rain and snow. Shown values never contradict their level: 34.96 mph (Moderate) is shown as 34.96, not rounded up to a High-looking 35.
+- **Unknown.** A Checkpoint whose forecast could not be fetched, or whose ETA lies beyond the forecast, is Unknown. It is never treated as Low: it counts as Unknown Miles, is drawn striped grey, and is left out of Average Risk. The Plan's `forecast_status` is `complete` when no Checkpoint is Unknown, `unavailable` when all are, and `partial` otherwise. A forecast outage still produces a Plan.
+- **Road miles.** Distances and Checkpoint spacing use HERE's road miles, not the polyline's straight-line length.
+- **Time zones.** The Departure Time is wall-clock time at the Origin and is stored in UTC. Each ETA is shown in its Checkpoint's own zone with the zone's abbreviation (e.g. MDT), using an offline zone lookup. A time the clocks skip in spring is rejected; a repeated autumn time means its first occurrence.
+- **Forecast horizon.** Departures can be at most an hour in the past and at most 14 days ahead. Open-Meteo forecasts reach 16 days; ETAs past that are Unknown.
+- **Forecast grid and cache.** Forecasts are fetched per fixed 0.25° grid cell (about 17 miles) and cached in Postgres per cell for an hour. Checkpoints in one cell share a forecast. The Corridor heatmap uses a coarser 0.5° grid within about 30 miles of the Routes. "Re-run with latest weather" always fetches anew ([ADR 0006](docs/adr/0006-snap-forecasts-to-a-fixed-grid.md)).
+- **Plans are immutable.** A Plan is a snapshot of the forecasts at one moment, labelled "Forecast from <time>". Re-running creates a new Plan from the same Trip, even after its Departure Time has passed.
 
 ## API
 
-JSON under `/api` (Django Ninja, async). The contract is [`backend/openapi.json`](backend/openapi.json); interactive docs at `/api/docs`.
+JSON under `/api` (Django Ninja, async). The contract is [`backend/openapi.json`](backend/openapi.json), from which the frontend's TypeScript types are generated; interactive docs at `/api/docs`.
 
 | Endpoint | Success | Errors |
 |---|---|---|
 | `GET /health` | 200 | 503 |
-| `GET /places/suggest?q=` | 200 `{suggestions}` (empty under 3 chars) | 422, 429, 503 `place_search_unavailable` |
+| `GET /places/suggest?q=` | 200 `{suggestions}` (empty under 3 characters) | 422, 429, 503 `place_search_unavailable` |
 | `POST /plans` | 201 Plan | 400, 422 `validation_error` / `no_route_found`, 429, 503 `routing_unavailable` / `forecast_busy` |
-| `GET /plans/{id}` | 200 Plan (cached for good: Plans never change) | 404 |
-| `GET /plans/{id}/corridor` | 200 Corridor, one column per variable for Forecast Hours 0–48 | 404 |
-| `POST /plans/{id}/rerun` | 201 new Plan, the same Trip unchanged (also once its Departure Time has passed), forecasts fetched anew | 404, 409 `scenario_plan_rerun`, plus the `POST /plans` errors |
+| `GET /plans/{id}` | 200 Plan (cacheable for good: Plans never change) | 404 |
+| `GET /plans/{id}/corridor` | 200 Corridor: per grid point, wind, gust, rain, snow and Risk Level for Forecast Hours 0–48 | 404 |
+| `POST /plans/{id}/rerun` | 201 new Plan for the same Trip, forecasts fetched anew | 404, 409 `scenario_plan_rerun`, plus the `POST /plans` errors |
 | `GET /scenarios` | 200 list | |
 | `POST /scenarios/{slug}/plans` | 201 Plan replayed offline from the recording | 404, 422, 429 |
 
-`departure_time` is wall-clock time at the Origin (`YYYY-MM-DDTHH:MM`). A time the clocks skip when they spring forward is rejected with a 422 on `departure_time`; a time repeated when they fall back means its first occurrence.
+`POST /plans` takes `{origin: {label, lat, lng}, destination, departure_time: "YYYY-MM-DDTHH:MM", load_weight_lb, tare_weight_lb = 35000, sampling_interval_mi: 10 | 25 | 50 = 25, hours_of_service = true}`. Scenario replays take `{sampling_interval_mi, hours_of_service}`.
 
-Every error has the same body, `{"code", "message", "field"}`. `field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. Request bodies accept only their documented fields: anything else (e.g. a `scenario` on `POST /plans`; Scenarios are replayed through `POST /scenarios/{slug}/plans`) is a 422 naming the field. A 429 carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop), counted in Postgres: by default Plans 10 a minute and 100 a day, place search 60 a minute (`PLAN_RATE_LIMIT_PER_MINUTE`, `PLAN_RATE_LIMIT_PER_DAY` and `PLACE_RATE_LIMIT_PER_MINUTE` change them, e.g. for end-to-end runs).
+Every error has the same body:
 
-If the forecast service is down, the Plan is still built: affected Checkpoints are Unknown. `forecast_status` is `complete` when no Checkpoint is Unknown, `unavailable` when all are, and `partial` otherwise. Forecasts are cached in Postgres per 0.25° cell for an hour (ADR 0006). Place suggestions are cached for a day in Django's per-process memory cache.
+```json
+{ "code": "validation_error", "message": "Gross Weight (Load Weight + Tare Weight) is 85,000 lb; the limit is 80,000 lb.", "field": "load_weight_lb" }
+```
 
-## Design records
+`field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. Request bodies accept only their documented fields: anything else is a 422 naming the field. A wrong method is a 405 `method_not_allowed`. A 429 `rate_limited` carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop) and counted in Postgres. Place suggestions are cached for a day in each server process's memory.
 
-- [GLOSSARY.md](GLOSSARY.md): the domain language (Checkpoint, Coverage, Risk Miles, Recommendation...)
-- [docs/adr/](docs/adr/): why the app reads the spec the way it does, and the main technology choices
+## Scenarios
+
+Scenarios are real HERE routes and real archived forecasts of a storm, recorded once and replayed through the same provider interfaces as live data. They serve three purposes: a reviewer can see severe weather without waiting for it, the backend tests use them as realistic fixtures, and the end-to-end tests run on them with no network. A Plan from a Scenario is always labelled "Recorded storm" and cannot be re-run.
+
+| Scenario | Trip | What happens |
+|---|---|---|
+| `wyoming-high-wind` | Denver → Salt Lake City, 45,000 lb, 12 Mar 2026 08:00 MDT | Sustained 45–51 mph winds on I-80 in southern Wyoming. With the Load Rules, I-80 has 75 No Travel and 100 Severe miles. The Recommendation is I-70 W, 40 minutes slower than I-80. |
+| `hurricane-francine-rain` | Houston → New Orleans, 45,000 lb, 11 Sep 2024 07:00 CDT | Hurricane Francine's rain bands. US-90 has 50 No Travel miles and the Detour Route via Lecompte 47.9. The Recommendation is I-10 E, which has none. |
+
+Forecasts come from Open-Meteo's Historical Forecast API (archived best-match forecasts). To re-record (one HERE routing request per Scenario, plus detours if needed):
+
+```bash
+cd backend && set -a && . ./.env && set +a && uv run python -m providers.scenarios.record wyoming-high-wind
+```
+
+## Testing
+
+| | Backend (`backend/`) | Frontend (`frontend/`) |
+|---|---|---|
+| Lint and format | `uv run ruff check . && uv run ruff format --check .` | `pnpm exec biome ci .` |
+| Types | `uv run pyright` (strict) | `pnpm typecheck` |
+| Unit and integration | `uv run pytest` (`--cov` for coverage) | `pnpm test` (`pnpm test:coverage`, 80% gate) |
+| End to end | | `pnpm test:e2e` |
+| API contract | `uv run python manage.py export_openapi_schema --api config.api.api --indent 2 --sorted --output openapi.json` | `pnpm gen:api` |
+
+- **Domain unit tests** pin every threshold edge, the Load Rules, Hours of Service (including the 20-hour worked example), sampling and the Recommendation with literal expected values from the spec.
+- **Property tests** (Hypothesis) check invariants: Coverages sum to the Route's length, more load or worse weather never lowers a level, and the Recommendation does not depend on the order the Routes are listed in.
+- **Provider tests** run against recorded real HERE and Open-Meteo responses with respx. **Plan and API tests** run against Postgres.
+- **Frontend tests** (Vitest + Testing Library) render the Plan view from the Scenario Plans recorded from the API, and drive the map layers against a recording fake map.
+- **End-to-end tests** (Playwright, Chromium, desktop and a Pixel 7 viewport) start Django on port 8100 and the production build on 3100, then exercise the planner, form validation, Sample Trips, a Scenario replay, Route selection and its link, the Checkpoint timeline, the heatmap layer, slider and playback, reload, Not Found and the theme. Every Plan is a Scenario replay. Any request the browser makes to HERE or Open-Meteo is blocked and fails the test. Locally, running servers on those ports are reused. Before the first run: `pnpm exec playwright install chromium`.
+
+CI (`.github/workflows/ci.yml`) runs all of the above, checks that `openapi.json` and the generated types are up to date, and uploads the Playwright report when the end-to-end job fails.
+
+## Architecture
+
+```
+backend/
+  domain/        framework-free Python: risk, Load Rules, sampling and Coverage, ETAs with
+                 Hours of Service, Route Summary, Recommendation, forecast grid, Corridor;
+                 ports (Protocols) for the providers (ADR 0009)
+  providers/     HERE routing, detours and place search; Open-Meteo; Scenario recording and
+                 replay; offline time-zone lookup (httpx, async)
+  plans/         the one Django app: models, Plan building (domain + providers), forecast
+                 cache, rate limits, Ninja routers and schemas
+  config/        settings, API wiring, JSON error handling, ASGI
+frontend/src/
+  routes/        TanStack Router file routes: / (planner) and /plan/$planId
+  features/trip/     Trip form, place search, Sample Trips, Scenario list
+  features/plan/     Plan view: Recommendation, Route Summaries, Checkpoint timeline, map layers
+  features/heatmap/  Corridor heatmap raster, scales, Forecast Hour controls
+  api/           generated OpenAPI types, typed client, TanStack Query options
+  lib/           formatting, Risk Levels and thresholds, time zones
+frontend/e2e/    Playwright tests
+```
+
+Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-ninja-over-drf.md)), Postgres 18, React 19, TanStack Router and Query, Tailwind 4 with shadcn (Base UI), MapLibre on OpenFreeMap styles. HERE serves both routing and place search ([ADR 0007](docs/adr/0007-here-for-routing-and-search.md)). Plans are built in worker threads, so the event loop stays free.
+
+## Deployment
+
+> **Stub.** Deployment: Vercel (frontend, `/api` rewrite) + Railway (Django + Postgres) — see [ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md). No public URLs yet.
+
+## Known limitations
+
+- **Weather is per grid cell.** A Checkpoint's weather is its 0.25° cell's forecast, which can be up to about 10 miles from the Checkpoint. The heatmap is coarser still (0.5°, smoothed).
+- **Hourly resolution.** Rain and snow are hourly totals and can hide short downpours; wind between hours is a straight-line interpolation.
+- **Simplified Hours of Service.** No 70-hour cycle, no split sleeper berth, and the driver always starts rested. Rest Stops sit where the clock runs out, not at a real truck stop.
+- **Detour Routes are heuristic.** Offsetting the midpoint finds plausible alternatives, not optimal ones. A corridor-locked trip can still end up with fewer than three Routes; the Plan then shows the ones it found.
+- **Forecast reach.** Beyond Open-Meteo's 16-day forecast, ETAs are Unknown. A Plan is a snapshot: it does not update itself as forecasts change.
+- **Scenario forecasts are archived best-match model output**, not exactly the forecast that was published that morning.
+- **Abuse protection is per IP.** There are no accounts. The place-search cache is per process.
+- **Not deployed yet** (see Deployment).
+
+## Data and licences
+
+- **Weather:** [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is for non-commercial use only, within its limits (600 calls a minute, 5,000 an hour, 10,000 a day, each location counting as one call). Commercial use needs an Open-Meteo subscription.
+- **Routes and places:** [HERE](https://www.here.com/) Routing v8 and Autosuggest, under HERE's terms of service for your API key.
+- **Map:** [OpenFreeMap](https://openfreemap.org/) styles and tiles, data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
+
+The app credits all three on every page.

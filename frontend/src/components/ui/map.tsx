@@ -156,6 +156,12 @@ type MapContextValue = {
 	map: MapLibreGL.Map | null;
 	mapLib: MapLibreModule | null;
 	isLoaded: boolean;
+	/**
+	 * The style now loading failed (e.g. its fetch was refused). Recorded
+	 * from the map's creation, so it isn't missed by a child that only
+	 * subscribes once the map is in context. Reset by each style swap.
+	 */
+	styleFailed: boolean;
 	isGlobe: boolean;
 	resolvedTheme: Theme;
 };
@@ -275,6 +281,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 	const [mapInstance, setMapInstance] = useState<MapLibreGL.Map | null>(null);
 	const [isLoaded, setIsLoaded] = useState(false);
 	const [isStyleLoaded, setIsStyleLoaded] = useState(false);
+	const [styleFailed, setStyleFailed] = useState(false);
+	const styleLoadingRef = useRef(true);
 	const [pendingStyle, setPendingStyle] = useState<MapStyleOption | null>(null);
 	const currentStyleRef = useRef<MapStyleOption | null>(null);
 	const styleSwapInFlightRef = useRef(false);
@@ -345,7 +353,13 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 				instance.on("load", () => setIsLoaded(true));
 				instance.on("style.load", () => {
 					styleSwapInFlightRef.current = false;
+					styleLoadingRef.current = false;
 					setIsStyleLoaded(true);
+				});
+				// Listening from the start: the style's fetch can fail before
+				// any child has the map to listen on.
+				instance.on("error", () => {
+					if (styleLoadingRef.current) setStyleFailed(true);
 				});
 				// Skip viewport changes triggered by internal updates
 				instance.on("move", () => {
@@ -423,6 +437,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 
 		setPendingStyle(null);
 		styleSwapInFlightRef.current = true;
+		styleLoadingRef.current = true;
+		setStyleFailed(false);
 		// Full reload (no diff) so `style.load` fires deterministically. A
 		// successful diff would never fire it, leaving isStyleLoaded stuck false.
 		// A map-wide `transformStyle` makes MapLibre wait for the previous style
@@ -448,10 +464,19 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 			map: mapInstance,
 			mapLib,
 			isLoaded: isLoaded && isStyleLoaded,
+			styleFailed,
 			isGlobe,
 			resolvedTheme,
 		}),
-		[mapInstance, mapLib, isLoaded, isStyleLoaded, isGlobe, resolvedTheme],
+		[
+			mapInstance,
+			mapLib,
+			isLoaded,
+			isStyleLoaded,
+			styleFailed,
+			isGlobe,
+			resolvedTheme,
+		],
 	);
 
 	return (

@@ -246,11 +246,10 @@ test("a Rest Stop previews its card on hover, pins it on click and closes on a c
 }) => {
 	const id = await createScenarioPlan(request, "wyoming-high-wind");
 	await openPlan(page, `/plan/${id}`);
-	// Drawn after the basemap gives up (8 s): only then does a click away count.
+	// Drawn over the fallback basemap: only then does a click away count.
 	await expect(page.locator(".maplibregl-map")).toHaveAttribute(
 		"data-routes-drawn",
 		"dark",
-		{ timeout: 20_000 },
 	);
 	const popup = page.locator(".maplibregl-popup-content");
 	const stop = page.getByRole("button", { name: "30-minute break, Mile 474" });

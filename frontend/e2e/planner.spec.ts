@@ -87,6 +87,18 @@ test.describe("in the Origin's zone", () => {
 	});
 });
 
+test("falls back from a blocked basemap as soon as its style fails, not after the 8 s timeout", async ({
+	page,
+}) => {
+	// OpenFreeMap is blocked like every host but the app (fixtures).
+	await page.goto("/");
+	await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+		"data-basemap",
+		"fallback",
+		{ timeout: 2_000 },
+	);
+});
+
 test("the map is drawn under every part of the screen the trip card leaves", async ({
 	page,
 }) => {

@@ -58,11 +58,9 @@ async function openScenarioPlan(
 ) {
 	const id = await createScenarioPlan(request, "wyoming-high-wind");
 	await page.goto(`/plan/${id}`);
-	// The blocked basemap falls back after its timeout: allow for it.
 	await expect(page.locator(".maplibregl-map")).toHaveAttribute(
 		"data-routes-drawn",
 		"dark",
-		{ timeout: 20_000 },
 	);
 }
 

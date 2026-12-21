@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FakeMap } from "@/test/fake-map";
 import { BaseMap } from "./base-map";
 import { ThemeProvider } from "./theme-provider";
 import { TooltipProvider } from "./ui/tooltip";
@@ -12,6 +13,8 @@ const mapProps = vi.hoisted(() => ({
 		attributionControl?: unknown;
 	},
 	fail: false,
+	/** What `useMap` reports, when a test gives the map one. */
+	context: null as Record<string, unknown> | null,
 }));
 
 vi.mock("@/components/ui/map", async () => {
@@ -22,6 +25,10 @@ vi.mock("@/components/ui/map", async () => {
 			if (mapProps.fail) throw new Error("WebGL is not supported");
 			mapProps.current = props;
 			return <mock.Map>{props.children}</mock.Map>;
+		},
+		useMap: () => {
+			const fallback = mock.useMap();
+			return mapProps.context ?? fallback;
 		},
 	};
 });
@@ -37,7 +44,9 @@ function renderMap() {
 }
 
 afterEach(() => {
+	vi.useRealTimers();
 	mapProps.fail = false;
+	mapProps.context = null;
 	localStorage.clear();
 	document.documentElement.className = "";
 });
@@ -89,6 +98,21 @@ describe("BaseMap", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
 		);
+	});
+
+	it("falls back at once from a basemap style that failed before it was watched, not after the timeout", () => {
+		vi.useFakeTimers();
+		// MapLibre fired the style's error as the map was made, before any
+		// child could listen: the map remembers it.
+		mapProps.context = {
+			map: new FakeMap(),
+			isLoaded: false,
+			styleFailed: true,
+		};
+
+		renderMap();
+
+		expect(screen.getByText("Basemap unavailable")).toBeInTheDocument();
 	});
 
 	it("says in two short lines why there is no map where WebGL can't draw it", () => {

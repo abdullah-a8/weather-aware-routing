@@ -37,6 +37,7 @@ export const useMap = () => ({
 	map: null,
 	mapLib: null,
 	isLoaded: false,
+	styleFailed: false,
 	isGlobe: false,
 	resolvedTheme: "dark" as const,
 });

@@ -90,7 +90,7 @@ function BasemapTidy() {
 
 /**
  * Watches each basemap style while it loads (the first one, and each theme
- * switch) and falls back when it fails; marks the map container with the
+ * switch) and falls back as soon as it fails, or after a timeout if it hangs; marks the map container with the
  * basemap in use (`data-basemap`), and shows a small notice on the fallback.
  */
 function BasemapWatch({
@@ -100,15 +100,21 @@ function BasemapWatch({
 	basemap: Basemap;
 	onFail: () => void;
 }) {
-	const { map, isLoaded } = useMap();
+	const { map, isLoaded, styleFailed } = useMap();
 	const failed = useRef(onFail);
 	failed.current = onFail;
 
-	// Not loaded: the first style, or a theme switch's, is on its way.
+	// Not loaded: the first style, or a theme switch's, is on its way. It
+	// may have failed already, before the map reached this watch; else the
+	// watch catches a later failure, or a style that hangs.
 	useEffect(() => {
 		if (!map || isLoaded || basemap === "fallback") return;
+		if (styleFailed) {
+			failed.current();
+			return;
+		}
 		return watchBasemap(map, () => failed.current(), BASEMAP_TIMEOUT_MS);
-	}, [map, isLoaded, basemap]);
+	}, [map, isLoaded, basemap, styleFailed]);
 
 	useEffect(() => {
 		if (!map) return;

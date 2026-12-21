@@ -1,9 +1,10 @@
 """Turning a domain ``Evaluation`` into the Plan payload's Routes and Recommendation.
 
 Values are rounded for display only (everything was decided on unrounded numbers): miles
-and coverage to 0.01 mi, wind and temperature to 0.1, rain and snow to 0.001 in/h,
-coordinates to 5 decimals (about 1 m), durations to whole seconds. Wind, rain and snow keep
-more digits where rounding would carry them across a Risk Level edge (``rounding``).
+and coverage to 0.01 mi, Average Risk to 0.01 as it is ranked, wind and temperature to 0.1,
+rain and snow to 0.001 in/h, coordinates to 5 decimals (about 1 m), durations to whole
+seconds. Wind, rain and snow keep more digits where rounding would carry them across a Risk
+Level edge, and Route and Risk miles where it would change how they read (``rounding``).
 """
 
 from collections.abc import Callable, Mapping
@@ -25,7 +26,7 @@ from plans.schemas.plan import (
     RouteSummaryOut,
 )
 from plans.services.geometry import DEFAULT_TOLERANCE_M, simplify
-from plans.services.rounding import rain_value, snow_value, wind_value
+from plans.services.rounding import miles_value, rain_value, snow_value, wind_value
 
 type ZoneLookup = Callable[[LatLng], str]
 
@@ -86,13 +87,13 @@ def _rest_stop(stop: LocatedRestStop, zone_at: ZoneLookup) -> RestStopOut:
 
 def _summary(summary: RouteSummary) -> RouteSummaryOut:
     return RouteSummaryOut(
-        low_mi=round(summary.low_mi, 2),
-        moderate_mi=round(summary.moderate_mi, 2),
-        high_mi=round(summary.high_mi, 2),
-        severe_mi=round(summary.severe_mi, 2),
-        no_travel_mi=round(summary.no_travel_mi, 2),
-        unknown_mi=round(summary.unknown_mi, 2),
-        average_risk=_opt(summary.average_risk, 3),
+        low_mi=miles_value(summary.low_mi),
+        moderate_mi=miles_value(summary.moderate_mi),
+        high_mi=miles_value(summary.high_mi),
+        severe_mi=miles_value(summary.severe_mi),
+        no_travel_mi=miles_value(summary.no_travel_mi),
+        unknown_mi=miles_value(summary.unknown_mi),
+        average_risk=_opt(summary.average_risk, 2),  # as the Recommendation ranks it
     )
 
 
@@ -104,7 +105,7 @@ def _route(evaluated: EvaluatedRoute, zone_at: ZoneLookup) -> RouteOut:
         label=route.label,
         is_detour=route.is_detour,
         geometry=[(_coordinate(p.lng), _coordinate(p.lat)) for p in line],
-        distance_mi=round(summary.distance_mi, 2),
+        distance_mi=miles_value(summary.distance_mi),
         drive_s=round(summary.drive_s),
         trip_s=round(summary.trip_s),
         arrival_utc=summary.arrival_utc,

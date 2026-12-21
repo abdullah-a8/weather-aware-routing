@@ -116,7 +116,9 @@ class RouteSummaryOut(Schema):
     severe_mi: float
     no_travel_mi: float
     unknown_mi: float
-    average_risk: float | None = Field(description="Low 0 ... No Travel 4; null if all Unknown.")
+    average_risk: float | None = Field(
+        description="Low 0 ... No Travel 4, to 0.01 as ranked; null if all Unknown."
+    )
 
 
 class RouteOut(Schema):

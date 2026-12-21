@@ -492,7 +492,7 @@ export interface components {
         RouteSummaryOut: {
             /**
              * Average Risk
-             * @description Low 0 ... No Travel 4; null if all Unknown.
+             * @description Low 0 ... No Travel 4, to 0.01 as ranked; null if all Unknown.
              */
             average_risk: number | null;
             /** High Mi */

@@ -161,7 +161,7 @@
   .maplibregl-ctrl-attrib.maplibregl-compact-show {
     @apply py-2! pl-3! pr-8!;
   }
-  .maplibregl-ctrl-attrib-inner {
+  .maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
     /* Zero size hides the " | " MapLibre puts between credits. */
     @apply flex! flex-col items-end gap-1 text-[0px]!;
   }

@@ -2,9 +2,10 @@ import { createScenarioPlan, expect, test } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
 	await page.goto("/");
+	// Named for screen readers; the card shows no title.
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Plan a trip" }),
-	).toBeVisible();
+	).toBeAttached();
 });
 
 test("explains every missing field instead of planning", async ({ page }) => {

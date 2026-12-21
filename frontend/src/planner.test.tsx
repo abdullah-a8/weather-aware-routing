@@ -71,6 +71,17 @@ describe("Planner", () => {
 		expect(await screen.findByText("Weather-Aware Routing")).toBeVisible();
 	});
 
+	it("names the page for screen readers only, with no explainer", async () => {
+		await renderPlanner(() => Response.json({}));
+
+		const title = await screen.findByRole("heading", {
+			level: 1,
+			name: "Plan a trip",
+		});
+		expect(title).toHaveClass("sr-only");
+		expect(screen.queryByText(/Compare three routes/)).toBeNull();
+	});
+
 	it("shows the chosen places on the map", async () => {
 		const { user } = await renderPlanner(() => Response.json({}));
 

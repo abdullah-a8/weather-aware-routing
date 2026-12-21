@@ -87,16 +87,8 @@ function Planner() {
 			label="Trip"
 			brand={false}
 			panel={
-				<div className="flex min-h-full flex-col gap-6 px-4 pt-3 pb-5 md:px-5">
-					<header className="flex flex-col gap-1">
-						<h1 className="text-xl font-semibold tracking-tight">
-							Plan a trip
-						</h1>
-						<p className="text-muted-foreground">
-							Compare three routes by the weather your truck meets at each
-							Checkpoint, and get a recommended one.
-						</p>
-					</header>
+				<div className="flex min-h-full flex-col px-4 pt-1 pb-4 md:pt-4">
+					<h1 className="sr-only">Plan a trip</h1>
 					<TripForm
 						brand={<BrandMark />}
 						onSubmit={submit}

@@ -63,7 +63,7 @@ describe("explainRecommendation on the recorded Scenarios", () => {
 		});
 		expect(why.chips).toEqual({
 			"route-1": "75 mi No Travel",
-			"route-3": "+0.05 avg. risk",
+			"route-3": "Avg. risk +0.05",
 		});
 	});
 
@@ -120,7 +120,7 @@ describe("explainRecommendation when the fastest Route is passed over", () => {
 			b: "Ranked below I\u201170 W: avg. risk 0.15, against 0.10",
 			c: "Ranked below I\u201170 W: 125 mi Severe, against none",
 		});
-		expect(why.chips).toEqual({ b: "+0.05 avg. risk", c: "125 mi Severe" });
+		expect(why.chips).toEqual({ b: "Avg. risk +0.05", c: "125 mi Severe" });
 	});
 
 	it("when both have miles at the deciding level", () => {
@@ -144,7 +144,7 @@ describe("explainRecommendation when the fastest Route is passed over", () => {
 		expect(why.headline).toBe(
 			"Lower avg. risk than I\u201180 W (0.10 vs 0.45) · +1 h",
 		);
-		expect(why.chips.c).toBe("+0.35 avg. risk");
+		expect(why.chips.c).toBe("Avg. risk +0.35");
 	});
 });
 
@@ -274,7 +274,7 @@ describe("explainRecommendation by deciding criterion", () => {
 		expect(why.reasons.b).toBe(
 			"Ranked below I\u201170 W: avg. risk 1.35, against 1.20",
 		);
-		expect(why.chips.b).toBe("+0.15 avg. risk");
+		expect(why.chips.b).toBe("Avg. risk +0.15");
 	});
 
 	it("Trip Time, when the risk is the same", () => {
@@ -396,7 +396,7 @@ describe("explainRecommendation by deciding criterion", () => {
 				},
 			],
 		);
-		expect(why.chips.b).toBe("+<0.01 avg. risk");
+		expect(why.chips.b).toBe("Avg. risk +<0.01");
 	});
 
 	it("a tie on every criterion", () => {

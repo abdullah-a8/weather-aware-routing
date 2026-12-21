@@ -183,7 +183,7 @@ function reason(
 
 /**
  * The one fact a Route loses on, short enough for a chip on its card:
- * "75 mi No Travel", "+0.05 avg. risk", "22 min slower".
+ * "75 mi No Travel", "Avg. risk +0.05", "22 min slower".
  */
 function lossChip(comparison: Comparison): string {
 	const {
@@ -200,8 +200,8 @@ function lossChip(comparison: Comparison): string {
 		// The difference between the two values as shown, to the hundredth.
 		const hundredths = Math.round(theirs * 100) - Math.round(mine * 100);
 		return hundredths < 1
-			? "+<0.01 avg. risk"
-			: `+${(hundredths / 100).toFixed(2)} avg. risk`;
+			? "Avg. risk +<0.01"
+			: `Avg. risk +${(hundredths / 100).toFixed(2)}`;
 	}
 	const [, more] = formatMileCountPair(mine, theirs);
 	return `${more} mi ${MILE_LEVELS[criterion]}`;

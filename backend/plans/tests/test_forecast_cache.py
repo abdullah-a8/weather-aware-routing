@@ -171,3 +171,18 @@ async def test_concurrent_duplicate_fetches_are_harmless() -> None:
     after = RecordingProvider()
     await _cache(after).hourly_forecasts([RAWLINS, LARAMIE], start_utc=START, end_utc=END)
     assert after.calls == []
+
+
+async def test_coverage_is_judged_on_the_hours_returned_not_the_window_asked_for() -> None:
+    # The upstream series stops at END (e.g. the forecast horizon), short of the asked END + 5 h.
+    inner = RecordingProvider()
+    await _cache(inner).hourly_forecasts(
+        [RAWLINS], start_utc=START, end_utc=END + timedelta(hours=5)
+    )
+
+    await _cache(inner).hourly_forecasts(
+        [RAWLINS], start_utc=START, end_utc=END + timedelta(hours=5)
+    )
+    await _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+
+    assert inner.calls == [[RAWLINS], [RAWLINS]]  # the short series never counts as covering

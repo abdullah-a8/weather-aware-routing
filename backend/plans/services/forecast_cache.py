@@ -1,7 +1,7 @@
 """A ``ForecastProvider`` decorator that caches forecasts in Postgres by 0.25° cell (ADR 0006).
 
-Every location is snapped to its forecast grid cell; cells with a fresh cached series covering
-the requested window are read from the database, and all the others are fetched from the
+Every location is snapped to its forecast grid cell; cells with a fresh cached series whose
+hours cover the requested window are read from the database, and all the others are fetched from the
 wrapped provider in one batched call (at the cell centres) and stored. Concurrent requests
 that miss the same cells both fetch and both upsert, so a race costs a duplicate fetch but
 never an error.
@@ -106,8 +106,8 @@ class CachingForecastProvider:
                 CachedForecast(
                     cell_id=cell_id,
                     fetched_at=now,
-                    start_utc=start,
-                    end_utc=end,
+                    start_utc=forecast.hours_utc[0],
+                    end_utc=forecast.hours_utc[-1],
                     series=_series_to_json(forecast),
                 )
                 for cell_id, forecast in fetched.items()

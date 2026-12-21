@@ -74,8 +74,9 @@ class Plan(models.Model):
 class CachedForecast(models.Model):
     """The hourly forecast of one 0.25° grid cell, as fetched at ``fetched_at`` (ADR 0006).
 
-    ``start_utc``...``end_utc`` is the window that was asked for; ``series`` holds the columns
-    of the domain ``HourlyForecast`` from its first hour stamp.
+    ``start_utc``...``end_utc`` are the first and last hour stamps of the series that came
+    back (which may be shorter than the window asked for); ``series`` holds the columns of the
+    domain ``HourlyForecast`` from its first hour stamp.
     """
 
     cell_id = models.CharField(max_length=32, primary_key=True)

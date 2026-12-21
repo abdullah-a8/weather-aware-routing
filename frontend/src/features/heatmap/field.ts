@@ -10,7 +10,10 @@ import { type HeatmapLayer, mixRGBA, type RGBA } from "./scales";
  * weighted sum per pixel, cheap enough to repaint on every slider tick.
  *
  * Continuous layers are interpolated bilinearly, which keeps each grid
- * point's own value (no peak is smoothed below a threshold). Risk Levels are
+ * point's own value (no peak is smoothed below a threshold). Just outside the
+ * Corridor, "ghost" grid points take a weighted average of their neighbours,
+ * so the field stays continuous as it fades out instead of showing seams
+ * where a corner goes missing. Risk Levels are
  * classes, so each pixel takes the class with the most kernel weight around
  * it: an isolated No Travel point stays No Travel, with rounded edges.
  * Outside the outermost points the field fades out within about one cell.
@@ -25,7 +28,10 @@ export type FieldGrid = {
 	rowLatitude: (row: number) => number;
 	/** Bilinear value of a field at a point; NaN where no cell has one. */
 	sample: (values: Float32Array, lng: number, lat: number) => number;
-	/** Per pixel: the four surrounding cells (−1 when absent) and position among them. */
+	/**
+	 * Per pixel: the four surrounding grid points and position among them.
+	 * Indices past the cells are ghost points; −1 is nothing at all.
+	 */
 	corners: Int32Array;
 	fractions: Float32Array;
 	/** Per pixel, a range into `kernelCells`/`kernelWeights` (CSR layout). */
@@ -34,6 +40,12 @@ export type FieldGrid = {
 	kernelWeights: Float32Array;
 	/** Per pixel opacity 0…1: how far inside the Corridor it is. */
 	coverage: Float32Array;
+	/** Per ghost point, a range into `ghostCells`/`ghostWeights` (CSR layout). */
+	ghostStart: Uint32Array;
+	ghostCells: Int32Array;
+	ghostWeights: Float32Array;
+	/** Scratch space for cell values followed by ghost values. */
+	nodeValues: Float32Array;
 };
 
 type Point = Pick<CorridorCell, "lat" | "lng">;
@@ -63,6 +75,33 @@ export function buildFieldGrid(
 		);
 	});
 	const cellAt = (i: number, j: number) => index.get(key(i, j)) ?? -1;
+
+	// Ghost points: empty lattice points next to the Corridor, made on demand.
+	const ghosts = new Map<string, number>();
+	const ghostStart: number[] = [0];
+	const ghostCells: number[] = [];
+	const ghostWeights: number[] = [];
+	const nodeAt = (i: number, j: number): number => {
+		const cell = cellAt(i, j);
+		if (cell >= 0) return cell;
+		const k = key(i, j);
+		const known = ghosts.get(k);
+		if (known !== undefined) return known;
+		let found = false;
+		for (let di = -1; di <= 1; di += 1) {
+			for (let dj = -1; dj <= 1; dj += 1) {
+				const c = cellAt(i + di, j + dj);
+				if (c < 0) continue;
+				ghostCells.push(c);
+				ghostWeights.push(Math.exp(-(di * di + dj * dj) / (2 * SIGMA * SIGMA)));
+				found = true;
+			}
+		}
+		const node = found ? cells.length + ghostStart.length - 1 : -1;
+		if (found) ghostStart.push(ghostCells.length);
+		ghosts.set(k, node);
+		return node;
+	};
 
 	const margin = step * 1.25;
 	const west = lng0 - margin;
@@ -98,10 +137,10 @@ export function buildFieldGrid(
 			const gj = (columnLongitude(x) - lng0) / step;
 			const i0 = Math.floor(gi);
 			const j0 = Math.floor(gj);
-			corners[p * 4] = cellAt(i0, j0);
-			corners[p * 4 + 1] = cellAt(i0, j0 + 1);
-			corners[p * 4 + 2] = cellAt(i0 + 1, j0);
-			corners[p * 4 + 3] = cellAt(i0 + 1, j0 + 1);
+			corners[p * 4] = nodeAt(i0, j0);
+			corners[p * 4 + 1] = nodeAt(i0, j0 + 1);
+			corners[p * 4 + 2] = nodeAt(i0 + 1, j0);
+			corners[p * 4 + 3] = nodeAt(i0 + 1, j0 + 1);
 			fractions[p * 2] = gi - i0;
 			fractions[p * 2 + 1] = gj - j0;
 
@@ -150,12 +189,12 @@ export function buildFieldGrid(
 			const i0 = Math.floor(gi);
 			const j0 = Math.floor(gj);
 			return bilinear(
-				values,
+				withGhosts(grid, values),
 				[
-					cellAt(i0, j0),
-					cellAt(i0, j0 + 1),
-					cellAt(i0 + 1, j0),
-					cellAt(i0 + 1, j0 + 1),
+					nodeAt(i0, j0),
+					nodeAt(i0, j0 + 1),
+					nodeAt(i0 + 1, j0),
+					nodeAt(i0 + 1, j0 + 1),
 				],
 				gi - i0,
 				gj - j0,
@@ -167,6 +206,10 @@ export function buildFieldGrid(
 		kernelCells: Int32Array.from(kernelCells),
 		kernelWeights: Float32Array.from(kernelWeights),
 		coverage,
+		ghostStart: Uint32Array.from(ghostStart),
+		ghostCells: Int32Array.from(ghostCells),
+		ghostWeights: Float32Array.from(ghostWeights),
+		nodeValues: new Float32Array(cells.length + ghostStart.length - 1),
 	};
 	return grid;
 }
@@ -217,6 +260,7 @@ export function renderField(
 ): Uint8ClampedArray<ArrayBuffer> {
 	const { corners, fractions, coverage } = grid;
 	const pixels = grid.width * grid.height;
+	const nodes = withGhosts(grid, values);
 	// The hot loop: inlined bilinear over the corners that have a value.
 	for (let p = 0; p < pixels; p += 1) {
 		if (coverage[p] === 0) {
@@ -230,7 +274,7 @@ export function renderField(
 		for (let k = 0; k < 4; k += 1) {
 			const cell = corners[p * 4 + k];
 			if (cell < 0) continue;
-			const v = values[cell];
+			const v = nodes[cell];
 			if (Number.isNaN(v)) continue; // Unknown
 			const w = (k < 2 ? 1 - fi : fi) * (k % 2 === 0 ? 1 - fj : fj);
 			sum += v * w;
@@ -354,6 +398,25 @@ function bilinear(
 	add(c10, fi * (1 - fj));
 	add(c11, fi * fj);
 	return weight === 0 ? Number.NaN : sum / weight;
+}
+
+/** Cell values followed by each ghost point's weighted average of its neighbours. */
+function withGhosts(grid: FieldGrid, values: Float32Array): Float32Array {
+	const { nodeValues, ghostStart, ghostCells, ghostWeights } = grid;
+	const cellCount = nodeValues.length - (ghostStart.length - 1);
+	nodeValues.set(values.subarray(0, cellCount));
+	for (let g = 0; g < ghostStart.length - 1; g += 1) {
+		let sum = 0;
+		let weight = 0;
+		for (let k = ghostStart[g]; k < ghostStart[g + 1]; k += 1) {
+			const v = values[ghostCells[k]];
+			if (Number.isNaN(v)) continue;
+			sum += v * ghostWeights[k];
+			weight += ghostWeights[k];
+		}
+		nodeValues[cellCount + g] = weight === 0 ? Number.NaN : sum / weight;
+	}
+	return nodeValues;
 }
 
 /** Kernel weight at a cell centre with every neighbour present. */

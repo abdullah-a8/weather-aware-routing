@@ -40,10 +40,13 @@ type LocalMinute = Annotated[
 ]
 
 
+_STRICT = ConfigDict(extra="forbid")  # an unknown field is a mistake, never silently dropped
+
+
 class PlaceIn(Schema):
     """A picked place. Coordinates must be plausibly in the US (incl. Alaska and Hawaii)."""
 
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     label: str = Field(min_length=1, max_length=200)
     lat: float = Field(ge=18.0, le=72.0)
@@ -54,6 +57,10 @@ class PlaceIn(Schema):
 
 
 class PlanIn(Schema):
+    """A live Trip. Scenarios are replayed through `POST /scenarios/{slug}/plans` only."""
+
+    model_config = _STRICT
+
     origin: PlaceIn
     destination: PlaceIn
     departure_time: LocalMinute
@@ -75,5 +82,7 @@ class PlanIn(Schema):
 
 
 class ScenarioPlanIn(Schema):
+    model_config = _STRICT
+
     sampling_interval_mi: SamplingIntervalMi = 25
     hours_of_service: bool = True

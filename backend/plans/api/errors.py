@@ -74,8 +74,12 @@ def _field_path(loc: object) -> str | None:
 
 def _validation_error(error: ValidationError) -> ApiError:
     first = error.errors[0] if error.errors else {}
-    message = str(first.get("msg", "The request is not valid.")).removeprefix("Value error, ")
-    return ApiError(422, ErrorCode.VALIDATION_ERROR, message, field=_field_path(first.get("loc")))
+    field = _field_path(first.get("loc"))
+    if first.get("type") == "extra_forbidden" and field:
+        message = f"Unknown field '{field.rsplit('.', 1)[-1]}'."
+    else:
+        message = str(first.get("msg", "The request is not valid.")).removeprefix("Value error, ")
+    return ApiError(422, ErrorCode.VALIDATION_ERROR, message, field=field)
 
 
 def _provider_error(error: ProviderError) -> ApiError:

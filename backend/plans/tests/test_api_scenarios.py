@@ -73,6 +73,23 @@ async def test_an_unsupported_sampling_interval_is_a_validation_error(
     assert body["message"]
 
 
+async def test_an_unknown_option_is_a_validation_error_naming_it(
+    async_client: AsyncClient,
+) -> None:
+    response = await async_client.post(
+        "/api/scenarios/wyoming-high-wind/plans",
+        {"load_weight_lb": 10_000},
+        content_type="application/json",
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "validation_error",
+        "message": "Unknown field 'load_weight_lb'.",
+        "field": "load_weight_lb",
+    }
+
+
 async def test_an_unknown_scenario_is_not_found(async_client: AsyncClient) -> None:
     response = await async_client.post(
         "/api/scenarios/sunny-day/plans", {}, content_type="application/json"

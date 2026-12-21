@@ -136,6 +136,31 @@ async def test_a_departure_time_the_clocks_skip_is_rejected(async_client: AsyncC
     assert "does not exist" in error["message"]
 
 
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"scenario": "wyoming-high-wind"}, "scenario"),
+        ({"scenario": None}, "scenario"),
+        (
+            {"origin": {"label": "Denver, CO", "lat": 39.74, "lng": -104.99, "zip": "80202"}},
+            "origin.zip",
+        ),
+    ],
+)
+async def test_an_unknown_field_is_rejected_by_name(
+    async_client: AsyncClient, offline: respx.MockRouter, changes: dict[str, Any], field: str
+) -> None:
+    here = mock_here_routes(offline)
+
+    response = await _post(async_client, _body(**changes))
+
+    assert response.status_code == 422
+    error = response.json()
+    assert (error["code"], error["field"]) == ("validation_error", field)
+    assert error["message"] == f"Unknown field '{field.rsplit('.', 1)[-1]}'."
+    assert not here.called
+
+
 async def test_a_body_that_is_not_json_is_a_bad_request(async_client: AsyncClient) -> None:
     response = await async_client.post("/api/plans", "{not json", content_type="application/json")
 

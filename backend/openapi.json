@@ -425,6 +425,7 @@
         "type": "string"
       },
       "PlaceIn": {
+        "additionalProperties": false,
         "description": "A picked place. Coordinates must be plausibly in the US (incl. Alaska and Hawaii).",
         "properties": {
           "label": {
@@ -478,6 +479,8 @@
         "type": "object"
       },
       "PlanIn": {
+        "additionalProperties": false,
+        "description": "A live Trip. Scenarios are replayed through `POST /scenarios/{slug}/plans` only.",
         "properties": {
           "departure_time": {
             "$ref": "#/components/schemas/LocalMinute"
@@ -919,6 +922,7 @@
         "type": "object"
       },
       "ScenarioPlanIn": {
+        "additionalProperties": false,
         "properties": {
           "hours_of_service": {
             "default": true,

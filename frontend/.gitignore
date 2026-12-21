@@ -18,3 +18,9 @@ todos.json
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Local tooling output
+coverage
+playwright-report
+test-results
+.pnpm-store

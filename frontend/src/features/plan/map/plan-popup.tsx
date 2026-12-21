@@ -77,7 +77,8 @@ export function PlanPopup({ route }: { route: Route }) {
 			offset={kind === "stop" ? 18 : 14}
 			anchor={pinned ? undefined : besidePanel(map, point)}
 			closeOnClick={false}
-			className="w-64 max-w-none rounded-2xl border-0 bg-background p-3 text-sm shadow-(--shadow-float)"
+			// The map sets its own font; the card takes the app's.
+			className="w-64 max-w-none rounded-2xl border-0 bg-background p-3 font-sans text-sm shadow-(--shadow-float)"
 		>
 			{kind === "stop" ? (
 				<RestStopCard stop={route.rest_stops[index]} onClose={close} />
@@ -125,8 +126,13 @@ function RestStopCard({
 			</span>
 			<p className="text-balance text-muted-foreground tabular-nums">
 				Mile {formatMileCount(stop.mile)} · from{" "}
-				{formatZonedTime(stop.start_utc, stop.time_zone)} for{" "}
-				{formatDuration(stop.duration_s)}
+				<span className="whitespace-nowrap">
+					{formatZonedTime(stop.start_utc, stop.time_zone)}
+				</span>{" "}
+				for{" "}
+				<span className="whitespace-nowrap">
+					{formatDuration(stop.duration_s)}
+				</span>
 			</p>
 		</Card>
 	);

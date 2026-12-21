@@ -123,7 +123,7 @@ function BasemapWatch({
 	return (
 		// Top-centre of the map left free: beside the floating panel from
 		// tablets up.
-		<output className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background px-3 py-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground shadow-(--shadow-float) md:top-(--panel-inset) md:left-[calc((100%+var(--panel-width)+var(--panel-inset))/2)]">
+		<output className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background px-3 py-1.5 font-sans text-xs font-medium whitespace-nowrap text-muted-foreground shadow-(--shadow-float) md:top-(--panel-inset) md:left-[calc((100%+var(--panel-width)+var(--panel-inset))/2)]">
 			Basemap unavailable
 		</output>
 	);

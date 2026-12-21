@@ -17,10 +17,10 @@ import { togglePin, UNPINNED, usePlanViewStore } from "../plan-view-store";
 import { checkpointLocator, riskStretchFeatures } from "../route-geometry";
 import { signalWhenDrawn } from "./drawn-signal";
 import {
-	firstLabelLayer,
 	LAYERS,
 	MAP_INK,
 	mapPadding,
+	planLayersBefore,
 	reducedMotion,
 	SOURCES,
 } from "./map-style";
@@ -172,7 +172,7 @@ type Data = ReturnType<typeof buildData>;
 
 function addLayers(map: MapLibreMap, data: Data, theme: Theme) {
 	const ink = MAP_INK[theme];
-	const below = firstLabelLayer(map);
+	const below = planLayersBefore(map);
 	map.addSource(SOURCES.routes, { type: "geojson", data: data.routes });
 	map.addSource(SOURCES.selected, { type: "geojson", data: data.stretches });
 	map.addSource(SOURCES.checkpoints, {

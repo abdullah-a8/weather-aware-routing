@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { LABEL_ROOM_PREFIX } from "@/components/label-room";
 import { mapCovers } from "@/components/map-sheet";
 import { isPhone } from "@/hooks/use-phone";
 import type { Theme } from "@/lib/risk";
@@ -41,11 +42,25 @@ export const MAP_INK: Record<
 };
 
 /**
- * The basemap's first label layer: Route lines go below it so place names
- * stay readable; Checkpoints go on top so they stay clickable.
+ * Where the Plan's layers go in the basemap: over its last line (roads,
+ * railways, borders) and under the labels after it, so no motorway stroke
+ * crosses a Route and place names stay readable. Not simply under the first
+ * label: OpenFreeMap's dark style has water names and one-way arrows below
+ * its roads, which then drew over the Routes. With no label after the
+ * lines (the fallback basemap), the layers go on top. Checkpoints go on top
+ * regardless, so they stay clickable.
  */
-export function firstLabelLayer(map: MapLibreMap): string | undefined {
-	return map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+export function planLayersBefore(map: MapLibreMap): string | undefined {
+	const basemap = map
+		.getStyle()
+		.layers.filter(
+			(layer) =>
+				!layer.id.startsWith("plan-") &&
+				!layer.id.startsWith(LABEL_ROOM_PREFIX),
+		);
+	const lastLine = basemap.map((layer) => layer.type).lastIndexOf("line");
+	return basemap.slice(lastLine + 1).find((layer) => layer.type === "symbol")
+		?.id;
 }
 
 export function reducedMotion(): boolean {

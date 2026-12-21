@@ -87,6 +87,79 @@ describe("RouteLayers", () => {
 		]);
 	});
 
+	it.each([
+		[
+			"OpenFreeMap's dark style, with symbols among its roads",
+			[
+				["water", "fill"],
+				["water_name", "symbol"],
+				["highway_motorway_inner", "line"],
+				["road_oneway", "symbol"],
+				["highway_motorway_subtle", "line"],
+				["highway_name_motorway", "symbol"],
+				["boundary_state", "line"],
+				["place_city", "symbol"],
+			],
+			"boundary_state",
+			"place_city",
+		],
+		[
+			"OpenFreeMap's positron style",
+			[
+				["water", "fill"],
+				["highway_motorway_inner", "line"],
+				["boundary_2", "line"],
+				["water_name_line_label", "symbol"],
+				["highway-shield-us-interstate", "symbol"],
+				["label_city", "symbol"],
+			],
+			"boundary_2",
+			"water_name_line_label",
+		],
+	])("draws the Routes over every road of %s, and under the labels that follow them", (_, basemap, after, before) => {
+		map.layers = basemap.map(([id, type]) => ({ id, type }));
+
+		render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+
+		const ids = map.layerIds();
+		const routes = ids.indexOf(LAYERS.otherRoutes);
+		expect(ids.slice(routes, routes + 4)).toEqual([
+			LAYERS.otherRoutes,
+			LAYERS.otherRoutesHit,
+			LAYERS.selectedCasing,
+			LAYERS.selectedLine,
+		]);
+		expect(ids[routes - 1]).toBe(after);
+		expect(ids[routes + 4]).toBe(before);
+	});
+
+	it("draws the Routes on top of a basemap with no labels", () => {
+		map.layers = [
+			{ id: "background", type: "background" },
+			{ id: "roads", type: "line" },
+		];
+
+		render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+
+		expect(map.layerIds()).toEqual([
+			"background",
+			"roads",
+			LAYERS.otherRoutes,
+			LAYERS.otherRoutesHit,
+			LAYERS.selectedCasing,
+			LAYERS.selectedLine,
+			LAYERS.checkpoints,
+		]);
+	});
+
 	it("draws the selected Route as Risk Level stretches and its Checkpoints", () => {
 		render(
 			withStore(

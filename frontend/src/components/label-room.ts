@@ -2,7 +2,8 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { type RefObject, useEffect, useId } from "react";
 import { useMap } from "@/components/ui/map";
 
-const PREFIX = "label-room-";
+/** Every label room's layer id starts with this. */
+export const LABEL_ROOM_PREFIX = "label-room-";
 
 /**
  * Keeps the basemap's own labels out from under an HTML marker (a place's
@@ -17,7 +18,7 @@ export function useLabelRoom(
 	marker: RefObject<HTMLElement | null>,
 ) {
 	const { map, isLoaded } = useMap();
-	const id = `${PREFIX}${useId()}`;
+	const id = `${LABEL_ROOM_PREFIX}${useId()}`;
 	const [lng, lat] = lngLat;
 
 	useEffect(() => {
@@ -77,7 +78,8 @@ function hasBasemapLabels(map: MapLibreMap) {
 	return map
 		.getStyle()
 		.layers.some(
-			(layer) => layer.type === "symbol" && !layer.id.startsWith(PREFIX),
+			(layer) =>
+				layer.type === "symbol" && !layer.id.startsWith(LABEL_ROOM_PREFIX),
 		);
 }
 

@@ -4,8 +4,8 @@ import type { Corridor } from "@/api/types";
 import { useMap } from "@/components/ui/map";
 import { signalWhenDrawn } from "@/features/plan/map/drawn-signal";
 import {
-	firstLabelLayer,
 	LAYERS,
+	planLayersBefore,
 	reducedMotion,
 	SOURCES,
 } from "@/features/plan/map/map-style";
@@ -113,7 +113,7 @@ function mountHeatmap(
 		},
 		map.getLayer(LAYERS.otherRoutes)
 			? LAYERS.otherRoutes
-			: firstLabelLayer(map),
+			: planLayersBefore(map),
 	);
 
 	let drawn = { hour: Number.NaN, layer: "" as string };

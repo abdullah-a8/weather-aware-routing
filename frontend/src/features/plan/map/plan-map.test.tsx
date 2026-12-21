@@ -259,6 +259,38 @@ describe("RouteLayers", () => {
 		expect(map.canvas.style.cursor).toBe("");
 	});
 
+	it("opens the selected Route clicked on its own line, unless something drawn on top there takes the click", () => {
+		const onSelectRoute = vi.fn();
+		render(
+			withStore(
+				<RouteLayers
+					plan={PLAN}
+					selected={I70}
+					onSelectRoute={onSelectRoute}
+				/>,
+			),
+		);
+
+		act(() => map.fire("mousemove", LAYERS.selectedCasing));
+		expect(map.canvas.style.cursor).toBe("pointer");
+		act(() => map.fire("click", LAYERS.selectedCasing));
+		expect(onSelectRoute).toHaveBeenCalledWith(I70.id);
+
+		onSelectRoute.mockClear();
+		map.rendered = [{ id: 3 }];
+		act(() => map.fire("click", LAYERS.selectedCasing));
+		expect(onSelectRoute).not.toHaveBeenCalled();
+		// Nor does another Route under it where they share the road.
+		act(() =>
+			map.fire("click", LAYERS.otherRoutesHit, {
+				features: [{ id: 0, properties: { id: "route-1" } }],
+			}),
+		);
+		expect(onSelectRoute).not.toHaveBeenCalled();
+		act(() => map.fire("mouseleave", LAYERS.selectedCasing));
+		expect(map.canvas.style.cursor).toBe("");
+	});
+
 	it("marks the map once the selected Route is on screen, for end-to-end tests", () => {
 		const view = render(
 			withStore(

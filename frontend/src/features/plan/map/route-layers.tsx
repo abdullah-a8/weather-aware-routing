@@ -32,9 +32,9 @@ type RouteLayersProps = {
 };
 
 /**
- * Every Route as native MapLibre layers: the others as thin neutral lines
- * (clickable), the selected one on top in its Risk Level colours over a dark
- * casing, and its Checkpoints as circles. Selection and hover change source
+ * Every Route as native MapLibre layers: the others as thin neutral lines,
+ * the selected one on top in its Risk Level colours over a dark casing, and
+ * its Checkpoints as circles. A click on any Route's line opens it. Selection and hover change source
  * data and feature state; nothing here re-renders per frame.
  */
 export function RouteLayers({
@@ -55,7 +55,7 @@ export function RouteLayers({
 		if (!map || !isLoaded) return;
 		addLayers(map, latest.current.data, resolvedTheme);
 		const detach = attachEvents(map, store, (id) =>
-			latest.current.onSelectRoute(id),
+			latest.current.onSelectRoute(id ?? latest.current.selected.id),
 		);
 		const unsignal = signalWhenDrawn(
 			map,
@@ -292,10 +292,11 @@ function removeLayers(map: MapLibreMap) {
 	}
 }
 
+/** `selectRoute()` with no id opens the selected Route itself. */
 function attachEvents(
 	map: MapLibreMap,
 	store: ReturnType<typeof usePlanViewStore>,
-	selectRoute: (id: string) => void,
+	selectRoute: (id?: string) => void,
 ) {
 	let hoveredRoute: number | null = null;
 	const canvas = map.getCanvas();
@@ -321,15 +322,23 @@ function attachEvents(
 		hoveredRoute = null;
 		canvas.style.cursor = "";
 	};
+	// What is drawn on top takes the click: a Checkpoint over any line, the
+	// selected Route over another where they share the road.
+	const under = (e: MapLayerMouseEvent, layers: string[]) =>
+		map.queryRenderedFeatures(e.point, { layers }).length > 0;
 	const onRouteClick = (e: MapLayerMouseEvent) => {
-		// A Checkpoint on top takes the click.
-		if (
-			map.queryRenderedFeatures(e.point, { layers: [LAYERS.checkpoints] })
-				.length
-		)
-			return;
+		if (under(e, [LAYERS.checkpoints, LAYERS.selectedCasing])) return;
 		const id = e.features?.[0]?.properties?.id;
 		if (typeof id === "string") selectRoute(id);
+	};
+	const onSelectedMove = () => {
+		canvas.style.cursor = "pointer";
+	};
+	const onSelectedLeave = () => {
+		canvas.style.cursor = "";
+	};
+	const onSelectedClick = (e: MapLayerMouseEvent) => {
+		if (!under(e, [LAYERS.checkpoints])) selectRoute();
 	};
 	const onCheckpointMove = (e: MapLayerMouseEvent) => {
 		const id = e.features?.[0]?.id;
@@ -355,6 +364,9 @@ function attachEvents(
 	map.on("mousemove", LAYERS.otherRoutesHit, onRouteMove);
 	map.on("mouseleave", LAYERS.otherRoutesHit, onRouteLeave);
 	map.on("click", LAYERS.otherRoutesHit, onRouteClick);
+	map.on("mousemove", LAYERS.selectedCasing, onSelectedMove);
+	map.on("mouseleave", LAYERS.selectedCasing, onSelectedLeave);
+	map.on("click", LAYERS.selectedCasing, onSelectedClick);
 	map.on("mousemove", LAYERS.checkpoints, onCheckpointMove);
 	map.on("mouseleave", LAYERS.checkpoints, onCheckpointLeave);
 	map.on("click", LAYERS.checkpoints, onCheckpointClick);
@@ -363,6 +375,9 @@ function attachEvents(
 		map.off("mousemove", LAYERS.otherRoutesHit, onRouteMove);
 		map.off("mouseleave", LAYERS.otherRoutesHit, onRouteLeave);
 		map.off("click", LAYERS.otherRoutesHit, onRouteClick);
+		map.off("mousemove", LAYERS.selectedCasing, onSelectedMove);
+		map.off("mouseleave", LAYERS.selectedCasing, onSelectedLeave);
+		map.off("click", LAYERS.selectedCasing, onSelectedClick);
 		map.off("mousemove", LAYERS.checkpoints, onCheckpointMove);
 		map.off("mouseleave", LAYERS.checkpoints, onCheckpointLeave);
 		map.off("click", LAYERS.checkpoints, onCheckpointClick);

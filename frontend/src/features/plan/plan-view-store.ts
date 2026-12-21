@@ -10,8 +10,8 @@ import type { HeatmapLayer } from "@/features/heatmap/scales";
 
 /**
  * Fast-changing Plan view state shared by the panel and the map: the Forecast
- * Hour (fractional while playing), the heatmap layer, and which Checkpoint is
- * hovered or pinned. Kept outside React state so the map can follow it
+ * Hour (fractional while playing), the heatmap layer, and which Checkpoint or
+ * Rest Stop is hovered or pinned (one pinned at a time). Kept outside React state so the map can follow it
  * imperatively and each list row re-renders only when its own answer changes.
  */
 export type PlanViewState = {
@@ -24,6 +24,10 @@ export type PlanViewState = {
 	hoverFrom: "map" | "list" | null;
 	/** Index of the Checkpoint whose popup is open. */
 	pinned: number | null;
+	/** Index of the selected Route's Rest Stop under the pointer or focus. */
+	stopHovered: number | null;
+	/** Index of the selected Route's Rest Stop whose popup is open. */
+	stopPinned: number | null;
 };
 
 export type PlanViewStore = {
@@ -39,6 +43,8 @@ export const INITIAL_PLAN_VIEW: PlanViewState = {
 	hovered: null,
 	hoverFrom: null,
 	pinned: null,
+	stopHovered: null,
+	stopPinned: null,
 };
 
 export function createPlanViewStore(
@@ -66,8 +72,26 @@ export function createPlanViewStore(
 
 /** Pins a Checkpoint, or unpins it if it is the one already pinned. */
 export function togglePin(store: PlanViewStore, index: number): void {
-	store.set({ pinned: store.get().pinned === index ? null : index });
+	store.set({
+		pinned: store.get().pinned === index ? null : index,
+		stopPinned: null,
+	});
 }
+
+/** Pins a Rest Stop, or unpins it if it is the one already pinned. */
+export function togglePinStop(store: PlanViewStore, index: number): void {
+	store.set({
+		stopPinned: store.get().stopPinned === index ? null : index,
+		pinned: null,
+	});
+}
+
+/** Whether a Checkpoint's or a Rest Stop's popup is pinned open. */
+export function hasPinned(state: PlanViewState): boolean {
+	return state.pinned !== null || state.stopPinned !== null;
+}
+
+export const UNPINNED = { pinned: null, stopPinned: null } as const;
 
 const StoreContext = createContext<PlanViewStore | null>(null);
 

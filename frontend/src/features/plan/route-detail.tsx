@@ -11,7 +11,7 @@ import {
 import { formatDuration, formatMiles } from "@/lib/format";
 import { formatZonedWeekdayTime } from "@/lib/time";
 import { CheckpointTimeline } from "./checkpoint-timeline";
-import { usePlanViewStore } from "./plan-view-store";
+import { hasPinned, usePlanViewStore } from "./plan-view-store";
 import { RecommendedSign } from "./recommended-sign";
 import { RiskMilesBar } from "./risk-miles-bar";
 import { DetourChip, RouteName } from "./route-card";
@@ -50,7 +50,7 @@ export function RouteDetail({
 	// A pinned popup closes first (its own Escape handler, on the document,
 	// runs after this one); the next Escape goes back.
 	const backOnEscape = (event: KeyboardEvent) => {
-		if (event.key !== "Escape" || store.get().pinned !== null) return;
+		if (event.key !== "Escape" || hasPinned(store.get())) return;
 		onBack();
 	};
 

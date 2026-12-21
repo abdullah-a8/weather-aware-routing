@@ -1,14 +1,10 @@
-import { BedDoubleIcon, Coffee02Icon } from "@hugeicons/core-free-icons";
 import { useMemo } from "react";
-import type { Plan, RestStop, Route } from "@/api/types";
-import { Icon } from "@/components/icon";
-import { MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/map";
-import { formatDuration, formatMileCount } from "@/lib/format";
-import { formatZonedTime } from "@/lib/time";
+import type { Plan } from "@/api/types";
+import { MapMarker, MarkerContent } from "@/components/ui/map";
+import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { routeName } from "../recommendation";
 import { labelAnchors } from "../route-geometry";
-import { restStopName } from "../timeline";
 
 /**
  * Each Route's name and Trip time, pinned where it runs apart from the
@@ -64,33 +60,4 @@ export function RouteLabels({
 			</MapMarker>
 		);
 	});
-}
-
-/** The selected Route's Rest Stops, where the clock runs out. */
-export function RestStopMarkers({ route }: { route: Route }) {
-	return route.rest_stops.map((stop) => (
-		<RestStopMarker key={`${route.id}-${stop.start_utc}`} stop={stop} />
-	));
-}
-
-function RestStopMarker({ stop }: { stop: RestStop }) {
-	const glyph = stop.kind === "break" ? Coffee02Icon : BedDoubleIcon;
-	return (
-		<MapMarker longitude={stop.lng} latitude={stop.lat}>
-			<MarkerContent>
-				<span className="flex size-6 items-center justify-center rounded-md border-2 border-foreground bg-background text-foreground shadow-sm">
-					<Icon icon={glyph} />
-					<span className="sr-only">{restStopName(stop.kind)}</span>
-				</span>
-			</MarkerContent>
-			<MarkerTooltip offset={18}>
-				<span className="font-semibold">{restStopName(stop.kind)}</span>
-				<span className="block">
-					Mile {formatMileCount(stop.mile)}, from{" "}
-					{formatZonedTime(stop.start_utc, stop.time_zone)} for{" "}
-					{formatDuration(stop.duration_s)}
-				</span>
-			</MarkerTooltip>
-		</MapMarker>
-	);
 }

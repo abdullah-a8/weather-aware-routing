@@ -236,6 +236,37 @@ test("a Corridor with no cells leaves the map, the slider and the Checkpoints wo
 	await expect(page.locator(".maplibregl-popup")).toContainText("ETA");
 });
 
+test("a Rest Stop previews its card on hover, pins it on click and closes on a click away", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+	// Drawn after the basemap gives up (8 s): only then does a click away count.
+	await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+		"data-routes-drawn",
+		"dark",
+		{ timeout: 20_000 },
+	);
+	const popup = page.locator(".maplibregl-popup-content");
+	const stop = page.getByRole("button", { name: "30-minute break, Mile 474" });
+
+	await stop.hover();
+	await expect(popup).toContainText("30-minute break");
+	await expect(popup).toContainText("Mile 474 · from 4:00 PM MDT for 30 min");
+	await page.mouse.move(1400, 700);
+	await expect(popup).toHaveCount(0);
+
+	await stop.click();
+	await expect(stop).toHaveAttribute("aria-pressed", "true");
+	// The map glides to it: the card stays once the pointer leaves.
+	await page.mouse.move(1400, 700);
+	await expect(popup).toContainText("30-minute break");
+	await page.mouse.click(1400, 700);
+	await expect(popup).toHaveCount(0);
+	await expect(stop).toHaveAttribute("aria-pressed", "false");
+});
+
 test("the map's icon-only buttons name their action in a tooltip", async ({
 	page,
 	request,
@@ -255,8 +286,8 @@ test("the map's icon-only buttons name their action in a tooltip", async ({
 	await timeline(page, "via I-70 W")
 		.getByRole("button", { name: /^Mile 25, / })
 		.click();
-	await page.getByRole("button", { name: "Close popup" }).hover();
-	await expect(tooltip("Close popup")).toBeVisible();
+	await page.getByRole("button", { name: "Close", exact: true }).hover();
+	await expect(tooltip("Close")).toBeVisible();
 });
 
 test("the map fills the screen and the Plan panel floats over its top-left corner", async ({

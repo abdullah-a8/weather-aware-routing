@@ -1,0 +1,133 @@
+import {
+	BedDoubleIcon,
+	Cancel01Icon,
+	Coffee02Icon,
+} from "@hugeicons/core-free-icons";
+import { type ReactNode, useEffect } from "react";
+import type { RestStop, Route } from "@/api/types";
+import { Icon } from "@/components/icon";
+import { IconButton } from "@/components/icon-button";
+import { MapPopup } from "@/components/ui/map";
+import { formatDuration, formatMileCount } from "@/lib/format";
+import { formatZonedTime } from "@/lib/time";
+import { CheckpointHeading, CheckpointWeather } from "../checkpoint-facts";
+import {
+	hasPinned,
+	type PlanViewState,
+	UNPINNED,
+	usePlanView,
+	usePlanViewStore,
+} from "../plan-view-store";
+import { restStopName } from "../timeline";
+
+/**
+ * What the card shows, as a primitive so the popup re-renders only when it
+ * changes: a pinned Checkpoint or Rest Stop, else the one under the pointer
+ * on the map.
+ */
+function shown(s: PlanViewState): string | null {
+	if (s.pinned !== null) return `checkpoint:${s.pinned}`;
+	if (s.stopPinned !== null) return `stop:${s.stopPinned}`;
+	if (s.stopHovered !== null) return `stop:${s.stopHovered}`;
+	if (s.hoverFrom === "map" && s.hovered !== null)
+		return `checkpoint:${s.hovered}`;
+	return null;
+}
+
+/**
+ * The one card over the map, for a Checkpoint or a Rest Stop: previewed on
+ * hover, pinned by a click (here, or a Checkpoint in the timeline). Escape
+ * or Close unpins it; so do clicking it again and clicking empty map
+ * (RouteLayers).
+ */
+export function PlanPopup({ route }: { route: Route }) {
+	const store = usePlanViewStore();
+	const pinned = usePlanView(hasPinned);
+	const target = usePlanView(shown);
+	useEffect(() => {
+		if (!pinned) return;
+		const unpinOnEscape = (event: KeyboardEvent) => {
+			if (event.key === "Escape") store.set(UNPINNED);
+		};
+		document.addEventListener("keydown", unpinOnEscape);
+		return () => document.removeEventListener("keydown", unpinOnEscape);
+	}, [pinned, store]);
+
+	if (target === null) return null;
+	const [kind, at] = target.split(":");
+	const index = Number(at);
+	const point =
+		kind === "stop" ? route.rest_stops[index] : route.checkpoints[index];
+	if (!point) return null;
+	const close = pinned ? () => store.set(UNPINNED) : undefined;
+
+	return (
+		<MapPopup
+			key={`${route.id}-${target}`}
+			longitude={point.lng}
+			latitude={point.lat}
+			offset={kind === "stop" ? 18 : 14}
+			closeOnClick={false}
+			className="w-60 max-w-none rounded-2xl border-0 bg-background p-3 text-sm shadow-(--shadow-float)"
+		>
+			{kind === "stop" ? (
+				<RestStopCard stop={route.rest_stops[index]} onClose={close} />
+			) : (
+				<Card onClose={close}>
+					<CheckpointHeading checkpoint={route.checkpoints[index]} />
+					<CheckpointWeather checkpoint={route.checkpoints[index]} />
+				</Card>
+			)}
+		</MapPopup>
+	);
+}
+
+function RestStopCard({
+	stop,
+	onClose,
+}: {
+	stop: RestStop;
+	onClose?: () => void;
+}) {
+	return (
+		<Card onClose={onClose}>
+			<span className="flex items-center gap-2">
+				<Icon
+					icon={stop.kind === "break" ? Coffee02Icon : BedDoubleIcon}
+					className="text-muted-foreground"
+				/>
+				<h3 className="font-semibold">{restStopName(stop.kind)}</h3>
+			</span>
+			<p className="text-muted-foreground tabular-nums">
+				Mile {formatMileCount(stop.mile)} · from{" "}
+				{formatZonedTime(stop.start_utc, stop.time_zone)} for{" "}
+				{formatDuration(stop.duration_s)}
+			</p>
+		</Card>
+	);
+}
+
+/** The card's body, with Close at its top-right once pinned. */
+function Card({
+	onClose,
+	children,
+}: {
+	onClose?: () => void;
+	children: ReactNode;
+}) {
+	return (
+		<div className="relative flex flex-col gap-2">
+			{children}
+			{onClose && (
+				<IconButton
+					label="Close"
+					size="icon-sm"
+					onClick={onClose}
+					className="absolute -top-1.5 -right-1.5 text-muted-foreground"
+				>
+					<Icon icon={Cancel01Icon} />
+				</IconButton>
+			)}
+		</div>
+	);
+}

@@ -12,7 +12,7 @@ import type { Plan, Route } from "@/api/types";
 import { useLowerSheet, useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
 import { riskColorExpression, type Theme } from "@/lib/risk";
-import { togglePin, usePlanViewStore } from "../plan-view-store";
+import { togglePin, UNPINNED, usePlanViewStore } from "../plan-view-store";
 import { checkpointLocator, riskStretchFeatures } from "../route-geometry";
 import { signalWhenDrawn } from "./drawn-signal";
 import {
@@ -81,13 +81,30 @@ export function RouteLayers({
 		source(map, SOURCES.checkpoints)?.setData(data.checkpoints);
 		if (shown.current === data) return;
 		shown.current = data;
-		store.set({ hovered: null, hoverFrom: null, pinned: null });
+		store.set({
+			hovered: null,
+			hoverFrom: null,
+			stopHovered: null,
+			...UNPINNED,
+		});
 	}, [map, isLoaded, data, store]);
 
-	// Hover and pin highlight the Checkpoint; pinning also brings it into view.
+	// Hover and pin highlight the Checkpoint; pinning a Checkpoint or a Rest
+	// Stop also brings it into view.
 	useEffect(() => {
 		if (!map || !isLoaded) return;
-		let { hovered, pinned } = store.get();
+		let { hovered, pinned, stopPinned } = store.get();
+		const bringIntoView = ({ lng, lat }: { lng: number; lat: number }) => {
+			// A phone's raised sheet leaves too little map for the popup.
+			const phone = isPhone();
+			if (phone) latest.current.lowerSheet();
+			map.easeTo({
+				center: [lng, lat],
+				zoom: Math.max(map.getZoom(), 7),
+				padding: mapPadding(map, phone ? "peek" : latest.current.sheet),
+				duration: reducedMotion() ? 0 : 700,
+			});
+		};
 		const mark = (index: number | null, key: string, on: boolean) => {
 			if (index === null || !map.getSource(SOURCES.checkpoints)) return;
 			map.setFeatureState(
@@ -108,19 +125,13 @@ export function RouteLayers({
 				mark(pinned, "pinned", false);
 				mark(next.pinned, "pinned", true);
 				pinned = next.pinned;
-				const { selected, sheet, lowerSheet } = latest.current;
-				const checkpoint = selected.checkpoints[pinned ?? -1];
-				if (checkpoint) {
-					// A phone's raised sheet leaves too little map for the popup.
-					const phone = isPhone();
-					if (phone) lowerSheet();
-					map.easeTo({
-						center: [checkpoint.lng, checkpoint.lat],
-						zoom: Math.max(map.getZoom(), 7),
-						padding: mapPadding(map, phone ? "peek" : sheet),
-						duration: reducedMotion() ? 0 : 700,
-					});
-				}
+				const checkpoint = latest.current.selected.checkpoints[pinned ?? -1];
+				if (checkpoint) bringIntoView(checkpoint);
+			}
+			if (next.stopPinned !== stopPinned) {
+				stopPinned = next.stopPinned;
+				const stop = latest.current.selected.rest_stops[stopPinned ?? -1];
+				if (stop) bringIntoView(stop);
 			}
 		});
 	}, [map, isLoaded, store]);
@@ -322,24 +333,32 @@ function attachEvents(
 		hoveredRoute = null;
 		canvas.style.cursor = "";
 	};
-	// What is drawn on top takes the click: a Checkpoint over any line, the
-	// selected Route over another where they share the road.
+	// What is drawn on top takes the click: a marker (a Rest Stop, a label)
+	// over the map, whose click reaches the map too; a Checkpoint over any
+	// line; the selected Route over another where they share the road.
 	const under = (e: MapLayerMouseEvent, layers: string[]) =>
 		map.queryRenderedFeatures(e.point, { layers }).length > 0;
-	const onRouteClick = (e: MapLayerMouseEvent) => {
+	const unlessOnMarker =
+		(handle: (e: MapLayerMouseEvent) => void) => (e: MapLayerMouseEvent) => {
+			const target = e.originalEvent?.target;
+			if (target instanceof Element && target.closest(".maplibregl-marker"))
+				return;
+			handle(e);
+		};
+	const onRouteClick = unlessOnMarker((e) => {
 		if (under(e, [LAYERS.checkpoints, LAYERS.selectedCasing])) return;
 		const id = e.features?.[0]?.properties?.id;
 		if (typeof id === "string") selectRoute(id);
-	};
+	});
 	const onSelectedMove = () => {
 		canvas.style.cursor = "pointer";
 	};
 	const onSelectedLeave = () => {
 		canvas.style.cursor = "";
 	};
-	const onSelectedClick = (e: MapLayerMouseEvent) => {
+	const onSelectedClick = unlessOnMarker((e) => {
 		if (!under(e, [LAYERS.checkpoints])) selectRoute();
-	};
+	});
 	const onCheckpointMove = (e: MapLayerMouseEvent) => {
 		const id = e.features?.[0]?.id;
 		if (typeof id !== "number") return;
@@ -350,16 +369,14 @@ function attachEvents(
 		canvas.style.cursor = "";
 		store.set({ hovered: null, hoverFrom: null });
 	};
-	const onCheckpointClick = (e: MapLayerMouseEvent) => {
+	const onCheckpointClick = unlessOnMarker((e) => {
 		const id = e.features?.[0]?.id;
 		if (typeof id === "number") togglePin(store, id);
-	};
-	const onMapClick = (e: MapLayerMouseEvent) => {
-		const hit = map.queryRenderedFeatures(e.point, {
-			layers: [LAYERS.checkpoints],
-		});
-		if (hit.length === 0) store.set({ pinned: null });
-	};
+	});
+	// A click on empty map unpins.
+	const onMapClick = unlessOnMarker((e) => {
+		if (!under(e, [LAYERS.checkpoints])) store.set(UNPINNED);
+	});
 
 	map.on("mousemove", LAYERS.otherRoutesHit, onRouteMove);
 	map.on("mouseleave", LAYERS.otherRoutesHit, onRouteLeave);

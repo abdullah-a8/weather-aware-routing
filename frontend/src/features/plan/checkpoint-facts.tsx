@@ -20,7 +20,8 @@ import { describeGoverningFactor } from "./timeline";
 
 /**
  * The headline of a Checkpoint: where, when, how risky and why. `compact`
- * leaves out the ETA, for the timeline, which shows it in its own column.
+ * leaves out the ETA, for the timeline, which shows it in its own column;
+ * otherwise (the map's card) the Mile is the card's heading.
  */
 export function CheckpointHeading({
 	checkpoint,
@@ -30,14 +31,17 @@ export function CheckpointHeading({
 	compact?: boolean;
 }) {
 	const reason = describeGoverningFactor(checkpoint);
+	// Inside the timeline's button only phrasing content is allowed.
+	const Box = compact ? "span" : "div";
+	const Mile = compact ? "span" : "h3";
 	return (
-		<span className="flex min-w-0 flex-col gap-0.5">
-			<span className="flex items-center gap-2">
-				<span className="font-semibold tabular-nums">
+		<Box className="flex min-w-0 flex-col gap-0.5">
+			<Box className="flex items-center gap-2">
+				<Mile className="font-semibold tabular-nums">
 					Mile {formatMileCount(checkpoint.mile)}
-				</span>
+				</Mile>
 				<RiskChip status={checkpoint.risk_level} />
-			</span>
+			</Box>
 			{!compact && (
 				<span className="text-muted-foreground tabular-nums">
 					ETA {formatZonedTime(checkpoint.eta_utc, checkpoint.time_zone)}
@@ -48,7 +52,7 @@ export function CheckpointHeading({
 			) : (
 				<span className="text-muted-foreground">No forecast for this ETA</span>
 			)}
-		</span>
+		</Box>
 	);
 }
 

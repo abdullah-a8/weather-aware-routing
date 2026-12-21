@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
 import { useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
-import { usePlanViewStore } from "../plan-view-store";
+import { hasPinned, usePlanViewStore } from "../plan-view-store";
 import { mapPadding, reducedMotion } from "./map-style";
 
 /**
@@ -20,8 +20,8 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 	useEffect(() => {
 		const key = `${plan.id}:${sheet}`;
 		if (!map || !isLoaded || framed.current === key) return;
-		// Pinning lowers the sheet and brings its Checkpoint into view: keep it.
-		if (framed.current !== null && store.get().pinned !== null) {
+		// Pinning lowers the sheet and brings its point into view: keep it.
+		if (framed.current !== null && hasPinned(store.get())) {
 			framed.current = key;
 			return;
 		}

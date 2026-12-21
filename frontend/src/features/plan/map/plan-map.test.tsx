@@ -191,6 +191,57 @@ describe("RouteLayers", () => {
 		);
 	});
 
+	it("unpins a pinned Rest Stop on a click on empty map, but leaves a click on a marker to the marker", () => {
+		render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+		const marker = document.createElement("div");
+		marker.className = "maplibregl-marker";
+		const glyph = marker.appendChild(document.createElement("span"));
+		act(() => store.set({ stopPinned: 0 }));
+
+		// The click on a marker reaches the map too, and whatever is under it.
+		act(() => {
+			const event = { originalEvent: { target: glyph }, features: [{ id: 3 }] };
+			map.fire("click", LAYERS.checkpoints, event);
+			map.fire("click", LAYERS.selectedCasing, event);
+			map.fire("click", undefined, event);
+		});
+		expect(store.get()).toMatchObject({ stopPinned: 0, pinned: null });
+
+		act(() =>
+			map.fire("click", undefined, { originalEvent: { target: map.canvas } }),
+		);
+		expect(store.get().stopPinned).toBeNull();
+	});
+
+	it("on a phone, lowers the raised sheet for a pinned Rest Stop and brings it into view", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		const lowerSheet = vi.fn();
+		render(
+			withStore(
+				<MapSheetContext value="open">
+					<LowerSheetContext value={lowerSheet}>
+						<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />
+					</LowerSheetContext>
+				</MapSheetContext>,
+			),
+		);
+
+		act(() => store.set({ stopPinned: 0 }));
+
+		expect(lowerSheet).toHaveBeenCalledTimes(1);
+		const [stop] = I70.rest_stops;
+		expect(map.easeTo).toHaveBeenCalledWith(
+			expect.objectContaining({ center: [stop.lng, stop.lat] }),
+		);
+	});
+
 	it("unpins a pinned Checkpoint clicked again", () => {
 		render(
 			withStore(
@@ -229,8 +280,13 @@ describe("RouteLayers", () => {
 			pinned: true,
 		});
 
+		act(() => store.set({ stopPinned: 0, stopHovered: 0 }));
 		view.rerender(layers(I80));
-		expect(store.get().pinned).toBeNull();
+		expect(store.get()).toMatchObject({
+			pinned: null,
+			stopPinned: null,
+			stopHovered: null,
+		});
 	});
 
 	it("selects an unselected Route clicked on the map", () => {

@@ -7,9 +7,10 @@ import { CorridorHeatmap } from "@/features/heatmap/corridor-heatmap";
 import { hoursWithData } from "@/features/heatmap/field";
 import { ForecastControls } from "@/features/heatmap/forecast-controls";
 import { PlaceMarker } from "@/features/trip/trip-map";
-import { CheckpointPopup } from "./checkpoint-popup";
 import { FitToRoutes } from "./fit-to-routes";
-import { RestStopMarkers, RouteLabels } from "./route-labels";
+import { PlanPopup } from "./plan-popup";
+import { RestStopMarkers } from "./rest-stop-markers";
+import { RouteLabels } from "./route-labels";
 import { RouteLayers } from "./route-layers";
 import { TruckMarker } from "./truck-marker";
 
@@ -66,7 +67,7 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 				<PlaceMarker place={plan.trip.origin} kind="origin" />
 				<PlaceMarker place={plan.trip.destination} kind="destination" />
 				<TruckMarker route={selected} departureUtc={plan.trip.departure_utc} />
-				<CheckpointPopup route={selected} />
+				<PlanPopup route={selected} />
 				<FitToRoutes plan={plan} />
 			</BaseMap>
 			<ForecastControls

@@ -1,6 +1,6 @@
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeProvider, useAppTheme } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import type { RouterContext } from "../router";
 
@@ -16,7 +16,7 @@ function RootComponent() {
 	return (
 		<ThemeProvider>
 			<Outlet />
-			<Toaster position="top-center" />
+			<ThemedToaster />
 			{Devtools && (
 				<Suspense>
 					<Devtools />
@@ -24,4 +24,9 @@ function RootComponent() {
 			)}
 		</ThemeProvider>
 	);
+}
+
+function ThemedToaster() {
+	const { theme } = useAppTheme();
+	return <Toaster theme={theme} position="top-center" />;
 }

@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -306,6 +312,19 @@ describe("TripForm", () => {
 		expect(loadWeight()).toHaveAccessibleDescription(
 			"Cargo only. Up to 50,000 lb with a 30,000 lb tare. Heavier loads raise wind risk.",
 		);
+	});
+
+	it("keeps the Load's tooltip out of the way while the driver types in it", async () => {
+		renderForm();
+		act(() => loadWeight().focus());
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(loadWeight()).toHaveFocus();
+		expect(
+			screen.queryByText(/^Cargo only/, {
+				selector: "[data-slot=tooltip-content]",
+			}),
+		).toBeNull();
 	});
 
 	it("says the Departure Time is in the Origin's local time, in a tooltip", async () => {

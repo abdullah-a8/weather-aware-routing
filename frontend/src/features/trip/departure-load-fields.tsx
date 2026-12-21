@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { type Control, useController, useWatch } from "react-hook-form";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -89,10 +89,22 @@ export function DepartureLoadFields({ control }: DepartureLoadFieldsProps) {
 	);
 }
 
-/** Shows `hint` in a tooltip while the field inside is pointed at or focused. */
+/**
+ * Shows `hint` in a tooltip while the field inside is pointed at. Not on
+ * focus: it would cover the field above while the driver types (screen
+ * readers get the hint as the field's description instead).
+ */
 function Hinted({ hint, children }: { hint: string; children: ReactNode }) {
+	const [open, setOpen] = useState(false);
 	return (
-		<Tooltip>
+		<Tooltip
+			open={open}
+			onOpenChange={(next, { reason }) => {
+				if (next && reason === "trigger-focus") return;
+				setOpen(next);
+			}}
+			disableHoverablePopup
+		>
 			<TooltipTrigger render={<div className="min-w-0" />}>
 				{children}
 			</TooltipTrigger>

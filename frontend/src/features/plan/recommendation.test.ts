@@ -281,6 +281,30 @@ describe("explainRecommendation by deciding criterion", () => {
 		);
 	});
 
+	it("Trip Time, when neither Route has a usable forecast", () => {
+		const unknown = { low_mi: 0, unknown_mi: 100, average_risk: null };
+		const why = explain(
+			[
+				route("a", "via I-70 W", 29_508, unknown),
+				route("b", "via I-80 W", 32_028, unknown),
+			],
+			"trip_time",
+			[
+				{
+					criterion: "trip_time",
+					recommended_value: 29_508,
+					other_value: 32_028,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: shortest Trip Time — weather risk could not be compared.",
+		);
+		expect(why.reasons.b).toBe(
+			"Ranked below I-70 W: 42 min slower — weather risk could not be compared.",
+		);
+	});
+
 	it("Average Risk, when the other Route has no usable forecast", () => {
 		const why = explain(
 			[

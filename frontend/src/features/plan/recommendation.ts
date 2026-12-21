@@ -50,14 +50,12 @@ export function explainRecommendation(
 	const fastest = routes.reduce((a, b) => (b.trip_s < a.trip_s ? b : a));
 	const passedOver =
 		fastest.trip_s < recommended.trip_s ? comparisons.get(fastest.id) : null;
-	const recommendedName = routeName(recommended.label);
 	const reasons: Record<string, string> = {};
 	for (const comparison of comparisons.values()) {
-		const other = byId.get(comparison.route_id);
 		reasons[comparison.route_id] = reason(
 			comparison,
-			recommendedName,
-			other ? routeName(other.label) : "this Route",
+			recommended,
+			byId.get(comparison.route_id),
 		);
 	}
 	const versusFastest =
@@ -122,7 +120,9 @@ function headline(
 		return `Average Risk ${risk(mine)} — ${name} has no usable forecast`;
 	}
 	if (criterion === "trip_time") {
-		return `same risk, ${formatDurationDifference(theirs - mine)} faster than ${name}`;
+		return noRiskToCompare(recommended, other)
+			? `shortest Trip Time — ${NOT_COMPARED}`
+			: `same risk, ${formatDurationDifference(theirs - mine)} faster than ${name}`;
 	}
 	if (criterion === "average_risk") {
 		const { high_mi, severe_mi, no_travel_mi } = recommended.summary;
@@ -141,9 +141,11 @@ function headline(
 
 function reason(
 	comparison: Comparison,
-	recommendedName: string,
-	otherName: string,
+	recommended: Route,
+	other: Route | undefined,
 ): string {
+	const recommendedName = routeName(recommended.label);
+	const otherName = other ? routeName(other.label) : "this Route";
 	const {
 		criterion,
 		recommended_value: mine,
@@ -157,7 +159,10 @@ function reason(
 		return `${lead} ${otherName} has no usable forecast, so its Average Risk is unknown.`;
 	}
 	if (criterion === "trip_time") {
-		return `${lead} same risk, ${formatDurationDifference(theirs - mine)} slower.`;
+		const slower = `${formatDurationDifference(theirs - mine)} slower`;
+		return noRiskToCompare(recommended, other)
+			? `${lead} ${slower} — ${NOT_COMPARED}.`
+			: `${lead} same risk, ${slower}.`;
 	}
 	if (criterion === "average_risk") {
 		return `${lead} Average Risk ${risk(theirs)} against ${risk(mine)}.`;
@@ -165,6 +170,16 @@ function reason(
 	const level = MILE_LEVELS[criterion];
 	const [few, more] = formatMileCountPair(mine, theirs);
 	return `${lead} ${more} ${level} miles against ${mine === 0 ? "none" : `${few} mi`}.`;
+}
+
+const NOT_COMPARED = "weather risk could not be compared";
+
+/** Neither Route has a usable forecast, so equal risk only means unknown risk. */
+function noRiskToCompare(recommended: Route, other: Route | undefined) {
+	return (
+		recommended.summary.average_risk === null &&
+		other?.summary.average_risk === null
+	);
 }
 
 function risk(value: number): string {

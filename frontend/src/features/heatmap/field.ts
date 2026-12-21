@@ -5,18 +5,25 @@ import { type HeatmapLayer, mixRGBA, type RGBA } from "./scales";
  * Turns the Corridor's coarse grid points into a smooth raster in Web
  * Mercator, ready to paint onto a canvas MapLibre draws as an image.
  *
- * Everything that depends only on geometry (which cells sit around each
- * pixel, and how much) is worked out once per Corridor; a frame is then a
- * weighted sum per pixel, cheap enough to repaint on every slider tick.
+ * Everything that depends only on geometry (which grid points sit around
+ * each pixel, and how much) is worked out once per Corridor; a frame is then
+ * a weighted sum per pixel, cheap enough to repaint on every slider tick.
  *
  * Continuous layers are interpolated bilinearly, which keeps each grid
  * point's own value (no peak is smoothed below a threshold). Just outside the
  * Corridor, "ghost" grid points take a weighted average of their neighbours,
  * so the field stays continuous as it fades out instead of showing seams
- * where a corner goes missing. Risk Levels are
- * classes, so each pixel takes the class with the most kernel weight around
- * it: an isolated No Travel point stays No Travel, with rounded edges.
- * Outside the outermost points the field fades out within about one cell.
+ * where a corner goes missing.
+ *
+ * Risk Levels are classes: a pixel takes level L where the (eased) bilinear
+ * share of its grid points at L or worse is at least half. That keeps every
+ * grid point's own level at it and for about half a cell around it (an
+ * isolated No Travel point is a round No Travel blob), rounds the boundaries,
+ * and never invents a level between two neighbours (Low beside No Travel is
+ * not drawn as a ring of Moderate to Severe).
+ *
+ * On every layer, where the grid points with no forecast (Unknown) hold at
+ * least half the weight, the pixel is painted as no data, never as weather.
  */
 export type FieldGrid = {
 	/** [west, south, east, north] of the raster. */
@@ -34,10 +41,8 @@ export type FieldGrid = {
 	 */
 	corners: Int32Array;
 	fractions: Float32Array;
-	/** Per pixel, a range into `kernelCells`/`kernelWeights` (CSR layout). */
-	kernelStart: Uint32Array;
-	kernelCells: Int32Array;
-	kernelWeights: Float32Array;
+	/** Node indices below this are grid points; the rest are ghosts. */
+	cellCount: number;
 	/** Per pixel opacity 0…1: how far inside the Corridor it is. */
 	coverage: Float32Array;
 	/** Per ghost point, a range into `ghostCells`/`ghostWeights` (CSR layout). */
@@ -52,13 +57,12 @@ type Point = Pick<CorridorCell, "lat" | "lng">;
 
 const SIGMA = 0.7; // kernel width, in cells
 const RADIUS = 2.1; // kernel cut-off, in cells
-/**
- * Risk Level votes are weighted towards the worse levels, so where the grid
- * is mixed the map errs on the side of danger and a lone No Travel point
- * among Low ones still shows as No Travel.
- */
-const DANGER_BIAS = [1, 1.35, 1.7, 2.05, 2.4];
 const MAX_PX_PER_DEG = 32;
+/**
+ * Half-width of the colour blend across a class boundary, as a share of
+ * weight (about a tenth of a cell): smooth edges without moving them.
+ */
+const EDGE = 0.1;
 
 export function buildFieldGrid(
 	cells: readonly Point[],
@@ -126,9 +130,6 @@ export function buildFieldGrid(
 	const corners = new Int32Array(pixels * 4);
 	const fractions = new Float32Array(pixels * 2);
 	const coverage = new Float32Array(pixels);
-	const kernelStart = new Uint32Array(pixels + 1);
-	const kernelCells: number[] = [];
-	const kernelWeights: number[] = [];
 
 	for (let y = 0; y < height; y += 1) {
 		const gi = (rowLatitude(y) - lat0) / step;
@@ -144,7 +145,6 @@ export function buildFieldGrid(
 			fractions[p * 2] = gi - i0;
 			fractions[p * 2 + 1] = gj - j0;
 
-			kernelStart[p] = kernelCells.length;
 			let total = 0;
 			for (
 				let i = Math.ceil(gi - RADIUS);
@@ -159,16 +159,12 @@ export function buildFieldGrid(
 					const c = cellAt(i, j);
 					const d2 = (gi - i) ** 2 + (gj - j) ** 2;
 					if (c < 0 || d2 > RADIUS * RADIUS) continue;
-					const w = Math.exp(-d2 / (2 * SIGMA * SIGMA));
-					kernelCells.push(c);
-					kernelWeights.push(w);
-					total += w;
+					total += Math.exp(-d2 / (2 * SIGMA * SIGMA));
 				}
 			}
 			coverage[p] = smoothstep(0.3, 0.75, total / fullWeight);
 		}
 	}
-	kernelStart[pixels] = kernelCells.length;
 
 	const grid: FieldGrid = {
 		bounds: [west, south, east, north],
@@ -202,9 +198,7 @@ export function buildFieldGrid(
 		},
 		corners,
 		fractions,
-		kernelStart,
-		kernelCells: Int32Array.from(kernelCells),
-		kernelWeights: Float32Array.from(kernelWeights),
+		cellCount: cells.length,
 		coverage,
 		ghostStart: Uint32Array.from(ghostStart),
 		ghostCells: Int32Array.from(ghostCells),
@@ -253,11 +247,12 @@ export function renderField(
 	grid: FieldGrid,
 	values: Float32Array,
 	palette: (value: number) => RGBA,
+	noData: RGBA,
 	out: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(
 		grid.width * grid.height * 4,
 	),
 ): Uint8ClampedArray<ArrayBuffer> {
-	const { corners, fractions, coverage } = grid;
+	const { corners, fractions, coverage, cellCount } = grid;
 	const pixels = grid.width * grid.height;
 	const nodes = withGhosts(grid, values);
 	// The hot loop: inlined bilinear over the corners that have a value.
@@ -270,68 +265,82 @@ export function renderField(
 		const fj = fractions[p * 2 + 1];
 		let sum = 0;
 		let weight = 0;
+		let present = 0; // grid points (not ghosts) around the pixel
+		let known = 0; // …of which have a forecast
 		for (let k = 0; k < 4; k += 1) {
 			const cell = corners[p * 4 + k];
 			if (cell < 0) continue;
-			const v = nodes[cell];
-			if (Number.isNaN(v)) continue; // Unknown
 			const w = (k < 2 ? 1 - fi : fi) * (k % 2 === 0 ? 1 - fj : fj);
+			const v = nodes[cell];
+			if (cell < cellCount) present += w;
+			if (Number.isNaN(v)) continue; // Unknown
+			if (cell < cellCount) known += w;
 			sum += v * w;
 			weight += w;
 		}
-		paint(
-			out,
-			p,
-			weight === 0 ? Number.NaN : sum / weight,
-			coverage[p],
-			palette,
-		);
+		const share = present > 0 ? known / present : 1;
+		if (weight === 0 || share < 0.5) {
+			paintColour(out, p, noData, present > 0 ? coverage[p] : 0);
+			continue;
+		}
+		const colour = palette(sum / weight);
+		paintColour(out, p, towardsNoData(colour, noData, share), coverage[p]);
 	}
 	return out;
 }
 
-/** Paints Risk Levels (0…4, blended between hours) as smooth-edged classes. */
+/** Paints Risk Levels (0…4) as smooth-edged classes; see the module notes. */
 export function renderLevels(
 	grid: FieldGrid,
 	levels: Float32Array,
 	palette: (value: number) => RGBA,
+	noData: RGBA,
 	out: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(
 		grid.width * grid.height * 4,
 	),
 ): Uint8ClampedArray<ArrayBuffer> {
-	const { kernelStart, kernelCells, kernelWeights, coverage } = grid;
-	const votes = new Float32Array(5);
+	const { corners, fractions, coverage, cellCount } = grid;
+	const colours = [0, 1, 2, 3, 4].map((level) => palette(level));
+	// atLeast[L]: weight of the known grid points at level L or worse.
+	const atLeast = new Float32Array(6);
 	for (let p = 0; p < grid.width * grid.height; p += 1) {
-		votes.fill(0);
-		let any = false;
-		for (let k = kernelStart[p]; k < kernelStart[p + 1]; k += 1) {
-			const level = levels[kernelCells[k]];
-			if (Number.isNaN(level)) continue;
-			const low = Math.floor(level);
-			const t = level - low;
-			votes[low] += kernelWeights[k] * (1 - t);
-			if (t > 0) votes[low + 1] += kernelWeights[k] * t;
-			any = true;
-		}
-		for (let c = 0; c < 5; c += 1) votes[c] *= DANGER_BIAS[c];
-		let best = 0;
-		for (let c = 1; c < 5; c += 1) if (votes[c] > votes[best]) best = c;
-		if (!any) {
-			paint(out, p, Number.NaN, coverage[p], palette);
+		if (coverage[p] === 0) {
+			out[p * 4 + 3] = 0;
 			continue;
 		}
-		// Near a boundary, blend towards the runner-up class: smooth edges.
-		let second = best === 0 ? 1 : 0;
-		for (let c = 0; c < 5; c += 1)
-			if (c !== best && votes[c] > votes[second]) second = c;
-		const ratio = votes[best] > 0 ? votes[second] / votes[best] : 0;
-		const t = ratio > 0.75 ? ((ratio - 0.75) / 0.25) * 0.5 : 0;
-		paintColour(
-			out,
-			p,
-			t === 0 ? palette(best) : mixRGBA(palette(best), palette(second), t),
-			coverage[p],
-		);
+		// Eased fractions round an isolated point's blob to a disc.
+		const fi = ease(fractions[p * 2]);
+		const fj = ease(fractions[p * 2 + 1]);
+		atLeast.fill(0);
+		let present = 0;
+		for (let k = 0; k < 4; k += 1) {
+			const cell = corners[p * 4 + k];
+			if (cell < 0 || cell >= cellCount) continue;
+			const w = (k < 2 ? 1 - fi : fi) * (k % 2 === 0 ? 1 - fj : fj);
+			present += w;
+			const level = levels[cell];
+			if (Number.isNaN(level)) continue;
+			// A level blended between hours counts partly towards the next.
+			for (let l = 0; l <= 4; l += 1)
+				atLeast[l] += w * clamp(level - l + 1, 0, 1);
+		}
+		const known = atLeast[0];
+		const share = present > 0 ? known / present : 0;
+		if (share < 0.5) {
+			paintColour(out, p, noData, present > 0 ? coverage[p] : 0);
+			continue;
+		}
+		let level = 0;
+		while (level < 4 && atLeast[level + 1] >= known / 2) level += 1;
+		// Near a boundary, blend halfway towards the class across it.
+		const above = level < 4 ? 0.5 - atLeast[level + 1] / known : 1;
+		const below = level > 0 ? atLeast[level] / known - 0.5 : 1;
+		let colour = colours[level];
+		if (above < EDGE)
+			colour = mixRGBA(colour, colours[level + 1], edgeBlend(above));
+		else if (below < EDGE)
+			colour = mixRGBA(colour, colours[level - 1], edgeBlend(below));
+		paintColour(out, p, towardsNoData(colour, noData, share), coverage[p]);
 	}
 	return out;
 }
@@ -341,26 +350,27 @@ export function renderLayer(
 	layer: HeatmapLayer,
 	values: Float32Array,
 	palette: (value: number) => RGBA,
+	noData: RGBA,
 	out?: Uint8ClampedArray<ArrayBuffer>,
 ): Uint8ClampedArray<ArrayBuffer> {
 	return layer === "risk"
-		? renderLevels(grid, values, palette, out)
-		: renderField(grid, values, palette, out);
+		? renderLevels(grid, values, palette, noData, out)
+		: renderField(grid, values, palette, noData, out);
 }
 
-function paint(
-	out: Uint8ClampedArray,
-	p: number,
-	value: number,
-	coverage: number,
-	palette: (value: number) => RGBA,
-) {
-	const o = p * 4;
-	if (Number.isNaN(value) || coverage === 0) {
-		out[o + 3] = 0;
-		return;
-	}
-	paintColour(out, p, palette(value), coverage);
+/** How far to blend towards the far side of a boundary `margin` away. */
+function edgeBlend(margin: number): number {
+	return 0.5 * (1 - margin / EDGE);
+}
+
+/** Near the edge of no data (a known `share` just over half), blend towards it. */
+function towardsNoData(colour: RGBA, noData: RGBA, share: number): RGBA {
+	const margin = share - 0.5;
+	return margin < EDGE ? mixRGBA(colour, noData, edgeBlend(margin)) : colour;
+}
+
+function ease(t: number): number {
+	return t * t * (3 - 2 * t);
 }
 
 function paintColour(

@@ -1,7 +1,7 @@
 import type { CorridorCell } from "@/api/types";
 import type { Theme } from "@/lib/risk";
 import { cellValuesAt, type FieldGrid, renderLayer } from "./field";
-import { bandPalette, type HeatmapLayer } from "./scales";
+import { bandPalette, type HeatmapLayer, noDataColour } from "./scales";
 
 type Pixels = Uint8ClampedArray<ArrayBuffer>;
 
@@ -44,6 +44,7 @@ export function createFrameCache(
 				layer,
 				values,
 				bandPalette(layer, theme),
+				noDataColour(theme),
 				new Uint8ClampedArray(size),
 			);
 			layerFrames[hour] = pixels;

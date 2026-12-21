@@ -3,9 +3,14 @@ import { ChevronDownIcon } from "lucide-react";
 import { useAppTheme } from "@/components/theme-provider";
 import { usePlanView } from "@/features/plan/plan-view-store";
 import { RiskDot } from "@/features/plan/risk-chip";
-import { RISK_STATUSES, riskLabel } from "@/lib/risk";
+import { RISK_STATUSES, riskColor, riskLabel } from "@/lib/risk";
 import { cn } from "@/lib/utils";
-import { bandColours, HEATMAP_SCALES, type HeatmapLayer } from "./scales";
+import {
+	bandColours,
+	HEATMAP_SCALES,
+	type HeatmapLayer,
+	NO_DATA_ALPHA,
+} from "./scales";
 
 /**
  * What the colours mean: the Risk Level scale of the selected Route and its
@@ -94,6 +99,17 @@ function HeatmapScale({ layer }: { layer: HeatmapLayer }) {
 						</span>
 					))
 				)}
+			</div>
+			<div className="mt-1 flex items-center gap-1.5 text-muted-foreground">
+				<span
+					aria-hidden="true"
+					className="h-2.5 w-4 rounded-sm"
+					style={{
+						backgroundColor: riskColor("unknown", theme),
+						opacity: NO_DATA_ALPHA + 0.25,
+					}}
+				/>
+				No data
 			</div>
 		</section>
 	);

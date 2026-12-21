@@ -6,7 +6,7 @@ import {
 	renderField,
 	renderLevels,
 } from "./field";
-import { bandPalette } from "./scales";
+import { bandPalette, noDataColour } from "./scales";
 
 function cell(lat: number, lng: number, wind: (number | null)[]): CorridorCell {
 	return {
@@ -100,6 +100,7 @@ describe("renderField", () => {
 			grid,
 			cellValuesAt(cells, "wind", 0),
 			bandPalette("wind", theme),
+			noDataColour(theme),
 		);
 		expect(pixelAt(grid, pixels, -105, 40)).toEqual([
 			...bandPalette("wind", theme)(50),
@@ -113,6 +114,7 @@ describe("renderField", () => {
 			grid,
 			cellValuesAt(cells, "wind", 0),
 			bandPalette("wind", theme),
+			noDataColour(theme),
 		);
 		const [, , , alpha] = pixelAt(grid, pixels, grid.bounds[0] + 0.01, 40);
 		expect(alpha).toBe(0);
@@ -135,15 +137,23 @@ describe("renderField", () => {
 		expect(middle).toBeLessThan(50);
 	});
 
-	it("leaves Unknown cells out, and paints nothing where all are Unknown", () => {
-		const cells = block([null]);
+	it("paints Unknown cells as no data, never in a wind colour", () => {
+		const cells = block([30]).map((c) =>
+			c.lat === 40 && c.lng === -105 ? { ...c, wind_mph: [null] } : c,
+		);
 		const grid = buildFieldGrid(cells, 0.5);
 		const pixels = renderField(
 			grid,
 			cellValuesAt(cells, "wind", 0),
 			bandPalette("wind", theme),
+			noDataColour(theme),
 		);
-		expect(pixelAt(grid, pixels, -105, 40)[3]).toBe(0);
+		// The Unknown grey of the dark theme, #5c5e60, at 40%.
+		expect(pixelAt(grid, pixels, -105, 40)).toEqual([92, 94, 96, 102]);
+		expect(pixelAt(grid, pixels, -104.9, 40.1)).toEqual([92, 94, 96, 102]);
+		expect(pixelAt(grid, pixels, -104.5, 40)).toEqual([
+			...bandPalette("wind", theme)(30),
+		]);
 	});
 
 	it("keeps an isolated No Travel point visible among Low ones", () => {
@@ -152,17 +162,88 @@ describe("renderField", () => {
 		);
 		const grid = buildFieldGrid(cells, 0.5);
 		const palette = bandPalette("risk", theme);
-		const pixels = renderLevels(grid, cellValuesAt(cells, "risk", 0), palette);
-		const nearestLevel = (rgba: number[]) =>
-			[0, 1, 2, 3, 4].reduce((best, level) =>
-				distance(rgba, palette(level)) < distance(rgba, palette(best))
-					? level
-					: best,
-			);
+		const pixels = renderLevels(
+			grid,
+			cellValuesAt(cells, "risk", 0),
+			palette,
+			noDataColour(theme),
+		);
 		expect(nearestLevel(pixelAt(grid, pixels, -105, 40))).toBe(4);
 		expect(pixelAt(grid, pixels, -104, 40)).toEqual([...palette(0)]);
 	});
 });
+
+describe("renderLevels", () => {
+	const theme = "dark";
+	const palette = bandPalette("risk", theme);
+
+	/** A 5 × 5 block at `around`, with `centre` at (40, -105). */
+	function levelsAround(around: number, centre: number | null) {
+		const cells = block([0]).map((c) => ({
+			...c,
+			level: [c.lat === 40 && c.lng === -105 ? centre : around],
+		}));
+		const grid = buildFieldGrid(cells, 0.5);
+		const pixels = renderLevels(
+			grid,
+			cellValuesAt(cells, "risk", 0),
+			palette,
+			noDataColour(theme),
+		);
+		return (lng: number, lat: number) => pixelAt(grid, pixels, lng, lat);
+	}
+
+	/** Around the centre, a fifth of a cell out (0.1°), in eight directions. */
+	const footprint = [
+		[0.1, 0],
+		[-0.1, 0],
+		[0, 0.1],
+		[0, -0.1],
+		[0.07, 0.07],
+		[-0.07, 0.07],
+		[0.07, -0.07],
+		[-0.07, -0.07],
+	];
+
+	it("keeps a No Travel point among Severe ones No Travel, at it and around it", () => {
+		const at = levelsAround(3, 4);
+		// No Travel, dark theme: #b334ad at 46%.
+		expect(at(-105, 40)).toEqual([179, 52, 173, 117]);
+		for (const [dx, dy] of footprint)
+			expect(at(-105 + dx, 40 + dy)).toEqual([179, 52, 173, 117]);
+		expect(at(-104.5, 40)).toEqual([...palette(3)]);
+	});
+
+	it("keeps a Low point among No Travel ones Low", () => {
+		const at = levelsAround(4, 0);
+		for (const [dx, dy] of [[0, 0], ...footprint])
+			expect(at(-105 + dx, 40 + dy)).toEqual([...palette(0)]);
+	});
+
+	it("paints an Unknown point among Low ones as no data, not Low", () => {
+		const at = levelsAround(0, null);
+		// The Unknown grey of the dark theme, #5c5e60, at 40%.
+		for (const [dx, dy] of [[0, 0], ...footprint])
+			expect(at(-105 + dx, 40 + dy)).toEqual([92, 94, 96, 102]);
+		expect(at(-104.5, 40)).toEqual([...palette(0)]);
+	});
+
+	it("does not invent levels between Low and No Travel", () => {
+		const at = levelsAround(0, 4);
+		for (let dx = 0; dx <= 0.5; dx += 0.02) {
+			expect([0, 4]).toContain(nearestLevel(at(-105 + dx, 40)));
+		}
+	});
+});
+
+function nearestLevel(rgba: number[]): number {
+	const palette = bandPalette("risk", "dark");
+	return [0, 1, 2, 3, 4].reduce((best, level) =>
+		distance(rgba, palette(level)) < distance(rgba, palette(best))
+			? level
+			: best,
+	);
+}
 
 function distance(a: readonly number[], b: readonly number[]): number {
 	return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

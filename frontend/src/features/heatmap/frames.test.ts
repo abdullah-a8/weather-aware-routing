@@ -3,7 +3,7 @@ import type { Corridor, CorridorCell } from "@/api/types";
 import wyoming from "@/test/fixtures/wyoming-high-wind.corridor.json";
 import { buildFieldGrid, cellValuesAt, renderLayer } from "./field";
 import { blendFrames, createFrameCache } from "./frames";
-import { bandPalette } from "./scales";
+import { bandPalette, noDataColour } from "./scales";
 
 const corridor = wyoming as unknown as Corridor;
 const grid = buildFieldGrid(corridor.cells, corridor.step_deg);
@@ -15,6 +15,7 @@ function rendered(layer: "risk" | "wind", hour: number) {
 		layer,
 		cellValuesAt(corridor.cells, layer, hour),
 		bandPalette(layer, "dark"),
+		noDataColour("dark"),
 	);
 }
 

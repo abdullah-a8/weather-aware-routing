@@ -217,6 +217,15 @@ describe("Plan view", () => {
 		).toBeInTheDocument();
 	});
 
+	it("keys the heatmap's grey as no data", async () => {
+		renderPlan(`/plan/${WYOMING.id}`);
+
+		const scale = await screen.findByRole("region", {
+			name: "Heatmap: Risk for this load",
+		});
+		expect(within(scale).getByText("No data")).toBeInTheDocument();
+	});
+
 	it("has no forecast warning when every Checkpoint has a forecast", async () => {
 		renderPlan(`/plan/${WYOMING.id}`);
 

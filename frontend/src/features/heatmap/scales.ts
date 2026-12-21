@@ -148,6 +148,18 @@ export function bandPalette(
 	};
 }
 
+/** Opacity of the no-data grey on the heatmap. */
+export const NO_DATA_ALPHA = 0.4;
+
+/**
+ * Where the Corridor has no forecast (Unknown): the Unknown grey of the Risk
+ * Level scale, on every layer, so no data never reads as a weather colour.
+ */
+export function noDataColour(theme: Theme): RGBA {
+	const [r, g, b] = hexToRgb(riskColor("unknown", theme));
+	return [r, g, b, Math.round(NO_DATA_ALPHA * 255)];
+}
+
 /** `a` blended `t` of the way towards `b`. */
 export function mixRGBA(a: RGBA, b: RGBA, t: number): RGBA {
 	return [

@@ -155,7 +155,7 @@ export function bandPalette(
 }
 
 /** Opacity of the no-data grey on the heatmap. */
-export const NO_DATA_ALPHA = 0.4;
+const NO_DATA_ALPHA = 0.4;
 
 /**
  * Where the Corridor has no forecast (Unknown): the Unknown grey of the Risk

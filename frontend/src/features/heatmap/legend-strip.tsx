@@ -6,56 +6,99 @@ import {
 } from "@/components/ui/tooltip";
 import { RISK_STATUSES, riskCssVar, riskLabel } from "@/lib/risk";
 import { cn } from "@/lib/utils";
-import {
-	bandColours,
-	HEATMAP_SCALES,
-	type HeatmapLayer,
-	NO_DATA_ALPHA,
-} from "./scales";
+import { bandColours, HEATMAP_SCALES, type HeatmapLayer } from "./scales";
 
 /**
  * What the colours on the map mean, as a slim strip at the end of the
  * forecast bar: on Risk, the Risk Levels of the heatmap, the selected Route
  * and its Checkpoints (one palette); on a Risk Factor, its banded scale with
- * the spec thresholds and unit. Each swatch names itself in a tooltip.
+ * the spec thresholds and unit. Each swatch names itself in a tooltip; no
+ * data is a hollow ring on every layer. It keeps one width on every layer,
+ * and while Off, so the layer choice beside it never moves.
  */
 export function LegendStrip({ layer }: { layer: HeatmapLayer | "off" }) {
-	if (layer === "off") return null;
+	const room =
+		"flex h-10 w-52 shrink-0 items-center justify-end gap-1.5 @max-[24rem]:w-auto";
+	if (layer === "off")
+		return <div data-legend-strip aria-hidden="true" className={room} />;
 	const scale = HEATMAP_SCALES[layer];
 	return (
 		<section
+			data-legend-strip
 			aria-label={`Heatmap: ${scale.label}`}
-			className="flex h-10 shrink-0 items-center gap-2"
+			className={room}
 		>
 			{layer === "risk" ? <RiskSwatches /> : <BandedScale layer={layer} />}
 		</section>
 	);
 }
 
-/** The Risk Levels, Low…No Travel, then Unknown as a hollow grey. */
+/** A tiny muted word at one end of the scale, for the eye only; none on a phone's narrow bar. */
+function EndLabel({ children }: { children: string }) {
+	return (
+		<span
+			aria-hidden="true"
+			className="text-[0.6875rem] leading-none whitespace-nowrap text-muted-foreground @max-[24rem]:hidden"
+		>
+			{children}
+		</span>
+	);
+}
+
+/**
+ * The Risk Levels, Low…No Travel between those two words, then past a
+ * hairline Unknown as a hollow grey ring.
+ */
 function RiskSwatches() {
 	const roving = useRoving(RISK_STATUSES.length);
 	return (
-		<ul
-			aria-label="Risk Level"
-			onKeyDown={roving.onKeyDown}
-			className="flex items-center gap-0.5"
-		>
-			{RISK_STATUSES.map((status, i) => (
-				<li key={status} className={cn(status === "unknown" && "ml-1")}>
-					<Swatch name={riskLabel(status)} {...roving.item(i)}>
-						<span
-							className="block h-2.5 w-5 rounded-full @max-[24rem]:w-3.5"
-							style={
-								status === "unknown"
-									? { boxShadow: `inset 0 0 0 2px ${riskCssVar(status)}` }
-									: { backgroundColor: riskCssVar(status) }
-							}
-						/>
-					</Swatch>
-				</li>
-			))}
-		</ul>
+		<>
+			<EndLabel>Low</EndLabel>
+			<ul
+				aria-label="Risk Level"
+				onKeyDown={roving.onKeyDown}
+				className="flex items-center gap-0.5"
+			>
+				{RISK_STATUSES.map((status, i) => (
+					<li
+						key={status}
+						className={cn(
+							"flex items-center",
+							status === "no_travel" && "gap-1.5",
+							status === "unknown" && "ml-1 gap-1.5",
+						)}
+					>
+						{status === "unknown" && <Hairline />}
+						<Swatch name={riskLabel(status)} {...roving.item(i)}>
+							{status === "unknown" ? (
+								<NoDataRing />
+							) : (
+								<span
+									className="block h-2.5 w-4 rounded-full @max-[24rem]:w-3"
+									style={{ backgroundColor: riskCssVar(status) }}
+								/>
+							)}
+						</Swatch>
+						{status === "no_travel" && <EndLabel>No Travel</EndLabel>}
+					</li>
+				))}
+			</ul>
+		</>
+	);
+}
+
+/** Sets no data apart from the scale. */
+function Hairline() {
+	return <span aria-hidden="true" className="h-3 w-px shrink-0 bg-border" />;
+}
+
+/** No forecast here: the same hollow grey ring on every layer. */
+function NoDataRing() {
+	return (
+		<span
+			className="block h-2.5 w-4 rounded-full"
+			style={{ boxShadow: `inset 0 0 0 2px ${riskCssVar("unknown")}` }}
+		/>
 	);
 }
 
@@ -96,14 +139,9 @@ function BandedScale({ layer }: { layer: Exclude<HeatmapLayer, "risk"> }) {
 				</div>
 			</div>
 			<span className="text-xs text-muted-foreground">{scale.unit}</span>
+			<Hairline />
 			<Swatch name="No data" tabIndex={0}>
-				<span
-					className="block h-2.5 w-4 rounded-full"
-					style={{
-						backgroundColor: riskCssVar("unknown"),
-						opacity: NO_DATA_ALPHA + 0.25,
-					}}
-				/>
+				<NoDataRing />
 			</Swatch>
 		</>
 	);

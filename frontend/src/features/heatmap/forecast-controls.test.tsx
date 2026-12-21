@@ -195,6 +195,15 @@ describe("the colour strip beside the layer choice", () => {
 		).toBeVisible();
 	});
 
+	it("on Risk, names its two ends, Low and No Travel, beside the swatches", () => {
+		renderLayer("risk");
+
+		const strip = screen.getByRole("region", {
+			name: "Heatmap: Risk for this load",
+		});
+		expect(strip).toHaveTextContent(/^Low\s*No Travel$/);
+	});
+
 	it("takes one Tab stop and moves between the levels by arrow key, naming each", async () => {
 		renderLayer("risk");
 		const levels = screen.getByRole("list", { name: "Risk Level" });
@@ -232,12 +241,15 @@ describe("the colour strip beside the layer choice", () => {
 		expect(within(strip).getByRole("img", { name: "No data" })).toBeVisible();
 	});
 
-	it("is gone while the heatmap is Off", () => {
+	it("is gone while the heatmap is Off, its room kept so the layer choice stays put", () => {
 		renderLayer("off");
 
 		expect(
 			screen.queryByRole("region", { name: /^Heatmap:/ }),
 		).not.toBeInTheDocument();
+		const room = document.querySelector("[data-legend-strip]");
+		expect(room).toHaveAttribute("aria-hidden", "true");
+		expect(room).toBeEmptyDOMElement();
 	});
 });
 

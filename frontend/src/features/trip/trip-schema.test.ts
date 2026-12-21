@@ -108,7 +108,7 @@ describe("Trip validation", () => {
 		});
 	});
 
-	describe("Gross Weight cap", () => {
+	describe("Gross Weight limit", () => {
 		it("allows exactly 80,000 lb", () => {
 			expect(
 				errors(trip({ load_weight_lb: 45_000, tare_weight_lb: 35_000 })),
@@ -120,7 +120,7 @@ describe("Trip validation", () => {
 				errors(trip({ load_weight_lb: 45_001, tare_weight_lb: 35_000 })),
 			).toEqual({
 				load_weight_lb:
-					"Gross Weight would be 80,001 lb. Load + Tare must be 80,000 lb or less.",
+					"Load + Tare is 80,001 lb; the limit is 80,000 lb. Lower the Load Weight or the Tare Weight under Advanced.",
 			});
 		});
 	});

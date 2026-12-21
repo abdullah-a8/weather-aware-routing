@@ -96,7 +96,7 @@ describe("TripForm", () => {
 		expect(loadWeight()).toHaveValue("42,000");
 	});
 
-	it("refuses a Gross Weight over 80,000 lb", async () => {
+	it("refuses a Gross Weight over 80,000 lb, naming the hidden Tare Weight", async () => {
 		const { user, onSubmit } = renderForm();
 
 		await user.click(sampleTrip(/Denver/));
@@ -106,10 +106,33 @@ describe("TripForm", () => {
 
 		expect(
 			await screen.findByText(
-				"Gross Weight would be 85,000 lb. Load + Tare must be 80,000 lb or less.",
+				"Load + Tare is 85,000 lb; the limit is 80,000 lb. Lower the Load Weight or the Tare Weight under Advanced.",
 			),
 		).toBeInTheDocument();
 		expect(onSubmit).not.toHaveBeenCalled();
+		expect(loadWeight()).toHaveFocus();
+		expect(screen.getByRole("textbox", { name: "Tare Weight" })).toBeVisible();
+	});
+
+	it("tells how heavy the Load Weight may be with the Tare Weight set", async () => {
+		const { user } = renderForm();
+
+		expect(loadWeight()).toHaveAccessibleDescription(
+			expect.stringContaining(
+				"Up to 45,000 lb with the 35,000 lb Tare Weight.",
+			),
+		);
+
+		await user.click(screen.getByRole("button", { name: /Advanced/ }));
+		const tare = screen.getByRole("textbox", { name: "Tare Weight" });
+		await user.clear(tare);
+		await user.type(tare, "30000");
+
+		expect(loadWeight()).toHaveAccessibleDescription(
+			expect.stringContaining(
+				"Up to 50,000 lb with the 30,000 lb Tare Weight.",
+			),
+		);
 	});
 
 	it("refuses a Departure Time more than an hour ago", async () => {

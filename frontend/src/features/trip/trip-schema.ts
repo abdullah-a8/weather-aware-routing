@@ -117,7 +117,7 @@ export function createTripSchema(now: () => Date = () => new Date()) {
 				ctx.addIssue({
 					code: "custom",
 					path: ["load_weight_lb"],
-					message: `Gross Weight would be ${formatPounds(gross)} lb. Load + Tare must be ${formatPounds(MAX_GROSS_LB)} lb or less.`,
+					message: `Load + Tare is ${formatPounds(gross)} lb; the limit is ${formatPounds(MAX_GROSS_LB)} lb. Lower the Load Weight or the Tare Weight under Advanced.`,
 				});
 			}
 			if (

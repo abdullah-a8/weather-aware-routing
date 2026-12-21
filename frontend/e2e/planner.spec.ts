@@ -50,8 +50,12 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page }) => {
 
 	await expect(load).toHaveAttribute("aria-invalid", "true");
 	await expect(load).toHaveAccessibleDescription(
-		/Gross Weight would be 85,000 lb\. Load \+ Tare must be 80,000 lb or less\./,
+		/Load \+ Tare is 85,000 lb; the limit is 80,000 lb\. Lower the Load Weight or the Tare Weight under Advanced\./,
 	);
+	await expect(load).toBeFocused();
+	await expect(
+		page.getByRole("textbox", { name: "Tare Weight" }),
+	).toBeVisible();
 	await expect(page).toHaveURL(/\/$/);
 });
 

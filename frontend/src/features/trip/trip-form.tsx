@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { formatPounds } from "@/lib/format";
 import { AdvancedFields } from "./advanced-fields";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 import { PlacePicker } from "./place-picker";
@@ -25,6 +26,7 @@ import {
 	createTripSchema,
 	defaultTripValues,
 	departureWindow,
+	MAX_GROSS_LB,
 	SAMPLING_INTERVALS,
 	type TripFieldName,
 	type TripFormValues,
@@ -120,7 +122,11 @@ export function TripForm({
 	const submit = form.handleSubmit(
 		(trip) => onSubmit(toCreatePlanRequest(trip)),
 		(errors) => {
-			if (errors.tare_weight_lb) setAdvancedOpen(true);
+			// A Gross Weight over the limit is reported on the Load Weight, but the
+			// Tare Weight behind it lives under Advanced: show it too.
+			const [load, tare] = getValues(["load_weight_lb", "tare_weight_lb"]);
+			const overGross = (load ?? 0) + (tare ?? 0) > MAX_GROSS_LB;
+			if (errors.tare_weight_lb || overGross) setAdvancedOpen(true);
 		},
 	);
 
@@ -161,32 +167,7 @@ export function TripForm({
 
 				<DepartureField control={control} />
 
-				<Controller
-					control={control}
-					name="load_weight_lb"
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
-							<FieldLabel htmlFor="load_weight_lb">Load Weight</FieldLabel>
-							<WeightInput
-								id="load_weight_lb"
-								ref={field.ref}
-								value={field.value}
-								onChange={field.onChange}
-								onBlur={field.onBlur}
-								placeholder="e.g. 42,000"
-								aria-invalid={fieldState.invalid || undefined}
-								aria-describedby="load_weight_lb-help load_weight_lb-error"
-							/>
-							<FieldDescription id="load_weight_lb-help">
-								The cargo alone. Heavier loads raise the wind Risk Level.
-							</FieldDescription>
-							<FieldError
-								id="load_weight_lb-error"
-								errors={[fieldState.error]}
-							/>
-						</Field>
-					)}
-				/>
+				<LoadWeightField control={control} />
 
 				<Controller
 					control={control}
@@ -275,6 +256,39 @@ function PlaceField({ control, name, label, glyph }: PlaceFieldProps) {
 						aria-describedby={`${name}-error`}
 					/>
 					<FieldError id={`${name}-error`} errors={[fieldState.error]} />
+				</Field>
+			)}
+		/>
+	);
+}
+
+function LoadWeightField({ control }: { control: TripControl }) {
+	const tare = useWatch({ control, name: "tare_weight_lb" });
+	const allowance =
+		tare !== null && tare < MAX_GROSS_LB
+			? ` Up to ${formatPounds(MAX_GROSS_LB - tare)} lb with the ${formatPounds(tare)} lb Tare Weight.`
+			: "";
+	return (
+		<Controller
+			control={control}
+			name="load_weight_lb"
+			render={({ field, fieldState }) => (
+				<Field data-invalid={fieldState.invalid || undefined}>
+					<FieldLabel htmlFor="load_weight_lb">Load Weight</FieldLabel>
+					<WeightInput
+						id="load_weight_lb"
+						ref={field.ref}
+						value={field.value}
+						onChange={field.onChange}
+						onBlur={field.onBlur}
+						placeholder="e.g. 42,000"
+						aria-invalid={fieldState.invalid || undefined}
+						aria-describedby="load_weight_lb-help load_weight_lb-error"
+					/>
+					<FieldDescription id="load_weight_lb-help">
+						The cargo alone.{allowance} Heavier loads raise the wind Risk Level.
+					</FieldDescription>
+					<FieldError id="load_weight_lb-error" errors={[fieldState.error]} />
 				</Field>
 			)}
 		/>

@@ -30,4 +30,11 @@ describe("PlanProgress", () => {
 		act(() => vi.advanceTimersByTime(4000));
 		expect(status).toHaveTextContent("Scoring risk");
 	});
+
+	it("shows only the current stage, not the list of them", () => {
+		render(<PlanProgress />);
+
+		expect(screen.getByRole("status")).toHaveTextContent(/^Finding routes…$/);
+		expect(screen.queryByText("Scoring risk")).toBeNull();
+	});
 });

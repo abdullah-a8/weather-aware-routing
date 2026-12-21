@@ -32,7 +32,7 @@ type TripFormProps = {
 	/** A plan request is in flight: inputs stay readable but can't be changed. */
 	pending?: boolean;
 	onPlacesChange?: (origin: Place | null, destination: Place | null) => void;
-	/** Rendered between the fields and the submit button (progress, errors). */
+	/** Shown in place of the submit button while set (the Plan's progress). */
 	status?: ReactNode;
 	/** An error the API reported against one field. */
 	fieldError?: { field: TripFieldName; message: string } | null;
@@ -181,20 +181,19 @@ export function TripForm({
 			</fieldset>
 
 			{/* Sticky so the primary action never scrolls out of reach. */}
-			<div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur-sm md:-mx-5 md:px-5">
-				{status}
-				<Button
-					type="submit"
-					size="lg"
-					disabled={pending}
-					// Keep focus in the field: leaving it would show its error first,
-					// moving this button out from under the pointer before the click.
-					onMouseDown={(event) => event.preventDefault()}
-					// A guide sign: green plate, inset white border.
-					className="relative h-11 text-[0.9375rem] font-semibold tracking-wide after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[calc(var(--radius)-2px)] after:border after:border-primary-foreground/75"
-				>
-					Plan routes
-				</Button>
+			<div className="sticky bottom-0 z-10 -mx-4 -mb-4 bg-background px-4 pb-4">
+				{status ?? (
+					<Button
+						type="submit"
+						disabled={pending}
+						// Keep focus in the field: leaving it would show its error first,
+						// moving this button out from under the pointer before the click.
+						onMouseDown={(event) => event.preventDefault()}
+						className="h-10 w-full"
+					>
+						Plan routes
+					</Button>
+				)}
 			</div>
 		</form>
 	);

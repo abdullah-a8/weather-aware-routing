@@ -1,4 +1,4 @@
-import { Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Loading03Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icon";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,10 @@ export function stageAt(elapsedMs: number): number {
 	return stage;
 }
 
+/**
+ * Takes the Plan button's place while a Plan is built, at its size: the
+ * current stage, and a step per stage filling in as they pass.
+ */
 export function PlanProgress() {
 	const [stage, setStage] = useState(0);
 
@@ -37,40 +41,23 @@ export function PlanProgress() {
 	}, []);
 
 	return (
-		<div className="rounded-lg border bg-card px-3 py-2.5">
-			<output className="sr-only">{PLAN_STAGES[stage]}…</output>
-			<ol aria-hidden="true" className="flex flex-col gap-1.5">
-				{PLAN_STAGES.map((label, index) => {
-					const state =
-						index < stage ? "done" : index === stage ? "active" : "next";
-					return (
-						<li
-							key={label}
-							className={cn(
-								"flex items-center gap-2.5 transition-colors",
-								state === "next" && "text-muted-foreground/70",
-								state === "done" && "text-muted-foreground",
-							)}
-						>
-							<span className="flex size-4 items-center justify-center">
-								{state === "done" && <Icon icon={Tick02Icon} />}
-								{state === "active" && (
-									<Icon
-										icon={Loading03Icon}
-										className="animate-spin text-primary"
-									/>
-								)}
-								{state === "next" && (
-									<span className="size-1.5 rounded-full bg-current" />
-								)}
-							</span>
-							<span className={cn(state === "active" && "font-medium")}>
-								{label}
-							</span>
-						</li>
-					);
-				})}
-			</ol>
+		<div className="flex h-10 items-center gap-2.5 rounded-lg bg-primary/10 px-3 text-sm font-medium">
+			<Icon
+				icon={Loading03Icon}
+				className="shrink-0 animate-spin text-primary"
+			/>
+			<output className="min-w-0 flex-1 truncate">{PLAN_STAGES[stage]}…</output>
+			<span aria-hidden="true" className="flex shrink-0 gap-1">
+				{PLAN_STAGES.map((label, index) => (
+					<span
+						key={label}
+						className={cn(
+							"h-1 w-4 rounded-full transition-colors duration-200",
+							index <= stage ? "bg-primary" : "bg-primary/25",
+						)}
+					/>
+				))}
+			</span>
 		</div>
 	);
 }

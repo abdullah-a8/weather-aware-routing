@@ -128,7 +128,7 @@ describe("Planner", () => {
 		]);
 	});
 
-	it("shows what it is doing while the Plan is built", async () => {
+	it("shows what it is doing in place of the button while the Plan is built", async () => {
 		const { user } = await renderPlanner(() => new Promise<Response>(() => {}));
 
 		await planTrip(user);
@@ -136,7 +136,9 @@ describe("Planner", () => {
 		expect(await screen.findByRole("status")).toHaveTextContent(
 			"Finding routes",
 		);
-		expect(screen.getByRole("button", { name: "Plan routes" })).toBeDisabled();
+		expect(screen.queryByRole("button", { name: "Plan routes" })).toBeNull();
+		expect(screen.getByRole("combobox", { name: "Origin" })).toBeDisabled();
+		expect(screen.getByRole("textbox", { name: "Load Weight" })).toBeDisabled();
 	});
 
 	it("reports a rate limit in a toast, not in the trip card", async () => {

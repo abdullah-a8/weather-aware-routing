@@ -28,11 +28,11 @@ export function MapLegend({ className }: { className?: string }) {
 		<Collapsible.Root
 			defaultOpen={defaultOpen}
 			className={cn(
-				"w-28 rounded-xl border data-open:w-52 bg-background/92 text-xs shadow-lg backdrop-blur-md",
+				"w-28 rounded-2xl data-open:w-52 bg-background text-xs shadow-(--shadow-float)",
 				className,
 			)}
 		>
-			<Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+			<Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 rounded-2xl px-2.5 py-2 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
 				Legend
 				<Icon
 					icon={ArrowDown01Icon}

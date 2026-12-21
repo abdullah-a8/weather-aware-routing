@@ -84,7 +84,7 @@ export function ForecastControls({
 			aria-label="Forecast controls"
 			data-forecast-bar
 			className={cn(
-				"@container flex min-w-0 flex-col gap-1.5 rounded-xl border bg-background/92 p-2 shadow-lg backdrop-blur-md sm:gap-2 sm:p-2.5",
+				"@container flex min-w-0 flex-col gap-1.5 rounded-2xl bg-background p-2 shadow-(--shadow-float) sm:gap-2 sm:p-2.5",
 				className,
 			)}
 		>

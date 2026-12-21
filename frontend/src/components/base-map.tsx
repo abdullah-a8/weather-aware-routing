@@ -141,7 +141,7 @@ function BasemapWatch({
 
 	if (basemap !== "fallback") return null;
 	return (
-		<output className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full border bg-background/92 px-3 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur-md">
+		<output className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground shadow-(--shadow-float)">
 			Basemap unavailable — showing routes without it
 		</output>
 	);

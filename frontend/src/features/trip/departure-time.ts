@@ -38,15 +38,26 @@ export function tomorrowMorning(now: Date): string {
 	return formatDepartureTime(next);
 }
 
-/** The first full hour strictly after `now` on the clocks of `timeZone`. */
+/**
+ * The first full hour strictly after `now` on the clocks of `timeZone` that
+ * means only a future moment: the API reads a repeated wall-clock time (the
+ * hour clocks fall back over) as its first occurrence.
+ */
 export function nextFullHourIn(now: Date, timeZone: string): string {
 	const minute = Number(zonedPart(now, timeZone, "minute"));
 	const intoHourMs =
 		minute * 60_000 + now.getUTCSeconds() * 1000 + now.getUTCMilliseconds();
 	// Instant arithmetic, so an hour the clocks skip in spring is skipped too.
-	const next = new Date(now.getTime() - intoHourMs + HOUR_MS);
+	let next = now.getTime() - intoHourMs + HOUR_MS;
+	// The same reading an hour earlier: this is the repeat, its first is past.
+	while (wallClockIn(next, timeZone) === wallClockIn(next - HOUR_MS, timeZone))
+		next += HOUR_MS;
+	return wallClockIn(next, timeZone);
+}
+
+function wallClockIn(instant: number, timeZone: string): string {
 	const part = (type: Intl.DateTimeFormatPartTypes) =>
-		zonedPart(next, timeZone, type);
+		zonedPart(new Date(instant), timeZone, type);
 	return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 }
 

@@ -11,7 +11,6 @@ import type {
 	ScenarioPlanRequest,
 } from "@/api/types";
 import { MapLayout } from "@/components/map-layout";
-import { PlanErrorAlert } from "@/features/trip/plan-error-alert";
 import { describePlanError } from "@/features/trip/plan-errors";
 import { PlanProgress } from "@/features/trip/plan-progress";
 import { ScenarioList } from "@/features/trip/scenario-list";
@@ -51,17 +50,14 @@ function Planner() {
 		destination: null,
 	});
 	// Memoised per error so re-renders don't re-apply a field error the driver fixed.
-	const problem = useMemo(
-		() => (createPlan.error ? describePlanError(createPlan.error) : null),
-		[createPlan.error],
-	);
-	const fieldError = useMemo(
-		() =>
-			problem?.field
-				? { field: problem.field, message: problem.message }
-				: null,
-		[problem],
-	);
+	const fieldError = useMemo(() => {
+		const problem = createPlan.error
+			? describePlanError(createPlan.error)
+			: null;
+		return problem?.field
+			? { field: problem.field, message: problem.message }
+			: null;
+	}, [createPlan.error]);
 	const pending = createPlan.isPending || replayScenario.isPending;
 
 	const openPlan = (plan: Plan) =>
@@ -70,13 +66,7 @@ function Planner() {
 	function submit(request: CreatePlanRequest) {
 		createPlan.mutate(request, {
 			onSuccess: openPlan,
-			onError: (error) => {
-				// Form-level problems show beside the button; a field problem may
-				// be scrolled away, so it also gets a toast.
-				const { title, message, field } = describePlanError(error);
-				if (field)
-					toast.error(title, { id: "plan-error", description: message });
-			},
+			onError: reportPlanError,
 		});
 	}
 
@@ -86,10 +76,7 @@ function Planner() {
 			{ slug: scenario.slug, ...sampling },
 			{
 				onSuccess: openPlan,
-				onError: (error) => {
-					const { title, message } = describePlanError(error);
-					toast.error(title, { id: "plan-error", description: message });
-				},
+				onError: reportPlanError,
 			},
 		);
 	}
@@ -127,19 +114,22 @@ function Planner() {
 								}
 							/>
 						)}
-						status={
-							createPlan.isPending ? (
-								<PlanProgress />
-							) : problem && !problem.field ? (
-								<PlanErrorAlert {...problem} />
-							) : null
-						}
+						status={createPlan.isPending ? <PlanProgress /> : null}
 					/>
 				</div>
 			}
 			map={<TripMap origin={places.origin} destination={places.destination} />}
 		/>
 	);
+}
+
+/**
+ * A failed Plan is an event, so it is a toast; one at a time, the latest
+ * replacing the last. A field problem is also marked on its field.
+ */
+function reportPlanError(error: unknown) {
+	const { title, message } = describePlanError(error);
+	toast.error(title, { id: "plan-error", description: message });
 }
 
 /** The Trip of an earlier Plan, as form values; the Departure Time starts fresh. */

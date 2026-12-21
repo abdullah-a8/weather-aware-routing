@@ -121,7 +121,7 @@ describe("Planner", () => {
 		expect(screen.getByRole("button", { name: "Plan routes" })).toBeDisabled();
 	});
 
-	it("explains a rate limit beside the button", async () => {
+	it("reports a rate limit in a toast, not in the trip card", async () => {
 		const { user } = await renderPlanner(() =>
 			Response.json(
 				{ code: "rate_limited", message: "Too many requests." },
@@ -131,9 +131,13 @@ describe("Planner", () => {
 
 		await planTrip(user);
 
-		const alert = await screen.findByRole("alert");
-		expect(alert).toHaveTextContent("Too many requests");
-		expect(alert).toHaveTextContent("Try again in 40 seconds.");
+		const toast = (await screen.findByText("Too many requests")).closest(
+			"[data-sonner-toast]",
+		);
+		expect(toast).toHaveTextContent("Try again in 40 seconds.");
+		const card = screen.getByRole("region", { name: "Trip" });
+		expect(within(card).queryByRole("alert")).toBeNull();
+		expect(within(card).queryByText("Too many requests")).toBeNull();
 	});
 
 	it("marks the field the API rejected", async () => {
@@ -155,6 +159,9 @@ describe("Planner", () => {
 		expect(input).toHaveAccessibleDescription(
 			expect.stringContaining("Load Weight exceeds this route's limit."),
 		);
+		expect(
+			await screen.findByText("Check the highlighted field"),
+		).toBeInTheDocument();
 	});
 
 	it("marks a Departure Time the Origin's clocks skip in spring", async () => {

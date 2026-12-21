@@ -13,13 +13,9 @@ import {
 	usePlanViewStore,
 } from "@/features/plan/plan-view-store";
 import type { Theme } from "@/lib/risk";
-import {
-	buildFieldGrid,
-	cellValuesAt,
-	type FieldGrid,
-	renderLayer,
-} from "./field";
-import { bandPalette, type HeatmapLayer } from "./scales";
+import { buildFieldGrid, type FieldGrid } from "./field";
+import { createFrameCache } from "./frames";
+import type { HeatmapLayer } from "./scales";
 
 const OPACITY = 0.9;
 
@@ -60,16 +56,12 @@ function mountHeatmap(
 	const context = canvas.getContext("2d");
 	if (!context) return;
 	const image = context.createImageData(grid.width, grid.height);
-	const values = new Float32Array(corridor.cells.length);
-	const palettes = new Map<HeatmapLayer, ReturnType<typeof bandPalette>>();
-	const paletteFor = (layer: HeatmapLayer) => {
-		let palette = palettes.get(layer);
-		if (!palette) {
-			palette = bandPalette(layer, theme);
-			palettes.set(layer, palette);
-		}
-		return palette;
-	};
+	const frames = createFrameCache(
+		grid,
+		corridor.cells,
+		corridor.forecast_hours.length - 1,
+		theme,
+	);
 
 	const [west, south, east, north] = grid.bounds;
 	map.addSource(SOURCES.heatmap, {
@@ -112,8 +104,7 @@ function mountHeatmap(
 			return;
 		}
 		if (drawn.hour !== hour || drawn.layer !== layer) {
-			cellValuesAt(corridor.cells, layer, hour, values);
-			renderLayer(grid, layer, values, paletteFor(layer), image.data);
+			frames.paint(layer, hour, image.data);
 			context.putImageData(image, 0, 0);
 			// play() then pause() uploads the canvas once and repaints.
 			const source = map.getSource<CanvasSource>(SOURCES.heatmap);
@@ -123,10 +114,21 @@ function mountHeatmap(
 		if (drawn.layer === "off" || drawn.layer === "") {
 			map.setPaintProperty(LAYERS.heatmap, "raster-opacity", OPACITY);
 		}
+		if (drawn.layer !== layer) warmSoon(layer);
 		drawn = { hour, layer };
 	};
 	const schedule = () => {
 		frame ||= requestAnimationFrame(draw);
+	};
+
+	// Paint the rest of the layer's hours while the browser is idle, so
+	// scrubbing and playback only ever copy or cross-fade ready frames.
+	let idle = 0;
+	const warmSoon = (layer: HeatmapLayer) => {
+		cancelIdle(idle);
+		idle = whenIdle((hasTime) => {
+			if (!frames.warm(layer, hasTime)) warmSoon(layer);
+		});
 	};
 
 	// The first frame is painted now; MapLibre makes its texture on first render.
@@ -135,6 +137,7 @@ function mountHeatmap(
 	return () => {
 		unsubscribe();
 		cancelAnimationFrame(frame);
+		cancelIdle(idle);
 		try {
 			if (map.getLayer(LAYERS.heatmap)) map.removeLayer(LAYERS.heatmap);
 			if (map.getSource(SOURCES.heatmap)) map.removeSource(SOURCES.heatmap);
@@ -142,4 +145,24 @@ function mountHeatmap(
 			// The map is already gone.
 		}
 	};
+}
+
+const idleSupported = typeof window.requestIdleCallback === "function";
+
+/** requestIdleCallback where there is one (not Safari), else a short timeout. */
+function whenIdle(work: (hasTime: () => boolean) => void): number {
+	if (idleSupported) {
+		return window.requestIdleCallback((deadline) =>
+			work(() => deadline.timeRemaining() > 2),
+		);
+	}
+	return window.setTimeout(() => {
+		const end = performance.now() + 8;
+		work(() => performance.now() < end);
+	}, 50);
+}
+
+function cancelIdle(handle: number) {
+	if (idleSupported) window.cancelIdleCallback(handle);
+	else window.clearTimeout(handle);
 }

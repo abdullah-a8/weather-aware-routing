@@ -10,7 +10,6 @@ import type {
 	Scenario,
 	ScenarioPlanRequest,
 } from "@/api/types";
-import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
 import { PlanErrorAlert } from "@/features/trip/plan-error-alert";
 import { describePlanError } from "@/features/trip/plan-errors";
@@ -136,7 +135,6 @@ function Planner() {
 							) : null
 						}
 					/>
-					<Attribution className="mt-auto" />
 				</div>
 			}
 			map={<TripMap origin={places.origin} destination={places.destination} />}

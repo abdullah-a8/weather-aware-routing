@@ -153,17 +153,34 @@
   .maplibregl-popup-tip {
     @apply hidden!;
   }
+  /* The ⓘ credits: a floating card listing a credit per line (MapLibre's
+     own unlayered CSS needs the `!`s). */
   .maplibregl-ctrl-attrib {
-    @apply bg-background/85! text-muted-foreground! border-border! rounded-md! border! text-[11px]! backdrop-blur-sm;
+    @apply bg-background! font-sans! text-muted-foreground! rounded-xl! shadow-(--shadow-float);
+  }
+  .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    @apply py-2! pl-3! pr-8!;
+  }
+  .maplibregl-ctrl-attrib-inner {
+    /* Zero size hides the " | " MapLibre puts between credits. */
+    @apply flex! flex-col items-end gap-1 text-[0px]!;
   }
   .maplibregl-ctrl-attrib a {
-    @apply text-muted-foreground!;
+    @apply rounded-sm text-xs! leading-4! text-muted-foreground! outline-none focus-visible:ring-2 focus-visible:ring-ring/60;
   }
   .maplibregl-ctrl-attrib a:hover {
-    @apply text-foreground!;
+    @apply text-foreground! underline underline-offset-2;
+  }
+  /* Open, the card rises over the forecast bar it may reach. */
+  .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) {
+    @apply z-20!;
+  }
+  /* The ring goes on the card: the button's icon is inverted in dark. */
+  .maplibregl-ctrl-attrib:has(.maplibregl-ctrl-attrib-button:focus-visible) {
+    @apply ring-2 ring-ring;
   }
   .maplibregl-ctrl-attrib-button {
-    @apply bg-transparent! dark:invert;
+    @apply bg-transparent! shadow-none! outline-none! dark:invert;
   }
 }
 

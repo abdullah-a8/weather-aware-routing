@@ -7,6 +7,7 @@ import {
 	FALLBACK_STYLES,
 	OPENFREEMAP_STYLES,
 	watchBasemap,
+	withoutSourceCredits,
 } from "./basemap";
 import { useAppTheme } from "./theme-provider";
 import { ThemeToggle } from "./theme-toggle";
@@ -17,10 +18,25 @@ export const CONTINENTAL_US: [[number, number], [number, number]] = [
 	[-66.9, 49.4],
 ];
 
-// The OpenFreeMap styles already credit OpenFreeMap, OpenMapTiles and OSM.
-const CREDITS =
-	'<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> | ' +
-	'<a href="https://www.here.com/" target="_blank" rel="noreferrer">Routes by HERE</a>';
+const credit = (href: string, text: string) =>
+	`<a href="${href}" target="_blank" rel="noreferrer">${text}</a>`;
+
+/**
+ * Every credit the data providers require, shown in the map's ⓘ control, one
+ * per line. One string, so MapLibre keeps this order (it sorts separate
+ * entries by length). The basemap's own credit is blanked
+ * (withoutSourceCredits) so this list stands alone, on the fallback too.
+ */
+const CREDITS = [
+	credit("https://open-meteo.com/", "Weather data by Open-Meteo.com"),
+	credit("https://www.here.com/", "Routes and places by HERE"),
+	credit("https://openfreemap.org/", "OpenFreeMap"),
+	credit("https://www.openmaptiles.org/", "© OpenMapTiles"),
+	credit(
+		"https://www.openstreetmap.org/copyright",
+		"© OpenStreetMap contributors",
+	),
+].join("");
 
 type Bounds = [[number, number], [number, number]];
 
@@ -51,6 +67,7 @@ export function BaseMap({
 				fitBoundsOptions={{ padding: 24 }}
 				minZoom={2}
 				attributionControl={{ compact: true, customAttribution: CREDITS }}
+				transformStyle={withoutSourceCredits}
 				className="bg-muted"
 			>
 				<MapControls position="top-right" showZoom showCompass>

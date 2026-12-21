@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Plan, Route } from "@/api/types";
-import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { shortPlaceLabel } from "@/lib/place";
@@ -96,7 +95,6 @@ export function PlanView({
 								/>
 							))}
 						</section>
-						<Attribution className="mt-auto pt-2" />
 					</div>
 				}
 				map={<PlanMap plan={plan} selected={selected} onSelectRoute={select} />}

@@ -258,6 +258,41 @@ test("the map fills the screen and the Plan panel floats over its top-left corne
 	expect(panel.y + panel.height).toBe(888);
 });
 
+test("the map's ⓘ control credits every data source, with working links", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+	// Loaded: the credits start collapsed, so a click now opens them.
+	await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+		"data-routes-drawn",
+		"dark",
+	);
+
+	await page.getByLabel("Toggle attribution").click();
+
+	const credits = page.locator(".maplibregl-ctrl-attrib");
+	for (const [name, href] of [
+		["Weather data by Open-Meteo.com", "https://open-meteo.com/"],
+		["Routes and places by HERE", "https://www.here.com/"],
+		["OpenFreeMap", "https://openfreemap.org/"],
+		["© OpenMapTiles", "https://www.openmaptiles.org/"],
+		["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+	]) {
+		const link = credits.getByRole("link", { name, exact: true });
+		await expect(link).toBeVisible();
+		await expect(link).toHaveAttribute("href", href);
+		await expect(link).toHaveAttribute("target", "_blank");
+	}
+	// The credits moved here: the panel no longer lists them.
+	await expect(
+		page.getByRole("region", { name: "Plan" }).getByRole("link", {
+			name: "Weather data by Open-Meteo.com",
+		}),
+	).toHaveCount(0);
+});
+
 test("an unknown Plan link says it was not found", async ({ page }) => {
 	await page.goto("/plan/no-such-plan");
 

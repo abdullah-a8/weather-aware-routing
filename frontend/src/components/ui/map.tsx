@@ -450,7 +450,15 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
 		styleSwapInFlightRef.current = true;
 		// Full reload (no diff) so `style.load` fires deterministically. A
 		// successful diff would never fire it, leaving isStyleLoaded stuck false.
-		mapInstance.setStyle(pendingStyle, { diff: false });
+		// A map-wide `transformStyle` makes MapLibre wait for the previous style
+		// to load first, which a failed style never does: a style object (a
+		// local fallback, nothing to transform) skips it and swaps at once.
+		mapInstance.setStyle(
+			pendingStyle,
+			typeof pendingStyle === "string"
+				? { diff: false }
+				: { diff: false, transformStyle: undefined },
+		);
 	}, [mapInstance, pendingStyle]);
 
 	// Sync projection when the prop changes after mount.

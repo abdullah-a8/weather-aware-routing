@@ -75,7 +75,7 @@ jobs:
         run: pnpm exec biome ci .
       - name: Types
         run: pnpm typecheck
-      - name: Unit tests
-        run: pnpm test
+      - name: Unit tests with coverage gate
+        run: pnpm test:coverage
       - name: Build
         run: pnpm build

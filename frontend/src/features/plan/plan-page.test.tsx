@@ -80,7 +80,10 @@ describe("Plan view", () => {
 			screen.getByText("Recorded storm · 12 Mar 2026"),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("Recommended: no No Travel miles — I-80 W has 75 mi."),
+			// Route names keep together with a non-breaking hyphen.
+			screen.getByText(
+				"Recommended: no No Travel miles — I\u201180 W has 75 mi.",
+			),
 		).toBeInTheDocument();
 		expect(
 			screen.getByText("Trip Time 40 min longer than I-80 W."),

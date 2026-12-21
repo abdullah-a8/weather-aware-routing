@@ -31,7 +31,19 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 
 	return (
 		<header className="flex flex-col gap-3">
-			<div className="flex flex-col gap-1">
+			<Link
+				to="/"
+				search={{ from: plan.id }}
+				className={buttonVariants({
+					variant: "ghost",
+					size: "xs",
+					className: "-ml-2 self-start text-muted-foreground",
+				})}
+			>
+				<ArrowLeftIcon />
+				New trip
+			</Link>
+			<div className="-mt-1 flex flex-col gap-1">
 				<h1
 					ref={headingRef}
 					tabIndex={-1}
@@ -157,14 +169,6 @@ function PlanActions({ plan }: { plan: Plan }) {
 					<LinkIcon />
 					Copy link
 				</Button>
-				<Link
-					to="/"
-					search={{ from: plan.id }}
-					className={buttonVariants({ variant: "ghost", size: "sm" })}
-				>
-					<ArrowLeftIcon />
-					New trip
-				</Link>
 			</div>
 			{problem && (
 				<Alert variant="destructive" className="border-destructive/40">

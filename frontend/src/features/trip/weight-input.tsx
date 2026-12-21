@@ -1,4 +1,4 @@
-import { type ComponentProps, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 import { formatPounds } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +14,8 @@ type WeightInputProps = Omit<
 
 /**
  * Whole pounds, shown with thousands separators as you type. The caret keeps
- * its place among the digits when separators appear or move.
+ * its place among the digits when separators appear or move. Anything but
+ * digits, separators and spaces is kept as typed and reported as NaN.
  */
 export function WeightInput({
 	value,
@@ -25,6 +26,8 @@ export function WeightInput({
 }: WeightInputProps) {
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const digitsAfterCaret = useRef<number | null>(null);
+	// What was typed when it is not whole pounds (the value is then NaN).
+	const [text, setText] = useState("");
 
 	useLayoutEffect(() => {
 		const input = inputRef.current;
@@ -51,13 +54,22 @@ export function WeightInput({
 				type="text"
 				inputMode="numeric"
 				autoComplete="off"
-				value={value === null ? "" : formatPounds(value)}
+				value={
+					value === null ? "" : Number.isNaN(value) ? text : formatPounds(value)
+				}
 				onChange={(event) => {
 					const raw = event.target.value;
+					// Only separators and spaces go; anything else stays, as NaN.
+					const digits = raw.replace(/[,\s]/g, "");
+					if (!/^\d*$/.test(digits)) {
+						setText(raw);
+						onChange(Number.NaN);
+						return;
+					}
 					const caret = event.target.selectionStart ?? raw.length;
 					digitsAfterCaret.current = raw.slice(caret).replace(/\D/g, "").length;
-					const digits = raw.replace(/\D/g, "").slice(0, MAX_DIGITS);
-					onChange(digits === "" ? null : Number(digits));
+					const kept = digits.slice(0, MAX_DIGITS);
+					onChange(kept === "" ? null : Number(kept));
 				}}
 				className={cn(
 					"h-9 w-full min-w-0 rounded-lg border border-input bg-transparent pr-9 pl-3 text-base tabular-nums transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30",

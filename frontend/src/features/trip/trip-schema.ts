@@ -66,15 +66,16 @@ function chosenPlace(message: string) {
 
 function pounds(name: string) {
 	return z
-		.number()
+		.union([z.number(), z.nan()])
 		.nullable()
 		.transform((lb, ctx) => {
 			const fail = (message: string) => {
 				ctx.addIssue({ code: "custom", message });
 				return z.NEVER;
 			};
-			if (lb === null || Number.isNaN(lb))
-				return fail(`Enter the ${name} in pounds.`);
+			if (lb === null) return fail(`Enter the ${name} in pounds.`);
+			// The input reports what is not whole pounds as NaN.
+			if (Number.isNaN(lb)) return fail("Whole pounds only.");
 			if (!Number.isInteger(lb)) return fail("Use whole pounds.");
 			if (lb <= 0) return fail(`${name} must be more than 0 lb.`);
 			return lb;

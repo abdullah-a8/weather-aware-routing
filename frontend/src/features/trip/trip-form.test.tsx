@@ -158,6 +158,37 @@ describe("TripForm", () => {
 		expect(loadWeight()).toHaveValue("42,000");
 	});
 
+	it("takes a pasted Load Weight with thousands separators and spaces", async () => {
+		const { user, onSubmit } = renderForm();
+		await user.click(sampleTrip(/Denver/));
+
+		await user.clear(loadWeight());
+		await user.paste("4, 250");
+		expect(loadWeight()).toHaveValue("4,250");
+		await user.click(submit());
+
+		expect(onSubmit).toHaveBeenCalledWith(
+			expect.objectContaining({ load_weight_lb: 4_250 }),
+		);
+	});
+
+	it.each([
+		"4,250.0",
+		"-5000",
+		"42k",
+	])("refuses a pasted Load Weight of %s instead of changing its meaning", async (pasted) => {
+		const { user, onSubmit } = renderForm();
+		await user.click(sampleTrip(/Denver/));
+
+		await user.clear(loadWeight());
+		await user.paste(pasted);
+		expect(loadWeight()).toHaveValue(pasted);
+		await user.click(submit());
+
+		expect(await screen.findByText("Whole pounds only.")).toBeInTheDocument();
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
 	it("refuses a Gross Weight over 80,000 lb, naming the hidden Tare Weight", async () => {
 		const { user, onSubmit } = renderForm();
 

@@ -232,9 +232,11 @@ describe("Planner", () => {
 			},
 		);
 
-		await user.click(await screen.findByRole("button", { name: "10 mi" }));
-		await user.click(screen.getByRole("button", { name: /Advanced/ }));
-		await user.click(screen.getByRole("switch", { name: "Hours of Service" }));
+		await user.click(
+			await screen.findByRole("button", { name: "Trip settings" }),
+		);
+		await user.click(screen.getByRole("button", { name: "10 mi" }));
+		await user.click(screen.getByRole("switch", { name: "Hours of service" }));
 		await user.click(screen.getByRole("button", { name: /High wind on I-80/ }));
 
 		await waitFor(() =>

@@ -36,7 +36,7 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page, request }) => {
 	);
 	await expect(load).toBeFocused();
 	await expect(
-		page.getByRole("textbox", { name: "Tare Weight" }),
+		page.getByRole("textbox", { name: "Tare weight" }),
 	).toBeVisible();
 	await expect(page).toHaveURL(/\/\?from=/);
 });

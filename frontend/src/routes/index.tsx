@@ -10,6 +10,7 @@ import type {
 	Scenario,
 	ScenarioPlanRequest,
 } from "@/api/types";
+import { BrandMark } from "@/components/brand-mark";
 import { MapLayout } from "@/components/map-layout";
 import { describePlanError } from "@/features/trip/plan-errors";
 import { PlanProgress } from "@/features/trip/plan-progress";
@@ -84,6 +85,7 @@ function Planner() {
 	return (
 		<MapLayout
 			label="Trip"
+			brand={false}
 			panel={
 				<div className="flex min-h-full flex-col gap-6 px-4 pt-3 pb-5 md:px-5">
 					<header className="flex flex-col gap-1">
@@ -96,6 +98,7 @@ function Planner() {
 						</p>
 					</header>
 					<TripForm
+						brand={<BrandMark />}
 						onSubmit={submit}
 						pending={pending}
 						onPlacesChange={(origin, destination) =>

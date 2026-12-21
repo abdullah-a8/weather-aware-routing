@@ -17,9 +17,7 @@ import {
 	FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatPounds } from "@/lib/format";
-import { AdvancedFields } from "./advanced-fields";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 import { PlacePicker } from "./place-picker";
 import {
@@ -27,12 +25,12 @@ import {
 	defaultTripValues,
 	departureWindow,
 	MAX_GROSS_LB,
-	SAMPLING_INTERVALS,
 	type TripFieldName,
 	type TripFormValues,
 	toCreatePlanRequest,
 	type ValidTrip,
 } from "./trip-schema";
+import { type SettingsFocus, TripSettings } from "./trip-settings";
 import { WeightInput } from "./weight-input";
 
 const tripSchema = createTripSchema();
@@ -53,6 +51,8 @@ type TripFormProps = {
 	presets?: (sampling: () => ScenarioPlanRequest) => ReactNode;
 	/** A Trip to start from (e.g. the Plan the driver came back from). */
 	prefill?: Partial<TripFormValues> | null;
+	/** Leads the card's top row (the brand mark). */
+	brand?: ReactNode;
 };
 
 export function TripForm({
@@ -63,6 +63,7 @@ export function TripForm({
 	fieldError,
 	presets,
 	prefill,
+	brand,
 }: TripFormProps) {
 	const form = useForm<TripFormValues, unknown, ValidTrip>({
 		resolver: zodResolver(tripSchema),
@@ -71,7 +72,10 @@ export function TripForm({
 		defaultValues: defaultTripValues(new Date()),
 	});
 	const { control, setValue, getValues } = form;
-	const [advancedOpen, setAdvancedOpen] = useState(false);
+	const [settings, setSettings] = useState<{
+		open: boolean;
+		focus: SettingsFocus;
+	}>({ open: false, focus: "default" });
 
 	const [origin, destination] = useWatch({
 		control,
@@ -91,7 +95,9 @@ export function TripForm({
 	const { setError } = form;
 	useEffect(() => {
 		if (!fieldError) return;
-		if (fieldError.field === "tare_weight_lb") setAdvancedOpen(true);
+		// The Tare field lives in the settings: open them, focused on it.
+		if (fieldError.field === "tare_weight_lb")
+			setSettings({ open: true, focus: "tare" });
 		setError(
 			fieldError.field,
 			{ type: "server", message: fieldError.message },
@@ -122,16 +128,32 @@ export function TripForm({
 	const submit = form.handleSubmit(
 		(trip) => onSubmit(toCreatePlanRequest(trip)),
 		(errors) => {
-			// A Gross Weight over the limit is reported on the Load Weight, but the
-			// Tare Weight behind it lives under Advanced: show it too.
+			// The Tare Weight lives in the settings. Open them on its own problem,
+			// focused on it when no field before it is wrong; and to show it
+			// beside a Gross Weight over the limit, which is reported on the Load.
 			const [load, tare] = getValues(["load_weight_lb", "tare_weight_lb"]);
 			const overGross = (load ?? 0) + (tare ?? 0) > MAX_GROSS_LB;
-			if (errors.tare_weight_lb || overGross) setAdvancedOpen(true);
+			const onlyTare =
+				!!errors.tare_weight_lb && Object.keys(errors).length === 1;
+			if (errors.tare_weight_lb || overGross)
+				setSettings({ open: true, focus: onlyTare ? "tare" : "keep" });
 		},
 	);
 
 	return (
 		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
+			<div className="flex items-center gap-1">
+				{brand}
+				<div className="ml-auto flex items-center gap-1">
+					<TripSettings
+						control={control}
+						open={settings.open}
+						focus={settings.focus}
+						onOpenChange={(open) => setSettings({ open, focus: "default" })}
+						disabled={pending}
+					/>
+				</div>
+			</div>
 			{presets?.(sampling)}
 
 			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
@@ -164,47 +186,6 @@ export function TripForm({
 				<DepartureField control={control} />
 
 				<LoadWeightField control={control} />
-
-				<Controller
-					control={control}
-					name="sampling_interval_mi"
-					render={({ field }) => (
-						<Field>
-							<FieldLabel id="sampling-label">Sampling Interval</FieldLabel>
-							<ToggleGroup
-								aria-labelledby="sampling-label"
-								aria-describedby="sampling-help"
-								variant="outline"
-								spacing={0}
-								value={[String(field.value)]}
-								onValueChange={(values: string[]) => {
-									const next = Number(values[0]);
-									if (next) field.onChange(next);
-								}}
-								className="grid w-full grid-cols-3"
-							>
-								{SAMPLING_INTERVALS.map((mi) => (
-									<ToggleGroupItem
-										key={mi}
-										value={String(mi)}
-										className="h-9 tabular-nums aria-pressed:bg-foreground aria-pressed:font-semibold aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
-									>
-										{mi} mi
-									</ToggleGroupItem>
-								))}
-							</ToggleGroup>
-							<FieldDescription id="sampling-help">
-								Road distance between Checkpoints.
-							</FieldDescription>
-						</Field>
-					)}
-				/>
-
-				<AdvancedFields
-					control={control}
-					open={advancedOpen}
-					onOpenChange={setAdvancedOpen}
-				/>
 			</fieldset>
 
 			{/* Sticky so the primary action never scrolls out of reach. */}

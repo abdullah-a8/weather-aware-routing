@@ -26,6 +26,12 @@ const origin = () => screen.getByRole("combobox", { name: "Origin" });
 const destination = () => screen.getByRole("combobox", { name: "Destination" });
 const loadWeight = () => screen.getByRole("textbox", { name: "Load Weight" });
 const submit = () => screen.getByRole("button", { name: "Plan routes" });
+const settings = () => screen.getByRole("button", { name: "Trip settings" });
+const tareWeight = () => screen.getByRole("textbox", { name: "Tare weight" });
+
+/** A tooltip on screen, by its text (a hidden copy may describe the control). */
+const findTooltip = (text: string) =>
+	screen.findByText(text, { selector: "[data-slot=tooltip-content]" });
 
 const browserZone = process.env.TZ;
 
@@ -241,7 +247,8 @@ describe("TripForm", () => {
 		).toBeInTheDocument();
 		expect(onSubmit).not.toHaveBeenCalled();
 		expect(loadWeight()).toHaveFocus();
-		expect(screen.getByRole("textbox", { name: "Tare Weight" })).toBeVisible();
+		// The Tare behind it is in the trip settings: they open to show it.
+		expect(tareWeight()).toBeVisible();
 	});
 
 	it("tells how heavy the Load Weight may be with the Tare Weight set", async () => {
@@ -253,10 +260,9 @@ describe("TripForm", () => {
 			),
 		);
 
-		await user.click(screen.getByRole("button", { name: /Advanced/ }));
-		const tare = screen.getByRole("textbox", { name: "Tare Weight" });
-		await user.clear(tare);
-		await user.type(tare, "30000");
+		await user.click(settings());
+		await user.clear(tareWeight());
+		await user.type(tareWeight(), "30000");
 
 		expect(loadWeight()).toHaveAccessibleDescription(
 			expect.stringContaining(
@@ -314,12 +320,11 @@ describe("TripForm", () => {
 		const { user, onSubmit } = renderForm();
 
 		await fillTrip(user, { from: "Chicago", to: "Dallas", load: "28000" });
+		await user.click(settings());
 		await user.click(screen.getByRole("button", { name: "50 mi" }));
-		await user.click(screen.getByRole("button", { name: /Advanced/ }));
-		const tare = screen.getByRole("textbox", { name: "Tare Weight" });
-		await user.clear(tare);
-		await user.type(tare, "31000");
-		await user.click(screen.getByRole("switch", { name: "Hours of Service" }));
+		await user.clear(tareWeight());
+		await user.type(tareWeight(), "31000");
+		await user.click(screen.getByRole("switch", { name: "Hours of service" }));
 		await user.click(submit());
 
 		expect(onSubmit).toHaveBeenCalledWith(
@@ -331,17 +336,82 @@ describe("TripForm", () => {
 		);
 	});
 
-	it("opens Advanced to show a Tare Weight problem", async () => {
+	it("opens the trip settings on a Tare weight problem and focuses it", async () => {
 		const { user } = renderForm();
-
 		await fillTrip(user, { from: "Chicago", to: "Dallas", load: "28000" });
-		await user.click(screen.getByRole("button", { name: /Advanced/ }));
-		await user.clear(screen.getByRole("textbox", { name: "Tare Weight" }));
-		await user.click(screen.getByRole("button", { name: /Advanced/ }));
+		await user.click(settings());
+		await user.clear(tareWeight());
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("textbox", { name: "Tare weight" })).toBeNull(),
+		);
+
 		await user.click(submit());
 
 		expect(
 			await screen.findByText("Enter the tare weight in pounds"),
+		).toBeVisible();
+		await waitFor(() => expect(tareWeight()).toHaveFocus());
+		expect(tareWeight()).toHaveAttribute("aria-invalid", "true");
+	});
+
+	it("opens the trip settings on a Tare weight error from the API", async () => {
+		renderForm({
+			fieldError: {
+				field: "tare_weight_lb",
+				message: "Tare Weight is too light for this truck.",
+			},
+		});
+
+		expect(
+			await screen.findByText("Tare Weight is too light for this truck."),
+		).toBeVisible();
+		await waitFor(() => expect(tareWeight()).toHaveFocus());
+	});
+
+	it("marks the trip settings while any differs from its default", async () => {
+		const { user } = renderForm();
+		expect(settings()).not.toHaveAccessibleDescription();
+
+		await user.click(settings());
+		await user.click(screen.getByRole("button", { name: "10 mi" }));
+		expect(settings()).toHaveAccessibleDescription("Changed from the defaults");
+		await user.click(screen.getByRole("button", { name: "25 mi" }));
+		expect(settings()).not.toHaveAccessibleDescription();
+
+		await user.click(screen.getByRole("switch", { name: "Hours of service" }));
+		expect(settings()).toHaveAccessibleDescription("Changed from the defaults");
+		await user.click(screen.getByRole("switch", { name: "Hours of service" }));
+
+		await user.clear(tareWeight());
+		await user.type(tareWeight(), "30000");
+		expect(settings()).toHaveAccessibleDescription("Changed from the defaults");
+		await user.clear(tareWeight());
+		await user.type(tareWeight(), "35000");
+		expect(settings()).not.toHaveAccessibleDescription();
+	});
+
+	it("explains each trip setting in a tooltip", async () => {
+		const { user } = renderForm();
+		await user.hover(settings());
+		expect(await screen.findByText("Trip settings")).toBeVisible();
+		await user.click(settings());
+
+		await user.hover(
+			screen.getByRole("button", { name: "About sampling interval" }),
+		);
+		expect(
+			await findTooltip("Road distance between checkpoints"),
+		).toBeVisible();
+		await user.hover(screen.getByRole("button", { name: "About tare weight" }));
+		expect(await findTooltip("The empty truck and trailer")).toBeVisible();
+		await user.hover(
+			screen.getByRole("button", { name: "About hours of service" }),
+		);
+		expect(
+			await findTooltip(
+				"Adds the 30-minute breaks and 10-hour rests federal limits require",
+			),
 		).toBeVisible();
 	});
 

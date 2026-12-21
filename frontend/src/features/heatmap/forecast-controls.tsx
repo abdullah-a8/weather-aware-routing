@@ -114,7 +114,7 @@ export function ForecastControls({
 								: { playing: true, hour: hour >= LAST_HOUR ? 0 : hour },
 						);
 					}}
-					className="size-10 rounded-full bg-foreground text-background transition-transform hover:scale-105 hover:bg-foreground focus-visible:ring-ring/60 active:scale-95"
+					className="size-10 rounded-full bg-foreground text-background md:size-8 transition-transform hover:scale-105 hover:bg-foreground focus-visible:ring-ring/60 active:scale-95"
 				>
 					{playing ? (
 						<Icon icon={PauseIcon} fill="currentColor" />
@@ -210,7 +210,7 @@ function LayerChoice({ value, label, hint }: (typeof LAYER_CHOICES)[number]) {
 	const item = (
 		<ToggleGroupItem
 			value={value}
-			className="h-10 px-2.5 @max-[40rem]:px-2 @max-[40rem]:text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
+			className="h-10 px-2.5 md:h-8 md:text-xs @max-[40rem]:px-2 @max-[40rem]:text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
 		>
 			{label}
 		</ToggleGroupItem>

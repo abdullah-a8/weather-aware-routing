@@ -18,7 +18,7 @@ import { bandColours, HEATMAP_SCALES, type HeatmapLayer } from "./scales";
  */
 export function LegendStrip({ layer }: { layer: HeatmapLayer | "off" }) {
 	const room =
-		"flex h-10 w-52 shrink-0 items-center justify-end gap-1.5 @max-[24rem]:w-auto";
+		"flex h-10 w-52 shrink-0 md:h-8 items-center justify-end gap-1.5 @max-[24rem]:w-auto";
 	if (layer === "off")
 		return <div data-legend-strip aria-hidden="true" className={room} />;
 	const scale = HEATMAP_SCALES[layer];

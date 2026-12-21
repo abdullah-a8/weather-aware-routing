@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import type { Plan, Route } from "@/api/types";
 import { Attribution } from "@/components/attribution";
-import { BaseMap } from "@/components/base-map";
 import { MapLayout } from "@/components/map-layout";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { shortPlaceLabel } from "@/lib/place";
+import { PlanMap } from "./map/plan-map";
 import { PlanHeader } from "./plan-header";
 import { PlanNotices } from "./plan-notices";
 import { PlanViewProvider } from "./plan-view-store";
@@ -70,7 +70,13 @@ export function PlanView({
 						<Attribution className="mt-auto pt-2" />
 					</div>
 				}
-				map={<BaseMap />}
+				map={
+					<PlanMap
+						plan={plan}
+						selected={selected}
+						onSelectRoute={onSelectRoute}
+					/>
+				}
 			/>
 		</PlanViewProvider>
 	);

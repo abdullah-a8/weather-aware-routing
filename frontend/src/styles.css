@@ -151,6 +151,25 @@
   }
 }
 
+/* The Truck Position marker, moved by MapLibre outside React (truck-marker.tsx). */
+@layer components {
+  .truck-marker {
+    @apply pointer-events-none flex items-center gap-1 font-sans;
+  }
+  .truck-marker__badge {
+    @apply flex size-7 items-center justify-center rounded-full bg-foreground text-background shadow-[0_0_0_2.5px_var(--background),0_2px_8px_rgb(0_0_0/0.45)];
+  }
+  .truck-marker[data-state="arrived"] .truck-marker__badge {
+    @apply bg-primary text-primary-foreground;
+  }
+  .truck-marker__label {
+    @apply absolute left-full ml-1.5 rounded-md border bg-background px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-foreground shadow-sm;
+  }
+  .truck-marker__label:empty {
+    @apply hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

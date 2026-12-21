@@ -1,6 +1,6 @@
 import { MapIcon } from "lucide-react";
-import { Component, type ReactNode } from "react";
-import { MapControls, Map as MapView } from "@/components/ui/map";
+import { Component, type ReactNode, useEffect } from "react";
+import { MapControls, Map as MapView, useMap } from "@/components/ui/map";
 import { useAppTheme } from "./theme-provider";
 
 /** OpenFreeMap needs no key (CARTO's styles now do). */
@@ -20,8 +20,19 @@ const CREDITS =
 	'<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> | ' +
 	'<a href="https://www.here.com/" target="_blank" rel="noreferrer">Routes by HERE</a>';
 
-/** The themed basemap every screen draws on. Children are map layers/markers. */
-export function BaseMap({ children }: { children?: ReactNode }) {
+type Bounds = [[number, number], [number, number]];
+
+/**
+ * The themed basemap every screen draws on. Children are map layers/markers.
+ * `bounds` is the first view (the lower 48 unless given).
+ */
+export function BaseMap({
+	children,
+	bounds = CONTINENTAL_US,
+}: {
+	children?: ReactNode;
+	bounds?: Bounds;
+}) {
 	const { theme } = useAppTheme();
 
 	return (
@@ -29,17 +40,45 @@ export function BaseMap({ children }: { children?: ReactNode }) {
 			<MapView
 				theme={theme}
 				styles={OPENFREEMAP_STYLES}
-				bounds={CONTINENTAL_US}
+				bounds={bounds}
 				fitBoundsOptions={{ padding: 24 }}
 				minZoom={2}
 				attributionControl={{ compact: true, customAttribution: CREDITS }}
 				className="bg-muted"
 			>
 				<MapControls position="top-right" showZoom showCompass />
+				<BasemapTidy />
 				{children}
 			</MapView>
 		</MapErrorBoundary>
 	);
+}
+
+/**
+ * Starts the credits collapsed (they still open from the "i" button) so they
+ * don't sit under map overlays, and quietly fills icons the OpenFreeMap
+ * styles reference but don't ship, which would otherwise warn in the console.
+ */
+function BasemapTidy() {
+	const { map } = useMap();
+	useEffect(() => {
+		if (!map) return;
+		const collapse = () =>
+			map
+				.getContainer()
+				.querySelector(".maplibregl-ctrl-attrib")
+				?.classList.remove("maplibregl-compact-show");
+		map.setMissingStyleImageResolver((id) => {
+			if (!map.hasImage(id))
+				map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
+		});
+		map.once("load", collapse);
+		return () => {
+			map.off("load", collapse);
+			map.setMissingStyleImageResolver(null);
+		};
+	}, [map]);
+	return null;
 }
 
 class MapErrorBoundary extends Component<

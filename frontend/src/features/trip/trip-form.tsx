@@ -231,7 +231,7 @@ export function TripForm({
 			</fieldset>
 
 			{/* Sticky so the primary action never scrolls out of reach. */}
-			<div className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 border-t bg-background/95 px-5 py-3 backdrop-blur-sm">
+			<div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur-sm md:-mx-5 md:px-5">
 				{status}
 				<Button
 					type="submit"

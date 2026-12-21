@@ -43,4 +43,19 @@ describe("TripMap", () => {
 			}),
 		);
 	});
+
+	it("before any place is chosen, shows the lower 48 as large as the map beside the panel allows", () => {
+		map.floatOver({ panelRight: 364 });
+		render(<TripMap origin={null} destination={null} />);
+
+		expect(map.fitBounds).toHaveBeenCalledWith(
+			[
+				[-124.8, 24.5],
+				[-66.9, 49.4],
+			],
+			expect.objectContaining({
+				padding: { top: 24, right: 56, bottom: 24, left: 388 },
+			}),
+		);
+	});
 });

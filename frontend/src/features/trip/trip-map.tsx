@@ -58,6 +58,26 @@ const MOBILE = "(max-width: 767px)";
 /** Share of the map the open bottom sheet covers on phones (see MapLayout). */
 const SHEET_SHARE = 0.62;
 
+/**
+ * On phones the bottom sheet covers the lower part of the map; from tablets
+ * up the panel floats over its left. Places need room for their labels and
+ * the map controls; the lower 48 alone can come closer to the edges.
+ */
+function framePadding(container: HTMLElement, places: boolean) {
+	if (window.matchMedia(MOBILE).matches) {
+		return {
+			top: 56,
+			right: 48,
+			left: 48,
+			bottom: container.clientHeight * SHEET_SHARE + 12,
+		};
+	}
+	const panel = mapCovers(container).left;
+	return places
+		? { top: 80, right: 104, bottom: 80, left: panel + 80 }
+		: { top: 24, right: 56, bottom: 24, left: panel + 24 };
+}
+
 function FitToPlaces({ origin, destination }: TripMapProps) {
 	const { map, isLoaded } = useMap();
 	// Re-frame only when the places change, not when a theme swap reloads the style.
@@ -75,21 +95,7 @@ function FitToPlaces({ origin, destination }: TripMapProps) {
 		const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
 			.matches;
 		const duration = animate ? 900 : 0;
-		// On phones the bottom sheet covers the lower part of the map; from
-		// tablets up the panel floats over its left.
-		const padding = window.matchMedia(MOBILE).matches
-			? {
-					top: 56,
-					right: 48,
-					left: 48,
-					bottom: map.getContainer().clientHeight * SHEET_SHARE + 12,
-				}
-			: {
-					top: 80,
-					right: 104,
-					bottom: 80,
-					left: mapCovers(map.getContainer()).left + 80,
-				};
+		const padding = framePadding(map.getContainer(), places.length > 0);
 
 		if (places.length === 2) {
 			const lngs = places.map((p) => p.lng);

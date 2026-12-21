@@ -392,6 +392,19 @@ describe("FitToRoutes", () => {
 		});
 	});
 
+	it("leaves a phone's map room for half an endpoint label at each side", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		render(withStore(<FitToRoutes plan={PLAN} />));
+
+		expect(map.fitBounds.mock.calls[0][1].padding).toMatchObject({
+			left: 64,
+			right: 64,
+		});
+	});
+
 	it("keeps a pinned Checkpoint in view instead of refitting when the sheet moves", () => {
 		vi.stubGlobal(
 			"matchMedia",

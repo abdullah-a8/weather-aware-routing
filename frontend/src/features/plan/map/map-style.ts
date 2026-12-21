@@ -81,7 +81,12 @@ export function mapPadding(map: MapLibreMap, sheet: SheetState = "open") {
 			sheet === "open"
 				? map.getContainer().clientHeight * SHEET_SHARE
 				: SHEET_PEEK_PX;
-		return { top: 56, right: 48, left: 24, bottom: covered + 104 };
+		return {
+			top: 56,
+			right: LABEL_CLEARANCE,
+			left: LABEL_CLEARANCE,
+			bottom: covered + 104,
+		};
 	}
 	const covers = mapCovers(map.getContainer());
 	return {

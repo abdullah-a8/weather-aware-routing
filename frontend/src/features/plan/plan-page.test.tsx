@@ -207,6 +207,8 @@ describe("Plan view", () => {
 		expect(
 			screen.getByText("Some Checkpoints have no forecast"),
 		).toBeInTheDocument();
+		// Including those a very long Plan had no forecast budget left for.
+		expect(screen.getByText(/a wider Sampling Interval/)).toBeInTheDocument();
 		expect(screen.getByText("Fewest No Travel miles")).toBeInTheDocument();
 	});
 

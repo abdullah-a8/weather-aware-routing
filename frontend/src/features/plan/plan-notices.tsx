@@ -30,9 +30,10 @@ export function PlanNotices({ plan }: { plan: Plan }) {
 							: "Some Checkpoints have no forecast"}
 					</AlertTitle>
 					<AlertDescription>
-						The forecast couldn't be fetched or doesn't reach their ETA. They
-						are Unknown: counted as Unknown Miles, shown striped grey, and never
-						treated as Low.
+						The forecast couldn't be fetched, doesn't reach their ETA, or a very
+						long Plan used up its forecast budget (a wider Sampling Interval
+						needs fewer). They are Unknown: counted as Unknown Miles, shown
+						striped grey, and never treated as Low.
 					</AlertDescription>
 				</Alert>
 			)}

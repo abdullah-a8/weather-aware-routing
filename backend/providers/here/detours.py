@@ -13,7 +13,7 @@ MIN_OFFSET_MI = 10.0
 MAX_OFFSET_MI = 150.0
 NEAR_MI = 2.0  # a sample this close to another route counts as shared road
 DUPLICATE_OVERLAP = 0.8  # routes sharing at least this much road are near-duplicates
-MAX_SLOWDOWN = 1.6  # routes over 60 % slower than the fastest are absurd
+MAX_SLOWDOWN = 1.6  # detours over 60 % slower than the fastest route are absurd
 _SAMPLE_SPACING_MI = 1.0
 _BUCKET_DEG = 0.1  # spatial hash cell; wider than NEAR_MI everywhere in the US
 _MI_PER_DEG = math.radians(EARTH_RADIUS_MI)
@@ -101,10 +101,15 @@ def overlap(route: Sequence[LatLng], other: Sequence[LatLng]) -> float:
 
 
 def select_distinct(
-    routes: Iterable[ParsedRoute], *, accepted: Sequence[ParsedRoute] = (), limit: int
+    routes: Iterable[ParsedRoute],
+    *,
+    accepted: Sequence[ParsedRoute] = (),
+    limit: int,
+    max_slowdown: float | None = None,
 ) -> list[ParsedRoute]:
-    """Up to ``limit`` of ``routes``, in order, that are neither near-duplicates of an
-    accepted or earlier kept route nor more than 60 % slower than the fastest of them all.
+    """Up to ``limit`` of ``routes``, in order, that are not near-duplicates of an accepted or
+    earlier kept route; with ``max_slowdown`` (for Detour Routes), also none whose Drive Time
+    exceeds that multiple of the fastest of them all.
     """
     candidates = list(routes)
     fastest_s = min(r.drive_s for r in (*accepted, *candidates))
@@ -112,7 +117,7 @@ def select_distinct(
     for route in candidates:
         if len(kept) == limit:
             break
-        if route.drive_s > MAX_SLOWDOWN * fastest_s:
+        if max_slowdown is not None and route.drive_s > max_slowdown * fastest_s:
             continue
         if all(overlap(route.polyline, o.polyline) < DUPLICATE_OVERLAP for o in (*accepted, *kept)):
             kept.append(route)

@@ -407,3 +407,22 @@ async def test_one_malformed_alternative_is_skipped_and_the_others_kept(
     assert [r.label for r in cast(list[Route], routes)][:2] == ["via I-80 W", "via US-40 W"]
     assert "skipped" in caplog.text
     assert "BG4lu5rC" not in caplog.text  # no response content in the log
+
+
+@respx.mock
+async def test_a_slow_here_alternative_is_kept_however_slow(client: httpx.AsyncClient) -> None:
+    body = copy.deepcopy(
+        cast(dict[str, Any], load_fixture("here_routes_denver_salt_lake_city.json"))
+    )
+    for span in body["routes"][2]["sections"][0]["spans"]:
+        span["duration"] *= 2  # US-40 now takes over twice as long as I-80
+    respx.get(HERE_ROUTES_URL).respond(json=body)
+
+    routes = cast(list[Route], await _routes(client))
+
+    assert [(r.label, r.is_detour) for r in routes] == [
+        ("via I-80 W", False),
+        ("via I-70 W", False),
+        ("via US-40 W", False),
+    ]
+    assert routes[2].drive_profile[-1].drive_s == 2 * 34_868

@@ -12,7 +12,12 @@ from pydantic import ValidationError
 from domain.geo import LatLng
 from domain.route import Route
 from providers.errors import ProviderError, ProviderUnavailableError, RouteNotFoundError
-from providers.here.detours import detour_waypoints, farthest_point, select_distinct
+from providers.here.detours import (
+    MAX_SLOWDOWN,
+    detour_waypoints,
+    farthest_point,
+    select_distinct,
+)
 from providers.here.parsing import ParsedRoute, parse_route
 from providers.here.schema import HereRoute, RoutesResponse
 from providers.http import Params, RequestPolicy, get_json
@@ -66,9 +71,10 @@ def _road_labels(routes: Sequence[ParsedRoute]) -> list[str]:
 class HereRouteProvider:
     """``RouteProvider`` backed by HERE Routing v8 with ``transportMode=truck``.
 
-    Asks HERE for two alternatives; if fewer than three distinct Routes come back, routes
-    through points offset from the main Route's midpoint and keeps the distinct, sensible
-    results as Detour Routes named after the town they pass (via ``towns``).
+    Asks HERE for two alternatives (kept unless they repeat an earlier one, however slow);
+    if fewer than three distinct Routes come back, routes through points offset from the main
+    Route's midpoint and keeps the distinct results that are not absurdly slow as Detour
+    Routes named after the town they pass (via ``towns``).
     """
 
     def __init__(
@@ -113,7 +119,9 @@ class HereRouteProvider:
         waypoints = detour_waypoints(kept[0].polyline)
         found = await asyncio.gather(*(self._detour_through(trip, w) for w in waypoints))
         candidates = [route for route in found if route is not None]
-        return select_distinct(candidates, accepted=kept, limit=WANTED_ROUTES - len(kept))
+        return select_distinct(
+            candidates, accepted=kept, limit=WANTED_ROUTES - len(kept), max_slowdown=MAX_SLOWDOWN
+        )
 
     async def _detour_label(
         self, detour: ParsedRoute, main: ParsedRoute, taken: Sequence[str]

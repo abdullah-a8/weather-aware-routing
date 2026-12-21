@@ -4,7 +4,13 @@ from hypothesis import strategies as st
 
 from domain.geo import LatLng, haversine_mi
 from domain.route import ProfilePoint
-from providers.here.detours import detour_waypoints, farthest_point, overlap, select_distinct
+from providers.here.detours import (
+    MAX_SLOWDOWN,
+    detour_waypoints,
+    farthest_point,
+    overlap,
+    select_distinct,
+)
 from providers.here.parsing import ParsedRoute
 
 MI_PER_DEG_LAT = 69.093419
@@ -62,15 +68,25 @@ def test_overlap_is_the_share_of_a_route_lying_near_another() -> None:
     assert overlap(half_shared, NORTHBOUND) == pytest.approx(0.46, abs=0.02)
 
 
-def test_select_distinct_drops_near_duplicates_and_absurdly_slow_routes() -> None:
+def test_select_distinct_drops_near_duplicates_and_absurdly_slow_detours() -> None:
     main = _route(NORTHBOUND, drive_h=2.0)
     duplicate = _route(_line((40.0, -100.0), (42.0, -100.01)), drive_h=2.1)
     elsewhere = _route(_line((40.0, -100.0), (41.0, -99.0), (42.0, -100.0)), drive_h=3.0)
     too_slow = _route(_line((40.0, -100.0), (41.0, -101.0), (42.0, -100.0)), drive_h=3.3)
 
-    kept = select_distinct([main, duplicate, too_slow, elsewhere], limit=3)
+    kept = select_distinct(
+        [duplicate, too_slow, elsewhere], accepted=[main], limit=2, max_slowdown=MAX_SLOWDOWN
+    )
 
-    assert kept == [main, elsewhere]
+    assert kept == [elsewhere]
+
+
+def test_select_distinct_keeps_slow_routes_without_a_slowdown_limit() -> None:
+    main = _route(NORTHBOUND, drive_h=2.0)
+    duplicate = _route(_line((40.0, -100.0), (42.0, -100.01)), drive_h=2.1)
+    slow = _route(_line((40.0, -100.0), (41.0, -101.0), (42.0, -100.0)), drive_h=3.3)
+
+    assert select_distinct([main, duplicate, slow], limit=3) == [main, slow]
 
 
 def test_select_distinct_respects_routes_already_accepted_and_the_limit() -> None:

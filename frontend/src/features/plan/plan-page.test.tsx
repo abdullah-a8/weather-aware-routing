@@ -112,7 +112,13 @@ describe("Plan view", () => {
 		// Arriving on a Plan lands focus on its name.
 		expect(heading).toHaveFocus();
 
-		await user.hover(screen.getByRole("button", { name: "About this trip" }));
+		const line = screen.getByRole("button", {
+			name: "Thu 12 Mar, 8:00 AM MDT · 45,000 lb",
+		});
+		expect(line).toHaveAccessibleDescription(
+			"Gross weight 80,000 lb Sampling interval 25 mi Hours of service On",
+		);
+		await user.hover(line);
 
 		const tip = await waitFor(() => {
 			const popup = document.querySelector("[data-slot=tooltip-content]");
@@ -474,7 +480,7 @@ describe("Plan view", () => {
 			});
 
 			await user.hover(
-				await screen.findByRole("button", { name: "About this trip" }),
+				await screen.findByRole("button", { name: /45,000 lb$/ }),
 			);
 
 			await waitFor(() =>

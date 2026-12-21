@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
 import { BrandMark } from "@/components/brand-mark";
-import { HelpTip } from "@/components/help-tip";
 import { Icon } from "@/components/icon";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -29,26 +28,29 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 			<div className="flex items-center gap-1">
 				<BrandMark />
 				<TripSummary plan={plan} />
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Link
-								to="/"
-								search={{ from: plan.id }}
-								aria-label="Edit trip"
-								className={buttonVariants({
-									variant: "ghost",
-									size: "icon",
-									className: "text-muted-foreground",
-								})}
-							/>
-						}
-					>
-						<Icon icon={PencilEdit02Icon} />
-					</TooltipTrigger>
-					<TooltipContent side="bottom">Edit trip</TooltipContent>
-				</Tooltip>
-				<PlanMenu plan={plan} />
+				{/* Flush with the card's edge, like the trip card's buttons. */}
+				<div className="-mr-1 flex shrink-0">
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<Link
+									to="/"
+									search={{ from: plan.id }}
+									aria-label="Edit trip"
+									className={buttonVariants({
+										variant: "ghost",
+										size: "icon",
+										className: "text-muted-foreground",
+									})}
+								/>
+							}
+						>
+							<Icon icon={PencilEdit02Icon} />
+						</TooltipTrigger>
+						<TooltipContent side="bottom">Edit trip</TooltipContent>
+					</Tooltip>
+					<PlanMenu plan={plan} />
+				</div>
 			</div>
 
 			<StatusChips plan={plan} />
@@ -71,14 +73,33 @@ function TripSummary({ plan }: { plan: Plan }) {
 		headingRef.current?.focus({ preventScroll: true });
 	}, []);
 
+	const details = (
+		<span className="flex flex-col gap-1">
+			<dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
+				<dt>Gross weight</dt>
+				<dd className="tabular-nums">
+					{formatPounds(trip.gross_weight_lb)} lb
+				</dd>
+				<dt>Sampling interval</dt>
+				<dd className="tabular-nums">{trip.sampling_interval_mi} mi</dd>
+				<dt>Hours of service</dt>
+				<dd>{trip.hours_of_service ? "On" : "Off"}</dd>
+			</dl>
+			{note && <span>{note}</span>}
+		</span>
+	);
+
 	return (
-		<div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5">
+		<div className="flex min-w-0 flex-1 flex-col gap-0.5 px-0.5">
 			<h1
 				ref={headingRef}
 				tabIndex={-1}
-				className="flex min-w-0 items-center gap-1.5 text-base leading-6 font-semibold tracking-tight outline-none"
+				className="flex min-w-0 items-center gap-1 text-base leading-6 font-semibold tracking-tight outline-none"
 			>
-				<span className="truncate">{shortPlaceLabel(trip.origin.label)}</span>{" "}
+				{/* Short of room, the Destination gives way first. */}
+				<span className="max-w-[60%] shrink-0 truncate">
+					{shortPlaceLabel(trip.origin.label)}
+				</span>{" "}
 				<Icon
 					icon={ArrowRight02Icon}
 					role="img"
@@ -86,31 +107,31 @@ function TripSummary({ plan }: { plan: Plan }) {
 					aria-label="to"
 					className="shrink-0 text-muted-foreground"
 				/>{" "}
-				<span className="truncate">
+				<span className="min-w-0 truncate">
 					{shortPlaceLabel(trip.destination.label)}
 				</span>
 			</h1>
-			<div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-				<span className="truncate tabular-nums">
+			{/* The line itself shows the rest of the Trip, on hover or focus. */}
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						<button
+							type="button"
+							aria-describedby="trip-summary-details"
+							className="min-w-0 self-start truncate rounded-sm text-left text-xs text-muted-foreground tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-3 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+						/>
+					}
+				>
 					{formatZonedDateTime(trip.departure_utc, trip.origin_time_zone)} ·{" "}
 					{formatPounds(trip.load_weight_lb)} lb
-				</span>
-				<HelpTip id="trip-summary-help" topic="this trip">
-					<span className="flex flex-col gap-1">
-						<dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5">
-							<dt>Gross weight</dt>
-							<dd className="tabular-nums">
-								{formatPounds(trip.gross_weight_lb)} lb
-							</dd>
-							<dt>Sampling interval</dt>
-							<dd className="tabular-nums">{trip.sampling_interval_mi} mi</dd>
-							<dt>Hours of service</dt>
-							<dd>{trip.hours_of_service ? "On" : "Off"}</dd>
-						</dl>
-						{note && <span>{note}</span>}
-					</span>
-				</HelpTip>
-			</div>
+				</TooltipTrigger>
+				<TooltipContent side="bottom" className="block">
+					{details}
+				</TooltipContent>
+			</Tooltip>
+			<span id="trip-summary-details" className="sr-only">
+				{details}
+			</span>
 		</div>
 	);
 }

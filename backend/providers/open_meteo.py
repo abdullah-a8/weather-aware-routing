@@ -1,0 +1,183 @@
+"""Open-Meteo hourly forecasts as domain ``HourlyForecast`` series (no API key).
+
+Every location in a multi-location request counts as one call against Open-Meteo's free
+limits, so callers should pass grid cell centres (ADR 0006) and cache by cell; this provider
+batches what it is given into chunks.
+"""
+
+import asyncio
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import cast
+
+import httpx
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from domain.forecast import HourlyForecast
+from domain.geo import LatLng
+from providers.errors import ProviderUnavailableError
+from providers.http import get_json
+
+logger = logging.getLogger(__name__)
+
+SERVICE = "Open-Meteo"
+HOURLY = "wind_speed_10m,wind_gusts_10m,rain,showers,snowfall,temperature_2m,weather_code"
+CHUNK_SIZE = 100  # locations per request; keeps URLs ~2 kB
+PAST_DAYS = 92  # the forecast API serves about three months back ...
+_HOUR = timedelta(hours=1)
+_STAMP = "%Y-%m-%dT%H:%M"
+
+type Column = tuple[float | None, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OpenMeteoEndpoint:
+    """Where to ask, and how many days ahead it serves (``None``: no window limit to apply)."""
+
+    url: str
+    horizon_days: int | None
+
+
+# ... and today plus 15 days ahead; it rejects requests reaching outside that window.
+FORECAST_API = OpenMeteoEndpoint("https://api.open-meteo.com/v1/forecast", horizon_days=16)
+# Archived past forecasts, same variables and units: what Scenarios are recorded from.
+HISTORICAL_FORECAST_API = OpenMeteoEndpoint(
+    "https://historical-forecast-api.open-meteo.com/v1/forecast", horizon_days=None
+)
+
+
+class _Hourly(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    time: tuple[str, ...]
+    wind_speed_10m: Column
+    wind_gusts_10m: Column
+    rain: Column
+    showers: Column
+    snowfall: Column
+    temperature_2m: Column
+    weather_code: tuple[int | None, ...]
+
+
+class _Location(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    hourly: _Hourly
+
+
+def _floor_hour(at: datetime) -> datetime:
+    return at.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+
+
+def _ceil_hour(at: datetime) -> datetime:
+    floored = _floor_hour(at)
+    return floored if floored == at else floored + _HOUR
+
+
+def _sum(a: float | None, b: float | None) -> float | None:
+    return None if a is None or b is None else a + b
+
+
+def _forecast(raw: object) -> HourlyForecast | None:
+    """The domain series for one location's JSON, or ``None`` if it is unusable."""
+    try:
+        hourly = _Location.model_validate(raw).hourly
+        return HourlyForecast(
+            hours_utc=tuple(datetime.strptime(t, _STAMP).replace(tzinfo=UTC) for t in hourly.time),
+            wind_mph=hourly.wind_speed_10m,
+            gust_mph=hourly.wind_gusts_10m,
+            rain_in_per_h=tuple(
+                _sum(r, s) for r, s in zip(hourly.rain, hourly.showers, strict=True)
+            ),
+            snow_in_per_h=hourly.snowfall,  # inches of snow, not water equivalent
+            temperature_f=hourly.temperature_2m,
+            weather_code=hourly.weather_code,
+        )
+    except (ValidationError, ValueError) as error:
+        logger.warning("unusable Open-Meteo location: %s", error)
+        return None
+
+
+def _coordinate(value: float) -> str:
+    return f"{value:.4f}".rstrip("0").rstrip(".")
+
+
+class OpenMeteoForecastProvider:
+    """``ForecastProvider`` backed by Open-Meteo's forecast API (or, for recording Scenarios,
+    its Historical Forecast API).
+
+    A failed or unreadable chunk becomes ``None`` for its locations (the domain shows them as
+    Unknown); throttling raises ``ProviderRateLimitedError`` so the caller can say so.
+    """
+
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        *,
+        endpoint: OpenMeteoEndpoint = FORECAST_API,
+        chunk_size: int = CHUNK_SIZE,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        retry_backoff_s: float = 0.5,
+    ) -> None:
+        self._client = client
+        self._endpoint = endpoint
+        self._chunk_size = chunk_size
+        self._now = now
+        self._retry_backoff_s = retry_backoff_s
+
+    def _servable(self, start: datetime, end: datetime) -> tuple[datetime, datetime]:
+        """The part of ``start``...``end`` the API will serve (it rejects anything outside)."""
+        horizon_days = self._endpoint.horizon_days
+        if horizon_days is None:
+            return start, end
+        today = _floor_hour(self._now()).replace(hour=0)
+        first = today - timedelta(days=PAST_DAYS)
+        last = today + timedelta(days=horizon_days) - _HOUR
+        return max(start, first), min(end, last)
+
+    async def _chunk(
+        self, locations: Sequence[LatLng], start: datetime, end: datetime
+    ) -> list[HourlyForecast | None]:
+        params = {
+            "latitude": ",".join(_coordinate(p.lat) for p in locations),
+            "longitude": ",".join(_coordinate(p.lng) for p in locations),
+            "hourly": HOURLY,
+            "wind_speed_unit": "mph",
+            "precipitation_unit": "inch",
+            "temperature_unit": "fahrenheit",
+            "timezone": "GMT",
+            "start_hour": start.strftime(_STAMP),
+            "end_hour": end.strftime(_STAMP),
+        }
+        unknown: list[HourlyForecast | None] = [None] * len(locations)
+        try:
+            body = await get_json(
+                self._client,
+                self._endpoint.url,
+                params,
+                service=SERVICE,
+                retry_backoff_s=self._retry_backoff_s,
+            )
+        except ProviderUnavailableError as error:
+            logger.warning("forecast chunk of %d locations failed: %s", len(locations), error)
+            return unknown
+        # One location comes back as an object, several as a list in request order.
+        items = cast(list[object], body) if isinstance(body, list) else [body]
+        if len(items) != len(locations):
+            logger.warning("Open-Meteo returned %d of %d locations", len(items), len(locations))
+            return unknown
+        return [_forecast(item) for item in items]
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> list[HourlyForecast | None]:
+        start, end = self._servable(_floor_hour(start_utc), _ceil_hour(end_utc))
+        if start > end or not locations:
+            return [None] * len(locations)
+        chunks = [
+            locations[i : i + self._chunk_size] for i in range(0, len(locations), self._chunk_size)
+        ]
+        results = await asyncio.gather(*(self._chunk(c, start, end) for c in chunks))
+        return [forecast for chunk in results for forecast in chunk]

@@ -33,19 +33,22 @@ export function riskMiles(
 
 /**
  * The Route's length split by Risk Level, in proportion: Low…No Travel, then
- * Unknown. Each part names its exact miles on hover or keyboard focus.
+ * Unknown. Each part names its exact miles on hover or keyboard focus; with
+ * `legend`, every level's miles are listed under the bar as well.
  */
 export function RiskMilesBar({
 	summary,
 	distanceMi,
+	legend = false,
 }: {
 	summary: RouteSummary;
 	distanceMi: number;
+	legend?: boolean;
 }) {
 	const parts = riskMiles(summary);
 	return (
-		<div className="flex flex-col gap-1.5">
-			<div className="flex h-2.5 w-full gap-px overflow-hidden rounded-full">
+		<div className="relative z-[1] flex flex-col gap-2">
+			<div className="flex h-1.5 w-full gap-px rounded-full">
 				{parts.map(({ status, miles }) => (
 					<Tooltip key={status}>
 						<TooltipTrigger
@@ -70,19 +73,24 @@ export function RiskMilesBar({
 					</Tooltip>
 				))}
 			</div>
-			<ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-				{parts.map(({ status, miles }) => (
-					<li key={status} className="flex items-center gap-1.5">
-						<RiskDot status={status} className="size-2" />
-						<span>
-							{riskLabel(status)}{" "}
-							<span className="text-foreground tabular-nums">
-								{formatMiles(miles)}
+			{legend && (
+				<ul
+					aria-label="Risk miles"
+					className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
+				>
+					{parts.map(({ status, miles }) => (
+						<li key={status} className="flex items-center gap-1.5">
+							<RiskDot status={status} className="size-2" />
+							<span>
+								{riskLabel(status)}{" "}
+								<span className="text-foreground tabular-nums">
+									{formatMiles(miles)}
+								</span>
 							</span>
-						</span>
-					</li>
-				))}
-			</ul>
+						</li>
+					))}
+				</ul>
+			)}
 		</div>
 	);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Plan, Route } from "@/api/types";
 import { MapLayout } from "@/components/map-layout";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -8,8 +8,8 @@ import { PlanHeader } from "./plan-header";
 import { PlanNotices } from "./plan-notices";
 import { PlanViewProvider } from "./plan-view-store";
 import { explainRecommendation } from "./recommendation";
-import { RecommendationCallout } from "./recommendation-callout";
 import { RouteCard } from "./route-card";
+import { DETAIL_HEADING_ID, RouteDetail } from "./route-detail";
 
 type PlanViewProps = {
 	plan: Plan;
@@ -31,32 +31,45 @@ export function PlanView({
 		[plan],
 	);
 	const ordered = useMemo(() => rankedRoutes(plan), [plan]);
-	// The selected Route's timeline can be closed; selecting a Route opens it.
-	const [collapsedId, setCollapsedId] = useState<string | null>(null);
-	const [scrollToId, setScrollToId] = useState<string | null>(null);
-	const select = (routeId: string) => {
-		setCollapsedId(null);
-		if (routeId === selected.id) return;
-		setScrollToId(routeId);
-		onSelectRoute(routeId);
+	const noSafeRoute = plan.no_safe_route;
+
+	// The Route whose detail is open in place of the list (always the one
+	// it selected), local to this Plan and never in the link: a new Plan
+	// arrives on its list.
+	const [detail, setDetail] = useState<{ planId: string; routeId: string }>();
+	const detailRoute =
+		detail?.planId === plan.id
+			? plan.routes.find((r) => r.id === detail.routeId)
+			: undefined;
+	const panelRef = useRef<HTMLDivElement>(null);
+	const focusNext = useRef<string | null>(null);
+
+	/** Selects a Route (card, map line or label) and opens its detail. */
+	const open = (routeId: string) => {
+		if (routeId !== selected.id) onSelectRoute(routeId);
+		setDetail({ planId: plan.id, routeId });
+		focusNext.current = DETAIL_HEADING_ID;
 	};
-	const activate = (routeId: string) => {
-		if (routeId !== selected.id) select(routeId);
-		else setCollapsedId(collapsedId === routeId ? null : routeId);
+	const back = () => {
+		setDetail(undefined);
+		focusNext.current = `route-${detailRoute?.id ?? selected.id}-button`;
 	};
-	// Once the newly selected Route is in place (the old timeline closed),
-	// bring its heading to the top of the panel.
-	useEffect(() => {
-		if (scrollToId === null || scrollToId !== selected.id) return;
-		setScrollToId(null);
-		const reduce = window.matchMedia?.(
-			"(prefers-reduced-motion: reduce)",
-		).matches;
-		document.getElementById(`route-${scrollToId}-heading`)?.scrollIntoView({
-			block: "start",
-			behavior: reduce ? "auto" : "smooth",
-		});
-	}, [scrollToId, selected.id]);
+
+	// Once the column has swapped: a detail opens at its top, focused on
+	// its name; back on the list, focus returns to the Route's card.
+	useLayoutEffect(() => {
+		const id = focusNext.current;
+		if (!id) return;
+		focusNext.current = null;
+		if (id === DETAIL_HEADING_ID) {
+			const column = panelRef.current?.closest("[data-panel-scroll]");
+			if (column) column.scrollTop = 0;
+		}
+		document
+			.getElementById(id)
+			?.focus({ preventScroll: id === DETAIL_HEADING_ID });
+	});
+
 	useDocumentTitle(
 		`${shortPlaceLabel(plan.trip.origin.label)} → ${shortPlaceLabel(plan.trip.destination.label)}`,
 	);
@@ -66,38 +79,47 @@ export function PlanView({
 			<MapLayout
 				label="Plan"
 				panel={
-					<div className="flex min-h-full flex-col gap-4 px-4 pt-1 pb-4 md:pt-4">
+					<div
+						ref={panelRef}
+						className="flex min-h-full flex-col gap-4 px-4 pt-1 pb-4 md:pt-4"
+					>
 						<PlanHeader plan={plan} />
 						<PlanNotices plan={plan} />
-						<RecommendationCallout
-							route={recommended}
-							explanation={explanation}
-							noSafeRoute={plan.no_safe_route}
-						/>
-						<section aria-label="Routes" className="flex flex-col gap-3">
-							<h2 className="text-label font-semibold">
-								Routes{" "}
-								<span className="font-normal text-muted-foreground">
-									ranked best first
-								</span>
-							</h2>
-							{ordered.map((route) => (
-								<RouteCard
-									key={route.id}
-									route={route}
-									recommended={route.id === recommended.id}
-									selected={route.id === selected.id}
-									expanded={
-										route.id === selected.id && collapsedId !== route.id
-									}
-									reason={explanation.reasons[route.id]}
-									onSelect={activate}
-								/>
-							))}
-						</section>
+						{detailRoute ? (
+							<RouteDetail
+								route={detailRoute}
+								recommended={
+									detailRoute.id === recommended.id ? { noSafeRoute } : null
+								}
+								reason={
+									detailRoute.id === recommended.id
+										? explanation.headline
+										: explanation.reasons[detailRoute.id]
+								}
+								onBack={back}
+							/>
+						) : (
+							<section aria-label="Routes" className="flex flex-col gap-2">
+								<h2 className="sr-only">Routes</h2>
+								{ordered.map((route) => (
+									<RouteCard
+										key={route.id}
+										route={route}
+										recommendation={
+											route.id === recommended.id
+												? { headline: explanation.headline, noSafeRoute }
+												: undefined
+										}
+										lossChip={explanation.chips[route.id]}
+										selected={route.id === selected.id}
+										onOpen={open}
+									/>
+								))}
+							</section>
+						)}
 					</div>
 				}
-				map={<PlanMap plan={plan} selected={selected} onSelectRoute={select} />}
+				map={<PlanMap plan={plan} selected={selected} onSelectRoute={open} />}
 			/>
 		</PlanViewProvider>
 	);

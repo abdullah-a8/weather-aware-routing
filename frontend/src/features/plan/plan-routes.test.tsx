@@ -1,0 +1,240 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { renderPlan, WYOMING } from "@/test/render-plan";
+
+vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
+vi.mock("@/devtools", () => ({ default: () => null }));
+
+/** A Route's card in the list, or its detail card, by Route label. */
+const article = (name: RegExp) => screen.getByRole("article", { name });
+
+/** The button that makes up a Route's card in the list. */
+const cardButton = (name: RegExp) =>
+	within(screen.getByRole("region", { name: "Routes" })).getByRole("button", {
+		name,
+	});
+
+async function openWyoming(path = `/plan/${WYOMING.id}`) {
+	const app = await renderPlan(path);
+	await screen.findByRole("heading", { level: 1 });
+	return app;
+}
+
+describe("Route list", () => {
+	it("arrives on the list, best first, with the Recommendation selected and no detail open", async () => {
+		await openWyoming();
+
+		const routes = within(screen.getByRole("region", { name: "Routes" }));
+		expect(routes.getAllByRole("article").map((a) => a.id)).toEqual([
+			"route-route-2",
+			"route-route-3",
+			"route-route-1",
+		]);
+		expect(cardButton(/via I-70 W/)).toHaveAttribute("aria-current", "true");
+		expect(cardButton(/via I-80 W/)).not.toHaveAttribute("aria-current");
+		expect(
+			screen.queryByRole("region", { name: /^Checkpoint timeline/ }),
+		).not.toBeInTheDocument();
+	});
+
+	it("arrives with the Route named in the link selected, still on the list", async () => {
+		await openWyoming(`/plan/${WYOMING.id}?route=route-3`);
+
+		expect(cardButton(/via US-40 W/)).toHaveAttribute("aria-current", "true");
+		expect(screen.getAllByRole("article")).toHaveLength(3);
+	});
+});
+
+describe("Route detail", () => {
+	it("opens from a card, selecting the Route and keeping the choice in the link", async () => {
+		const { router, user } = await openWyoming();
+
+		await user.click(cardButton(/via I-80 W/));
+
+		await waitFor(() =>
+			expect(router.state.location.search).toEqual({ route: "route-1" }),
+		);
+		// The detail replaces the list in the column.
+		expect(
+			screen.queryByRole("region", { name: "Routes" }),
+		).not.toBeInTheDocument();
+		const detail = article(/via I-80 W/);
+		expect(screen.getAllByRole("article")).toEqual([detail]);
+		expect(
+			within(detail).getByRole("heading", { level: 2, name: "via I-80 W" }),
+		).toHaveFocus();
+		const timeline = within(detail).getByRole("region", {
+			name: "Checkpoint timeline for via I-80 W",
+		});
+		expect(
+			within(timeline).getByText("Wind 47 mph · load rule"),
+		).toBeInTheDocument();
+	});
+
+	it("goes back to the list from All routes, keeping the selection and focusing its card", async () => {
+		const { router, user } = await openWyoming();
+		await user.click(cardButton(/via I-80 W/));
+
+		await user.click(screen.getByRole("button", { name: "All routes" }));
+
+		expect(screen.getAllByRole("article")).toHaveLength(3);
+		expect(cardButton(/via I-80 W/)).toHaveFocus();
+		expect(cardButton(/via I-80 W/)).toHaveAttribute("aria-current", "true");
+		expect(router.state.location.search).toEqual({ route: "route-1" });
+	});
+
+	it("opens from the keyboard and goes back on Escape", async () => {
+		const { user } = await openWyoming();
+		cardButton(/via US-40 W/).focus();
+
+		await user.keyboard("{Enter}");
+		expect(
+			screen.getByRole("region", {
+				name: "Checkpoint timeline for via US-40 W",
+			}),
+		).toBeInTheDocument();
+
+		await user.keyboard("{Escape}");
+		expect(screen.getAllByRole("article")).toHaveLength(3);
+		expect(cardButton(/via US-40 W/)).toHaveFocus();
+	});
+
+	it("closes a pinned Checkpoint's popup on Escape before leaving the detail", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-70 W/));
+		const row = screen.getByRole("button", { name: /^Mile 25, Moderate,/ });
+		await user.click(row);
+		expect(screen.getByTestId("map-popup")).toBeInTheDocument();
+
+		await user.keyboard("{Escape}");
+		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
+		expect(article(/via I-70 W/)).toBeInTheDocument();
+		expect(screen.getAllByRole("article")).toHaveLength(1);
+
+		await user.keyboard("{Escape}");
+		expect(screen.getAllByRole("article")).toHaveLength(3);
+	});
+
+	it("opens from the Route's label on the map", async () => {
+		const { router, user } = await openWyoming();
+
+		await user.click(
+			screen.getByRole("button", { name: "via I-80 W: select this Route" }),
+		);
+
+		await waitFor(() =>
+			expect(router.state.location.search).toEqual({ route: "route-1" }),
+		);
+		expect(
+			screen.getByRole("region", {
+				name: "Checkpoint timeline for via I-80 W",
+			}),
+		).toBeInTheDocument();
+	});
+
+	it("opens at the top of the column", async () => {
+		const { user } = await openWyoming();
+		const column = screen
+			.getByRole("region", { name: "Plan" })
+			.querySelector<HTMLElement>("[data-panel-scroll]");
+		if (!column) throw new Error("no scrolling column");
+		column.scrollTop = 240;
+
+		await user.click(cardButton(/via US-40 W/));
+
+		expect(column.scrollTop).toBe(0);
+	});
+
+	it("sums up the Route in a grid of its numbers, each hard word explained in a tooltip", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-70 W/));
+
+		const stats = within(article(/via I-70 W/));
+		const fact = (term: string) =>
+			stats.getByText(term, { selector: "dt, dt *" }).closest("div");
+		expect(fact("Trip time")).toHaveTextContent(/^Trip time9 h 22 min$/);
+		expect(fact("Drive time")).toHaveTextContent(/^Drive time8 h 52 min$/);
+		expect(fact("Arrives")).toHaveTextContent(/^ArrivesThu 5:22 PM MDT$/);
+		expect(fact("Distance")).toHaveTextContent(/^Distance525 mi$/);
+		expect(fact("Rest stops")).toHaveTextContent(/^Rest stops1$/);
+		expect(fact("Avg. risk")).toHaveTextContent(/^Avg\. risk0\.10$/);
+
+		expect(
+			stats.getByRole("button", { name: "Trip time" }),
+		).toHaveAccessibleDescription("Drive time plus breaks and rests");
+		const avg = stats.getByRole("button", { name: "Avg. risk" });
+		expect(avg).toHaveAccessibleDescription(
+			"Coverage-weighted, Low 0 to No Travel 4",
+		);
+		await user.hover(avg);
+		await waitFor(() =>
+			expect(
+				document.querySelector("[data-slot=tooltip-content]"),
+			).toHaveTextContent("Coverage-weighted, Low 0 to No Travel 4"),
+		);
+	});
+
+	it("marks the Recommendation and says why it won", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-70 W/));
+
+		const detail = article(/via I-70 W/);
+		expect(within(detail).getByText("Recommended")).toBeInTheDocument();
+		expect(detail).toHaveTextContent(
+			"Avoids 75 mi of No Travel on I\u201180 W · +40 min",
+		);
+	});
+
+	it("gives another Route's Risk Miles by level and why it ranks lower", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-80 W/));
+
+		const detail = article(/via I-80 W/);
+		expect(within(detail).queryByText("Recommended")).not.toBeInTheDocument();
+		const legend = within(
+			within(detail).getByRole("list", { name: "Risk miles" }),
+		);
+		expect(legend.getByText("No Travel").parentElement).toHaveTextContent(
+			"No Travel 75 mi",
+		);
+		expect(legend.getByText("Severe").parentElement).toHaveTextContent(
+			"Severe 100 mi",
+		);
+		expect(detail).toHaveTextContent(
+			"Ranked below I\u201170 W: 75 mi No Travel, against none",
+		);
+	});
+
+	it("pins a Checkpoint from the timeline and shows its facts over the map", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-70 W/));
+		const row = screen.getByRole("button", { name: /^Mile 25, Moderate,/ });
+
+		await user.hover(row);
+		// Hovering a row only highlights it on the map.
+		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
+
+		await user.click(row);
+		expect(row).toHaveAttribute("aria-pressed", "true");
+		const popup = screen.getByTestId("map-popup");
+		expect(popup).toHaveTextContent("ETA 8:39 AM MDT");
+		expect(popup).toHaveTextContent("Gust75 mph");
+
+		await user.click(row);
+		expect(row).toHaveAttribute("aria-pressed", "false");
+		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
+	});
+
+	it("lists the Route's Checkpoints, Rest Stops and days", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-70 W/));
+
+		const timeline = within(
+			screen.getByRole("list", { name: "Checkpoints on via I-70 W" }),
+		);
+		// 22 Checkpoints, one 30-minute break, one day heading.
+		expect(timeline.getAllByRole("listitem")).toHaveLength(24);
+		expect(timeline.getByText("30-minute break")).toBeInTheDocument();
+		expect(timeline.getByText("Thu 12 Mar")).toBeInTheDocument();
+	});
+});

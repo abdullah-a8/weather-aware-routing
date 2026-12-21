@@ -1,136 +1,109 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import type { Route } from "@/api/types";
-import { Icon } from "@/components/icon";
 import { formatDuration, formatMiles } from "@/lib/format";
 import { formatZonedWeekdayTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { CheckpointTimeline } from "./checkpoint-timeline";
 import { RecommendedSign } from "./recommended-sign";
 import { RiskMilesBar } from "./risk-miles-bar";
 
 type RouteCardProps = {
 	route: Route;
-	recommended: boolean;
+	/** The recommended Route's card carries the badge and why it won. */
+	recommendation?: { headline: string; noSafeRoute: boolean };
+	/** The one fact another Route loses on, e.g. "75 mi No Travel". */
+	lossChip?: string;
 	selected: boolean;
-	/** Its Checkpoint timeline is open (the selected Route's, unless collapsed). */
-	expanded: boolean;
-	/** Why it ranks below the Recommendation (other Routes only). */
-	reason?: string;
-	onSelect: (routeId: string) => void;
+	onOpen: (routeId: string) => void;
 };
 
 /**
- * One Route's Summary. Activating its heading (click or Enter/Space) selects
- * it, which draws it on top of the map and opens its Checkpoint timeline; on
- * the selected Route it opens or closes the timeline.
+ * One Route in the list, compact: its name and Trip time, when it arrives and
+ * how far, its Risk Miles as a bar, and why it won or what it loses on. The
+ * whole card is one button (its name, stretched over the card) that selects
+ * the Route and opens its detail; the bar stays above it for its tooltips.
  */
 export function RouteCard({
 	route,
-	recommended,
+	recommendation,
+	lossChip,
 	selected,
-	expanded,
-	reason,
-	onSelect,
+	onOpen,
 }: RouteCardProps) {
-	const { summary } = route;
-	const rests = route.rest_stops.length;
-	const headingId = `route-${route.id}-heading`;
-	const timelineId = `route-${route.id}-timeline`;
-
+	const nameId = `route-${route.id}-name`;
 	return (
 		<article
-			aria-labelledby={headingId}
+			id={`route-${route.id}`}
+			aria-labelledby={nameId}
 			data-selected={selected || undefined}
 			className={cn(
-				"flex flex-col rounded-xl border bg-card text-card-foreground transition-colors",
+				"relative flex flex-col gap-2.5 rounded-xl p-3 transition-colors",
 				selected
-					? "border-foreground/35 shadow-[0_1px_0_0_var(--border)]"
-					: "hover:border-foreground/20",
+					? "bg-background ring-[1.5px] ring-foreground/55"
+					: "bg-muted/50 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70",
 			)}
 		>
-			<button
-				type="button"
-				id={headingId}
-				aria-expanded={expanded}
-				aria-controls={timelineId}
-				onClick={() => onSelect(route.id)}
-				className="flex flex-col gap-3 rounded-xl p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-			>
-				<span className="flex items-start justify-between gap-3">
-					<span className="flex min-w-0 flex-col gap-1">
-						<span className="flex flex-wrap items-center gap-1.5">
-							{recommended && <RecommendedSign />}
-							{route.is_detour && (
-								<span className="inline-flex h-5 items-center rounded-md border border-dashed px-1.5 text-xs text-muted-foreground">
-									Detour Route
-								</span>
-							)}
-						</span>
-						<span className="text-base leading-tight font-semibold">
-							{route.label}
-						</span>
-					</span>
-					<span className="flex shrink-0 items-center gap-1.5 pt-0.5">
-						<span className="text-base font-semibold tabular-nums">
-							{formatMiles(route.distance_mi)}
-						</span>
-						<Icon
-							icon={ArrowDown01Icon}
-							className={cn(
-								"text-muted-foreground transition-transform",
-								expanded && "rotate-180",
-							)}
-						/>
-					</span>
-				</span>
-				<span className="grid grid-cols-3 gap-2 text-xs">
-					<Stat label="Drive Time" value={formatDuration(route.drive_s)} />
-					<Stat label="Trip Time" value={formatDuration(route.trip_s)} />
-					<Stat
-						label="Arrives"
-						value={formatZonedWeekdayTime(
-							route.arrival_utc,
-							route.arrival_time_zone,
+			<div className="flex items-start gap-3">
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+					<div className="flex min-w-0 items-center gap-2">
+						<h3 id={nameId} className="min-w-0 truncate font-semibold">
+							<button
+								type="button"
+								id={`route-${route.id}-button`}
+								aria-current={selected || undefined}
+								onClick={() => onOpen(route.id)}
+								className="text-left outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+							>
+								<RouteName label={route.label} />
+							</button>
+						</h3>
+						{recommendation && (
+							<RecommendedSign noSafeRoute={recommendation.noSafeRoute} />
 						)}
-					/>
-				</span>
-			</button>
-			<div className="flex flex-col gap-2 px-3 pb-3">
-				<RiskMilesBar summary={summary} distanceMi={route.distance_mi} />
-				<p className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
-					<span>
-						Average Risk{" "}
-						<span className="font-medium text-foreground tabular-nums">
-							{summary.average_risk === null
-								? "Unknown"
-								: summary.average_risk.toFixed(2)}
+					</div>
+					<p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
+						<span>
+							Arrives{" "}
+							{formatZonedWeekdayTime(
+								route.arrival_utc,
+								route.arrival_time_zone,
+							)}{" "}
+							· {formatMiles(route.distance_mi)}
 						</span>
-					</span>
-					<span>
-						{rests === 0
-							? "No Rest Stops"
-							: `${rests} Rest Stop${rests === 1 ? "" : "s"}`}
-					</span>
-				</p>
-				{reason && <p className="text-xs text-muted-foreground">{reason}</p>}
+						{route.is_detour && <DetourChip />}
+					</p>
+				</div>
+				<span className="shrink-0 text-lg leading-6 font-semibold tabular-nums">
+					{formatDuration(route.trip_s)}
+				</span>
 			</div>
-			<section
-				id={timelineId}
-				aria-label={`Checkpoint timeline for ${route.label}`}
-				hidden={!expanded}
-				className="border-t px-3 pt-1 pb-2"
-			>
-				{expanded && <CheckpointTimeline route={route} />}
-			</section>
+			<RiskMilesBar summary={route.summary} distanceMi={route.distance_mi} />
+			{recommendation && (
+				<section aria-label="Recommendation" className="text-sm text-pretty">
+					{recommendation.headline}
+				</section>
+			)}
+			{lossChip && (
+				<span className="inline-flex h-6 items-center self-start rounded-full bg-background px-2 text-xs font-medium whitespace-nowrap shadow-xs ring-1 ring-border dark:bg-muted">
+					{lossChip}
+				</span>
+			)}
 		</article>
 	);
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** "I-70 W", with the "via" that names it in full kept for screen readers. */
+export function RouteName({ label }: { label: string }) {
+	if (!label.startsWith("via ")) return label;
 	return (
-		<span className="flex min-w-0 flex-col">
-			<span className="text-muted-foreground">{label}</span>
-			<span className="truncate font-medium tabular-nums">{value}</span>
+		<>
+			<span className="sr-only">via</span> {label.slice(4)}
+		</>
+	);
+}
+
+export function DetourChip() {
+	return (
+		<span className="inline-flex h-5 items-center rounded-full border border-dashed border-muted-foreground/50 px-1.5 text-xs text-muted-foreground">
+			Detour
 		</span>
 	);
 }

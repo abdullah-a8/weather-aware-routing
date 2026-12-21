@@ -41,7 +41,10 @@ export function MapLayout({ label, panel, map }: MapLayoutProps) {
 				>
 					<span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
 				</button>
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:rounded-2xl">
+				<div
+					data-panel-scroll
+					className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:rounded-2xl"
+				>
 					{panel}
 				</div>
 			</section>

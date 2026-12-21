@@ -1,0 +1,150 @@
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import type { KeyboardEvent, ReactNode } from "react";
+import type { Route } from "@/api/types";
+import { Icon } from "@/components/icon";
+import { IconButton } from "@/components/icon-button";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { formatDuration, formatMiles } from "@/lib/format";
+import { formatZonedWeekdayTime } from "@/lib/time";
+import { CheckpointTimeline } from "./checkpoint-timeline";
+import { usePlanViewStore } from "./plan-view-store";
+import { RecommendedSign } from "./recommended-sign";
+import { RiskMilesBar } from "./risk-miles-bar";
+import { DetourChip, RouteName } from "./route-card";
+
+export const DETAIL_HEADING_ID = "route-detail-heading";
+
+const HINTS = {
+	trip: "Drive time plus breaks and rests",
+	risk: "Coverage-weighted, Low 0 to No Travel 4",
+} as const;
+
+type RouteDetailProps = {
+	route: Route;
+	/** The recommended Route's detail carries the badge. */
+	recommended: { noSafeRoute: boolean } | null;
+	/** Why it won (the Recommendation) or ranks lower (any other Route). */
+	reason: string | undefined;
+	onBack: () => void;
+};
+
+/**
+ * One Route in full, in place of the list: its numbers, its Risk Miles by
+ * level, why it won or ranks lower, and its Checkpoint timeline. Back (or
+ * Escape, once no Checkpoint popup is pinned) returns to the list.
+ */
+export function RouteDetail({
+	route,
+	recommended,
+	reason,
+	onBack,
+}: RouteDetailProps) {
+	const store = usePlanViewStore();
+	const rests = route.rest_stops.length;
+	const average = route.summary.average_risk;
+
+	// A pinned popup closes first (its own Escape handler, on the document,
+	// runs after this one); the next Escape goes back.
+	const backOnEscape = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || store.get().pinned !== null) return;
+		onBack();
+	};
+
+	return (
+		<article
+			aria-labelledby={DETAIL_HEADING_ID}
+			onKeyDown={backOnEscape}
+			className="flex flex-col gap-4"
+		>
+			<div className="flex flex-col gap-1.5">
+				<div className="-ml-2 flex min-w-0 items-center gap-1.5">
+					<IconButton label="All routes" side="bottom" onClick={onBack}>
+						<Icon icon={ArrowLeft02Icon} />
+					</IconButton>
+					<h2
+						id={DETAIL_HEADING_ID}
+						tabIndex={-1}
+						className="min-w-0 truncate text-lg leading-7 font-semibold tracking-tight outline-none"
+					>
+						<RouteName label={route.label} />
+					</h2>
+					{recommended && (
+						<RecommendedSign noSafeRoute={recommended.noSafeRoute} />
+					)}
+					{route.is_detour && <DetourChip />}
+				</div>
+				{reason && <p className="text-sm text-pretty">{reason}</p>}
+			</div>
+
+			<dl className="grid grid-cols-3 gap-x-3 gap-y-3">
+				<Fact term={<HintTerm hint="trip">Trip time</HintTerm>}>
+					{formatDuration(route.trip_s)}
+				</Fact>
+				<Fact term="Drive time">{formatDuration(route.drive_s)}</Fact>
+				<Fact term="Arrives">
+					{formatZonedWeekdayTime(route.arrival_utc, route.arrival_time_zone)}
+				</Fact>
+				<Fact term="Distance">{formatMiles(route.distance_mi)}</Fact>
+				<Fact term="Rest stops">{rests === 0 ? "None" : rests}</Fact>
+				<Fact term={<HintTerm hint="risk">Avg. risk</HintTerm>}>
+					{average === null ? "Unknown" : average.toFixed(2)}
+				</Fact>
+			</dl>
+			<span id="route-hint-trip" className="sr-only">
+				{HINTS.trip}
+			</span>
+			<span id="route-hint-risk" className="sr-only">
+				{HINTS.risk}
+			</span>
+
+			<RiskMilesBar
+				summary={route.summary}
+				distanceMi={route.distance_mi}
+				legend
+			/>
+
+			<section aria-label={`Checkpoint timeline for ${route.label}`}>
+				<CheckpointTimeline route={route} />
+			</section>
+		</article>
+	);
+}
+
+function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
+	return (
+		<div className="flex min-w-0 flex-col gap-0.5">
+			<dt className="text-xs text-muted-foreground">{term}</dt>
+			<dd className="truncate font-semibold tabular-nums">{children}</dd>
+		</div>
+	);
+}
+
+/** A term that explains itself in a tooltip, on hover or keyboard focus. */
+function HintTerm({
+	hint,
+	children,
+}: {
+	hint: keyof typeof HINTS;
+	children: string;
+}) {
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<button
+						type="button"
+						aria-describedby={`route-hint-${hint}`}
+						className="rounded-sm underline decoration-muted-foreground/40 decoration-dotted underline-offset-3 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+					/>
+				}
+			>
+				{children}
+			</TooltipTrigger>
+			<TooltipContent side="bottom">{HINTS[hint]}</TooltipContent>
+		</Tooltip>
+	);
+}

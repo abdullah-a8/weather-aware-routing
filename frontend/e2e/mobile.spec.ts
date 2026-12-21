@@ -81,6 +81,10 @@ test.describe("on a 390 × 844 phone", () => {
 		);
 
 		await page
+			.getByRole("article", { name: /via I-70 W/ })
+			.getByRole("button", { name: /via I-70 W/ })
+			.click();
+		await page
 			.getByRole("region", { name: "Checkpoint timeline for via I-70 W" })
 			.getByRole("button", { name: /^Mile 25, / })
 			.click();

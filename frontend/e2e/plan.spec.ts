@@ -8,6 +8,12 @@ const card = (page: Page, label: string) =>
 const timeline = (page: Page, label: string) =>
 	page.getByRole("region", { name: `Checkpoint timeline for ${label}` });
 
+/** Opens a Route's detail card from its compact card in the list. */
+const openRoute = (page: Page, label: string) =>
+	card(page, label)
+		.getByRole("button", { name: new RegExp(label) })
+		.click();
+
 /** The Forecast Hour label beside Play, e.g. "+0 h · Thu 8:00 AM MDT". */
 const hourLabel = (page: Page) =>
 	page.getByRole("status").filter({ hasText: / h · / });
@@ -40,13 +46,19 @@ test("replays the Wyoming Scenario and recommends I-70 over the faster, windswep
 	await expect(card(page, "via I-70 W")).toContainText("Recommended");
 	await expect(card(page, "via I-80 W")).not.toContainText("Recommended");
 
-	// I-80's Risk Miles, and why it ranks last.
+	// I-80's card names what it loses on; its detail gives its Risk Miles
+	// by level and why it ranks last.
+	await expect(card(page, "via I-80 W")).toContainText("75 mi No Travel");
+	await openRoute(page, "via I-80 W");
 	const i80 = card(page, "via I-80 W");
+	await expect(page.getByRole("article")).toHaveCount(1);
 	await expect(i80).toContainText("No Travel 75 mi");
 	await expect(i80).toContainText("Severe 100 mi");
 	await expect(i80).toContainText(
 		/Ranked below I.70 W: 75 mi No Travel, against none/,
 	);
+	await page.getByRole("button", { name: "All routes" }).click();
+	await expect(page.getByRole("article")).toHaveCount(3);
 
 	// A Scenario Plan is labelled, and its recorded forecast can't be refreshed:
 	// its ⋯ menu only copies the link.
@@ -60,22 +72,21 @@ test("replays the Wyoming Scenario and recommends I-70 over the faster, windswep
 	await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
-test("selecting a Route updates the link and shows its Checkpoint timeline", async ({
+test("opening a Route selects it in the link and shows its Checkpoint timeline", async ({
 	page,
 	request,
 }) => {
 	const id = await createScenarioPlan(request, "wyoming-high-wind");
 	await openPlan(page, `/plan/${id}`);
-	await expect(timeline(page, "via I-70 W")).toBeVisible();
+	// The list first, with no timeline until a Route is opened.
+	await expect(page.getByRole("article")).toHaveCount(3);
+	await expect(timeline(page, "via I-70 W")).toHaveCount(0);
 
-	await card(page, "via I-80 W")
-		.getByRole("button", { name: /via I-80 W/ })
-		.click();
+	await openRoute(page, "via I-80 W");
 
 	await expect(page).toHaveURL(new RegExp(`/plan/${id}\\?route=route-1$`));
 	const strip = timeline(page, "via I-80 W");
 	await expect(strip).toBeVisible();
-	await expect(timeline(page, "via I-70 W")).toBeHidden();
 	const checkpoints = strip.getByRole("button", { name: /^Mile / });
 	await expect(checkpoints).toHaveCount(23);
 	await expect(checkpoints.first()).toHaveAccessibleName(
@@ -103,7 +114,10 @@ test("the permanent link renders the same Plan and Route after a reload", async 
 }) => {
 	const id = await createScenarioPlan(request, "wyoming-high-wind");
 	await openPlan(page, `/plan/${id}?route=route-3`);
-	await expect(timeline(page, "via US-40 W")).toBeVisible();
+	const selected = card(page, "via US-40 W").getByRole("button", {
+		name: /via US-40 W/,
+	});
+	await expect(selected).toHaveAttribute("aria-current", "true");
 	const summary = (await card(page, "via US-40 W").textContent()) ?? "";
 	expect(summary).toContain("490 mi");
 
@@ -113,7 +127,7 @@ test("the permanent link renders the same Plan and Route after a reload", async 
 		page.getByRole("heading", { level: 1, name: /Denver, CO/ }),
 	).toBeVisible();
 	await expect(page.getByRole("article")).toHaveCount(3);
-	await expect(timeline(page, "via US-40 W")).toBeVisible();
+	await expect(selected).toHaveAttribute("aria-current", "true");
 	await expect(card(page, "via US-40 W")).toHaveText(summary);
 });
 
@@ -217,6 +231,7 @@ test("a Corridor with no cells leaves the map, the slider and the Checkpoints wo
 	await slider.press("ArrowRight");
 	await expect(hourLabel(page)).toHaveText("+1 h · Thu 9:00 AM MDT");
 
+	await openRoute(page, "via I-70 W");
 	await timeline(page, "via I-70 W")
 		.getByRole("button", { name: /^Mile 25, / })
 		.click();
@@ -238,6 +253,7 @@ test("the map's icon-only buttons name their action in a tooltip", async ({
 		await expect(tooltip(name)).toBeVisible();
 	}
 
+	await openRoute(page, "via I-70 W");
 	await timeline(page, "via I-70 W")
 		.getByRole("button", { name: /^Mile 25, / })
 		.click();
@@ -260,8 +276,15 @@ test("the map fills the screen and the Plan panel floats over its top-left corne
 	expect(panel.y).toBe(12);
 	expect(panel.width).toBeGreaterThanOrEqual(352);
 	expect(panel.width).toBeLessThanOrEqual(384);
-	// Taller than the screen, the panel stops 12 px short and scrolls inside.
-	expect(panel.y + panel.height).toBe(888);
+	// The list of compact cards leaves the map below the panel in view.
+	expect(panel.y + panel.height).toBeLessThan(700);
+
+	// Taller than the screen (a Route's timeline), the panel stops 12 px
+	// short and scrolls inside.
+	await openRoute(page, "via I-70 W");
+	await expect(timeline(page, "via I-70 W")).toBeVisible();
+	const detail = await page.getByRole("region", { name: "Plan" }).boundingBox();
+	expect(detail && detail.y + detail.height).toBe(888);
 });
 
 test("the map's ⓘ control credits every data source, with working links", async ({

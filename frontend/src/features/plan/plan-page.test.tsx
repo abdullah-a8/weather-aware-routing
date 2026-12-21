@@ -11,46 +11,13 @@ import {
 	vi,
 } from "vitest";
 import type { Plan } from "@/api/types";
-import { type ApiCall, apiError, mockApi } from "@/test/api";
-import francine from "@/test/fixtures/hurricane-francine-rain.plan.json";
+import { apiError, mockApi } from "@/test/api";
 import wyomingCorridor from "@/test/fixtures/wyoming-high-wind.corridor.json";
-import wyoming from "@/test/fixtures/wyoming-high-wind.plan.json";
 import { renderApp } from "@/test/render-app";
+import { FRANCINE, LIVE, renderPlan, WYOMING } from "@/test/render-plan";
 
 vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
 vi.mock("@/devtools", () => ({ default: () => null }));
-
-const WYOMING = wyoming as unknown as Plan;
-const FRANCINE = francine as unknown as Plan;
-/** The Wyoming Plan as if it had been planned live (re-runnable). */
-const LIVE: Plan = { ...WYOMING, id: "live", scenario: null };
-
-type Handler = (call: ApiCall) => Response | Promise<Response> | undefined;
-
-async function renderPlan(path: string, extra: Handler = () => undefined) {
-	const plans = new Map([WYOMING, FRANCINE, LIVE].map((p) => [p.id, p]));
-	const api = mockApi((call) => {
-		const handled = extra(call);
-		if (handled) return handled;
-		const corridor = call.path.match(/^\/api\/plans\/([^/]+)\/corridor$/);
-		if (corridor) return Response.json(wyomingCorridor);
-		const plan = call.path.match(/^\/api\/plans\/([^/]+)$/);
-		const found = plan && plans.get(plan[1]);
-		if (found) return Response.json(found);
-		return apiError(404, "not_found", "No such Plan.");
-	});
-	const app = await renderApp(path);
-	return { ...app, ...api };
-}
-
-const card = (name: RegExp) =>
-	screen
-		.getAllByRole("article")
-		.find(
-			(a) =>
-				within(a).queryByRole("button", { name, expanded: true }) ||
-				within(a).queryByRole("button", { name, expanded: false }),
-		);
 
 /** Opens the Plan's ⋯ menu and returns it. */
 async function openMenu(user: UserEvent) {
@@ -194,164 +161,13 @@ describe("Plan view", () => {
 		);
 	});
 
-	it("lists the Route Summaries best first, the Recommendation open on its timeline", async () => {
-		await renderPlan(`/plan/${WYOMING.id}`);
-		await screen.findByRole("heading", { level: 1 });
-
-		const routes = within(screen.getByRole("region", { name: "Routes" }));
-		const headings = routes
-			.getAllByRole("button", { expanded: true })
-			.concat(routes.getAllByRole("button", { expanded: false }))
-			.map((b) => b.id);
-		expect(headings).toEqual([
-			"route-route-2-heading",
-			"route-route-3-heading",
-			"route-route-1-heading",
-		]);
-
-		const i70 = card(/via I-70 W/);
-		expect(i70).toHaveTextContent("Recommended");
-		expect(i70).toHaveTextContent("525 mi");
-		expect(i70).toHaveTextContent("Thu 5:22 PM MDT");
-		const timeline = within(
-			screen.getByRole("list", { name: "Checkpoints on via I-70 W" }),
-		);
-		// 22 Checkpoints, one 30-minute break, one day heading.
-		expect(timeline.getAllByRole("listitem")).toHaveLength(24);
-		expect(timeline.getByText("30-minute break")).toBeInTheDocument();
-		expect(timeline.getByText("Thu 12 Mar")).toBeInTheDocument();
-
-		const i80 = card(/via I-80 W/);
-		expect(i80).toHaveTextContent("No Travel 75 mi");
-		expect(i80).toHaveTextContent(
-			"Ranked below I\u201170 W: 75 mi No Travel, against none",
-		);
-	});
-
-	it("selects a Route from its card and keeps the choice in the link", async () => {
-		const { router, user } = await renderPlan(`/plan/${WYOMING.id}`);
-		await screen.findByRole("heading", { level: 1 });
-
-		await user.click(
-			screen.getByRole("button", { name: /via I-80 W/, expanded: false }),
-		);
-
-		await waitFor(() =>
-			expect(router.state.location.search).toEqual({ route: "route-1" }),
-		);
-		const timeline = screen.getByRole("list", {
-			name: "Checkpoints on via I-80 W",
-		});
-		expect(
-			within(timeline).getByText("Wind 47 mph · load rule"),
-		).toBeInTheDocument();
-		expect(
-			screen.queryByRole("list", { name: "Checkpoints on via I-70 W" }),
-		).not.toBeInTheDocument();
-	});
-
-	it("collapses the open timeline from its heading, keeping the Route selected", async () => {
-		const { router, user } = await renderPlan(`/plan/${WYOMING.id}`);
-		await screen.findByRole("heading", { level: 1 });
-		const i70 = within(
-			screen.getByRole("region", { name: "Routes" }),
-		).getByRole("button", { name: /via I-70 W/ });
-		expect(i70).toHaveAttribute("aria-expanded", "true");
-
-		await user.click(i70);
-
-		expect(i70).toHaveAttribute("aria-expanded", "false");
-		expect(
-			screen.queryByRole("list", { name: "Checkpoints on via I-70 W" }),
-		).not.toBeInTheDocument();
-		expect(card(/via I-70 W/)).toHaveAttribute("data-selected", "true");
-		expect(router.state.location.search).toEqual({});
-
-		await user.click(i70);
-		expect(i70).toHaveAttribute("aria-expanded", "true");
-	});
-
-	it.each([
-		{ reduced: false, behavior: "smooth" },
-		{ reduced: true, behavior: "auto" },
-	])("scrolls a newly selected Route's heading into view (reduced motion: $reduced)", async ({
-		reduced,
-		behavior,
-	}) => {
-		vi.stubGlobal(
-			"matchMedia",
-			vi.fn((query: string) => ({
-				matches: reduced && query.includes("reduced-motion"),
-			})),
-		);
-		const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
-		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
-		await screen.findByRole("heading", { level: 1 });
-		scrolled.mockClear();
-
-		const i80 = within(
-			screen.getByRole("region", { name: "Routes" }),
-		).getByRole("button", { name: /via I-80 W/ });
-		await user.click(i80);
-
-		await waitFor(() =>
-			expect(scrolled.mock.contexts).toContain(
-				document.getElementById("route-route-1-heading"),
-			),
-		);
-		expect(scrolled).toHaveBeenCalledWith({ block: "start", behavior });
-		scrolled.mockRestore();
-	});
-
-	it("pins a Checkpoint from the timeline and shows its facts over the map", async () => {
-		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
-		const row = await screen.findByRole("button", {
-			name: /^Mile 25, Moderate,/,
-		});
-
-		await user.hover(row);
-		// Hovering a row only highlights it on the map.
-		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
-
-		await user.click(row);
-		expect(row).toHaveAttribute("aria-pressed", "true");
-		const popup = screen.getByTestId("map-popup");
-		expect(popup).toHaveTextContent("ETA 8:39 AM MDT");
-		expect(popup).toHaveTextContent("Gust75 mph");
-	});
-
-	it("unpins a Checkpoint when its row is activated again or Escape is pressed", async () => {
-		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
-		const row = await screen.findByRole("button", {
-			name: /^Mile 25, Moderate,/,
-		});
-
-		await user.click(row);
-		expect(row).toHaveAttribute("aria-pressed", "true");
-		await user.click(row);
-		expect(row).toHaveAttribute("aria-pressed", "false");
-		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
-
-		await user.click(row);
-		expect(screen.getByTestId("map-popup")).toBeInTheDocument();
-		await user.keyboard("{Escape}");
-		expect(row).toHaveAttribute("aria-pressed", "false");
-		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
-	});
-
-	it("opens on the Route named in the link", async () => {
-		await renderPlan(`/plan/${WYOMING.id}?route=route-3`);
-
-		expect(
-			await screen.findByRole("list", { name: "Checkpoints on via US-40 W" }),
-		).toBeInTheDocument();
-	});
-
 	it("marks a Detour Route", async () => {
 		await renderPlan(`/plan/${FRANCINE.id}`);
 		await screen.findByRole("heading", { level: 1 });
 
-		expect(card(/Detour via Lecompte, LA/)).toHaveTextContent("Detour Route");
+		expect(
+			screen.getByRole("article", { name: /Detour via Lecompte, LA/ }),
+		).toHaveTextContent("Detour");
 	});
 
 	it("warns when no Route is safe", async () => {

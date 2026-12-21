@@ -1,10 +1,14 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Plan } from "@/api/types";
 import { FRANCINE, LIVE, renderPlan, WYOMING } from "@/test/render-plan";
 
 vi.mock("@/components/ui/map", () => import("@/test/map-mock"));
 vi.mock("@/devtools", () => ({ default: () => null }));
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
 /** A Route's card in the list, or its detail card, by Route label. */
 const article = (name: RegExp) => screen.getByRole("article", { name });
@@ -153,6 +157,27 @@ describe("Route detail", () => {
 		expect(label("via I-80 W")).toHaveAttribute("data-variant", "plain");
 		expect(label("via I-80 W")).toHaveAttribute("aria-pressed", "false");
 		expect(label("via US-40 W")).toHaveTextContent("US-40 W · 10 h 11 min");
+	});
+
+	it("shortens the labels on a phone's narrow map", async () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn((query: string) => ({
+				matches: query === "(max-width: 767px)",
+				addEventListener: () => {},
+				removeEventListener: () => {},
+			})),
+		);
+		await openWyoming();
+
+		expect(
+			screen.getByRole("button", {
+				name: "via I-70 W, recommended: select this Route",
+			}),
+		).toHaveTextContent("I-70 W · 9h 22m");
+		expect(
+			screen.getByRole("button", { name: "via US-40 W: select this Route" }),
+		).toHaveTextContent("US-40 W · 10h 11m");
 	});
 
 	it("fades the selected Route's own label while one of its cards is pinned, so it never covers the card", async () => {

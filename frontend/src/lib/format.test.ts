@@ -3,6 +3,7 @@ import {
 	formatCalendarDate,
 	formatDuration,
 	formatDurationDifference,
+	formatDurationShort,
 	formatFactorValue,
 	formatMileCountPair,
 	formatMiles,
@@ -76,6 +77,17 @@ describe("formatDuration", () => {
 		[3_870, "1 h 5 min"],
 	])("%s s → %s", (seconds, text) => {
 		expect(formatDuration(seconds)).toBe(text);
+	});
+});
+
+describe("formatDurationShort", () => {
+	it.each([
+		[33_720, "9h 22m"],
+		[3_600, "1h"],
+		[1_800, "30m"],
+		[3_870, "1h 5m"],
+	])("%s s → %s, for a phone's map labels", (seconds, text) => {
+		expect(formatDurationShort(seconds)).toBe(text);
 	});
 });
 

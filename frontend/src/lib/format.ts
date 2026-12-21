@@ -71,6 +71,11 @@ export function formatDuration(seconds: number): string {
 	return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
+/** 33720 → "9h 22m": formatDuration where room is tight. */
+export function formatDurationShort(seconds: number): string {
+	return formatDuration(seconds).replace(" h", "h").replace(" min", "m");
+}
+
 /** How much longer or shorter: seconds under a minute ("1 s"), else as formatDuration. */
 export function formatDurationDifference(seconds: number): string {
 	if (seconds >= 59.5) return formatDuration(seconds);

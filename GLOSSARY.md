@@ -137,10 +137,6 @@ _Avoid_: Vehicle marker, current location
 A recorded real forecast, replayed in place of live forecasts so a **Plan** can be evaluated against known severe weather. A **Plan** built from a Scenario is always labelled as one.
 _Avoid_: Mock, demo data, fixture
 
-**Sample Trip**:
-A ready-made **Trip** the driver can load with one click.
-_Avoid_: Preset, example
-
 ### Recommendation
 
 **Route Summary**:

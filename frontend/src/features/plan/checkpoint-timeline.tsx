@@ -44,6 +44,10 @@ const ROW_STYLE: CSSProperties = {
  */
 export function CheckpointTimeline({ route }: { route: Route }) {
 	const rows = useMemo(() => buildTimeline(route), [route]);
+	// The road runs from the first dot to the last, not past them.
+	const events = rows.filter((row) => row.kind !== "day");
+	const firstKey = events.at(0)?.key;
+	const lastKey = events.at(-1)?.key;
 	return (
 		<ol aria-label={`Checkpoints on ${route.label}`} className="flex flex-col">
 			{rows.map((row) => {
@@ -69,6 +73,10 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 					);
 				}
 				const clock = <Clock time={row.time} zone={row.zone} />;
+				const ends = {
+					isFirst: row.key === firstKey,
+					isLast: row.key === lastKey,
+				};
 				if (row.kind === "rest")
 					return (
 						<RestRow
@@ -76,6 +84,7 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 							stop={row.stop}
 							index={row.index}
 							clock={clock}
+							{...ends}
 						/>
 					);
 				return (
@@ -83,6 +92,7 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 						key={row.key}
 						checkpoint={row.checkpoint}
 						clock={clock}
+						{...ends}
 					/>
 				);
 			})}
@@ -100,13 +110,17 @@ function Clock({ time, zone }: { time: string; zone: string | null }) {
 	);
 }
 
+/** Whether a row is the first or last on the road, where the spine stops at its dot. */
+type Ends = { isFirst: boolean; isLast: boolean };
+
 const CheckpointRow = memo(function CheckpointRow({
 	checkpoint,
 	clock,
+	...ends
 }: {
 	checkpoint: Checkpoint;
 	clock: ReactNode;
-}) {
+} & Ends) {
 	const store = usePlanViewStore();
 	const index = checkpoint.index;
 	const hovered = usePlanView((s) => s.hovered === index);
@@ -131,7 +145,7 @@ const CheckpointRow = memo(function CheckpointRow({
 			data-pinned={pinned || undefined}
 			className="relative grid grid-cols-[4rem_1.25rem_1fr] rounded-md py-1.5 transition-colors hover:bg-accent/60 data-hovered:bg-accent/60 data-pinned:bg-accent"
 		>
-			<Spine colour={riskCssVar(checkpoint.risk_level)} />
+			<Spine colour={riskCssVar(checkpoint.risk_level)} {...ends} />
 			{clock}
 			<span className="relative z-[1] flex justify-center pt-1">
 				<RiskDot
@@ -184,11 +198,12 @@ function RestRow({
 	stop,
 	index,
 	clock,
+	...ends
 }: {
 	stop: RestStop;
 	index: number;
 	clock: ReactNode;
-}) {
+} & Ends) {
 	const store = usePlanViewStore();
 	const hovered = usePlanView((s) => s.stopHovered === index);
 	const pinned = usePlanView((s) => s.stopPinned === index);
@@ -214,7 +229,7 @@ function RestRow({
 			data-pinned={pinned || undefined}
 			className="relative grid grid-cols-[4rem_1.25rem_1fr] rounded-md py-1.5 transition-colors hover:bg-accent/60 data-hovered:bg-accent/60 data-pinned:bg-accent"
 		>
-			<Spine colour="var(--border)" dashed />
+			<Spine colour="var(--border)" dashed {...ends} />
 			{clock}
 			<span className="relative z-[1] flex justify-center">
 				<span className="flex size-5 items-center justify-center rounded-full bg-background">
@@ -244,13 +259,25 @@ function RestRow({
 	);
 }
 
-/** The road down the middle of the strip map, in the colour of the stretch. */
-function Spine({ colour, dashed }: { colour: string; dashed?: boolean }) {
+/**
+ * The road down the middle of the strip map, in the colour of the stretch.
+ * It starts and ends at the centre of the first and last dots, 1rem down
+ * their rows.
+ */
+function Spine({
+	colour,
+	dashed,
+	isFirst,
+	isLast,
+}: { colour: string; dashed?: boolean } & Ends) {
+	if (isFirst && isLast) return null;
 	return (
 		<span
 			aria-hidden="true"
 			className={cn(
 				"pointer-events-none absolute top-0 bottom-0 left-[calc(4rem+0.625rem-1.5px)] w-[3px]",
+				isFirst && "top-4",
+				isLast && "bottom-[calc(100%-1rem)]",
 				dashed && "opacity-70",
 			)}
 			style={{

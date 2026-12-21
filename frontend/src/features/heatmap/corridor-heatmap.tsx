@@ -157,8 +157,16 @@ function mountHeatmap(
 	// The first frame is painted now; MapLibre makes its texture on first render.
 	draw();
 	const unsubscribe = store.subscribe(schedule);
-	const unsignal = signalWhenDrawn(map, "heatmapDrawn", theme, () =>
-		Boolean(map.getLayer(LAYERS.heatmap)),
+	// Only a visible layer showing a frame with something painted in it.
+	const unsignal = signalWhenDrawn(
+		map,
+		"heatmapDrawn",
+		theme,
+		() =>
+			Boolean(map.getLayer(LAYERS.heatmap)) &&
+			drawn.layer !== "off" &&
+			hasPaint(image.data),
+		{ follow: true },
 	);
 	return () => {
 		unsignal();
@@ -172,6 +180,12 @@ function mountHeatmap(
 			// The map is already gone.
 		}
 	};
+}
+
+/** Whether any pixel of an RGBA frame is not fully transparent. */
+function hasPaint(pixels: Uint8ClampedArray): boolean {
+	for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) return true;
+	return false;
 }
 
 const idleSupported = typeof window.requestIdleCallback === "function";

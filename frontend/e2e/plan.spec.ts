@@ -172,6 +172,13 @@ test("draws the Routes and the heatmap with no basemap, and again after a theme 
 	await expect(map).toHaveAttribute("data-routes-drawn", "light");
 	await expect(map).toHaveAttribute("data-heatmap-drawn", "light");
 	await expect(map).toHaveAttribute("data-basemap", "fallback");
+
+	// The mark means a visible heatmap: switched Off, it goes.
+	const layers = page.getByRole("group", { name: "Heatmap layer" });
+	await layers.getByRole("button", { name: "Off" }).click();
+	await expect(map).not.toHaveAttribute("data-heatmap-drawn");
+	await layers.getByRole("button", { name: "Risk" }).click();
+	await expect(map).toHaveAttribute("data-heatmap-drawn", "light");
 });
 
 test("a Corridor with no cells leaves the map, the slider and the Checkpoints working", async ({

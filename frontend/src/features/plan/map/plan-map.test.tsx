@@ -423,6 +423,21 @@ describe("CorridorHeatmap", () => {
 		expect(map.container.dataset.heatmapDrawn).toBeUndefined();
 	});
 
+	it("drops the mark while the layer is Off, and sets it again when shown", async () => {
+		render(withStore(<CorridorHeatmap corridor={corridor} />));
+		await waitFor(() => expect(map.getLayer(LAYERS.heatmap)).toBeTruthy());
+		act(() => map.fire("idle", undefined));
+		expect(map.container.dataset.heatmapDrawn).toBe("dark");
+
+		act(() => store.set({ layer: "off" }));
+		act(() => map.fire("idle", undefined));
+		expect(map.container.dataset.heatmapDrawn).toBeUndefined();
+
+		act(() => store.set({ layer: "wind" }));
+		act(() => map.fire("idle", undefined));
+		expect(map.container.dataset.heatmapDrawn).toBe("dark");
+	});
+
 	it("repaints for a new hour and hides when switched off", async () => {
 		render(withStore(<CorridorHeatmap corridor={corridor} />));
 		await waitFor(() => expect(map.getSource(SOURCES.heatmap)).toBeTruthy());

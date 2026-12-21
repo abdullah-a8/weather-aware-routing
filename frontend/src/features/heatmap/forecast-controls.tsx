@@ -16,6 +16,7 @@ import {
 } from "@/features/plan/plan-view-store";
 import { forecastHourLabel } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { LegendStrip } from "./legend-strip";
 import { HEATMAP_SCALES, type HeatmapLayer } from "./scales";
 
 export const LAST_HOUR = 48;
@@ -91,8 +92,8 @@ export function ForecastControls({
 				className,
 			)}
 		>
-			{/* The Forecast Hour label is never cut short: on a narrow map the
-			    layer choice takes a row of its own. */}
+			{/* The Forecast Hour label is never cut short: on a narrower bar the
+			    layer choice and the colour strip take a row of their own. */}
 			<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
 				<IconButton
 					variant="default"
@@ -120,7 +121,7 @@ export function ForecastControls({
 				>
 					{label}
 				</output>
-				<div className="flex items-center gap-3 @max-[34rem]:w-full @max-[34rem]:justify-between">
+				<div className="flex items-center gap-3 @max-[46rem]:w-full @max-[46rem]:justify-between">
 					<ToggleGroup
 						aria-label="Heatmap layer"
 						variant="outline"
@@ -136,6 +137,7 @@ export function ForecastControls({
 							<LayerChoice key={choice.value} {...choice} />
 						))}
 					</ToggleGroup>
+					<LegendStrip layer={layer} />
 				</div>
 			</div>
 			<HourSlider label={label} />

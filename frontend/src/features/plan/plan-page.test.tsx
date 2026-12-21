@@ -248,13 +248,18 @@ describe("Plan view", () => {
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 
-	it("keys the heatmap's grey as no data", async () => {
+	it("keys the heatmap's grey as Unknown on the forecast bar's colour strip", async () => {
 		await renderPlan(`/plan/${WYOMING.id}`);
 
-		const scale = await screen.findByRole("region", {
+		const bar = await screen.findByRole("group", { name: "Forecast controls" });
+		const scale = within(bar).getByRole("region", {
 			name: "Heatmap: Risk for this load",
 		});
-		expect(within(scale).getByText("No data")).toBeInTheDocument();
+		expect(
+			within(scale).getByRole("img", { name: "Unknown" }),
+		).toBeInTheDocument();
+		// No legend card over the map any more.
+		expect(screen.queryByText("Legend")).not.toBeInTheDocument();
 	});
 
 	describe("Forecast from", () => {

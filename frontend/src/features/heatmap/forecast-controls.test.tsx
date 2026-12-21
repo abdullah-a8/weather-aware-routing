@@ -1,10 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
 	createPlanViewStore,
 	PlanViewProvider,
+	type PlanViewState,
 } from "@/features/plan/plan-view-store";
 import { ForecastControls } from "./forecast-controls";
 
@@ -136,4 +137,84 @@ it("tells the page its height, so the floating panel can stop above it, and take
 	expect(page.style.getPropertyValue("--forecast-bar-height")).toBe("");
 	page.remove();
 	vi.restoreAllMocks();
+});
+
+function renderLayer(layer: PlanViewState["layer"]) {
+	render(
+		<TooltipProvider delay={0}>
+			<PlanViewProvider store={createPlanViewStore({ layer })}>
+				<ForecastControls
+					departureUtc="2026-03-12T14:00:00Z"
+					originZone="America/Denver"
+					weather="ready"
+				/>
+			</PlanViewProvider>
+		</TooltipProvider>,
+	);
+}
+
+describe("the colour strip beside the layer choice", () => {
+	it("on Risk, lists the Risk Levels as swatches, each named in a tooltip", async () => {
+		renderLayer("risk");
+
+		const strip = screen.getByRole("region", {
+			name: "Heatmap: Risk for this load",
+		});
+		const levels = within(strip).getByRole("list", { name: "Risk Level" });
+		expect(
+			within(levels)
+				.getAllByRole("img")
+				.map((swatch) => swatch.getAttribute("aria-label")),
+		).toEqual(["Low", "Moderate", "High", "Severe", "No Travel", "Unknown"]);
+
+		await userEvent.hover(within(levels).getByRole("img", { name: "Severe" }));
+		expect(
+			await screen.findByText("Severe", { ignore: "[aria-label]" }),
+		).toBeVisible();
+	});
+
+	it("takes one Tab stop and moves between the levels by arrow key, naming each", async () => {
+		renderLayer("risk");
+		const levels = screen.getByRole("list", { name: "Risk Level" });
+
+		// Past Play and the layer choice (one stop as a group).
+		await userEvent.tab();
+		await userEvent.tab();
+		await userEvent.tab();
+		expect(within(levels).getByRole("img", { name: "Low" })).toHaveFocus();
+		await userEvent.keyboard("{ArrowRight}");
+		expect(within(levels).getByRole("img", { name: "Moderate" })).toHaveFocus();
+		expect(
+			await screen.findByText("Moderate", { ignore: "[aria-label]" }),
+		).toBeVisible();
+		await userEvent.keyboard("{End}");
+		expect(within(levels).getByRole("img", { name: "Unknown" })).toHaveFocus();
+		await userEvent.tab();
+		expect(screen.getByRole("slider", { name: "Forecast Hour" })).toHaveFocus();
+	});
+
+	it.each([
+		["wind", "Wind", ["25", "35", "45", "55"], "mph"],
+		["rain", "Rain", ["0.1", "0.25", "0.5", "1"], "in/hr"],
+		["snow", "Snow", ["0.5", "1", "2", "3"], "in/hr"],
+	] as const)("on %s, shows the banded scale with its thresholds, unit and a no-data swatch", (layer, name, ticks, unit) => {
+		renderLayer(layer);
+
+		const strip = screen.getByRole("region", { name: `Heatmap: ${name}` });
+		expect(
+			within(strip)
+				.getAllByTestId("tick")
+				.map((tick) => tick.textContent),
+		).toEqual(ticks);
+		expect(within(strip).getByText(unit)).toBeVisible();
+		expect(within(strip).getByRole("img", { name: "No data" })).toBeVisible();
+	});
+
+	it("is gone while the heatmap is Off", () => {
+		renderLayer("off");
+
+		expect(
+			screen.queryByRole("region", { name: /^Heatmap:/ }),
+		).not.toBeInTheDocument();
+	});
 });

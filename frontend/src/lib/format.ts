@@ -27,10 +27,14 @@ const tenthMiles = new Intl.NumberFormat("en-US", {
 	maximumFractionDigits: 1,
 });
 
-/** Tenths under 100 mi, where they still matter; whole miles above. */
+/** The number alone: tenths under 100 mi, where they still matter; whole miles above. */
+export function formatMileCount(miles: number): string {
+	return (miles < 100 ? tenthMiles : wholeMiles).format(miles);
+}
+
+/** 47.89 → "47.9 mi", 534.2 → "534 mi". */
 export function formatMiles(miles: number): string {
-	const format = miles < 100 ? tenthMiles : wholeMiles;
-	return `${format.format(miles)} mi`;
+	return `${formatMileCount(miles)} mi`;
 }
 
 /** 29508 → "8 h 12 min", rounded to the minute. */

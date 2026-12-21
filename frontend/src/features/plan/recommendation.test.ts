@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import type { Comparison, Plan, Route, RouteSummary } from "@/api/types";
+import francine from "@/test/fixtures/hurricane-francine-rain.plan.json";
+import wyoming from "@/test/fixtures/wyoming-high-wind.plan.json";
+import { explainRecommendation, routeName } from "./recommendation";
+
+const NO_MILES: RouteSummary = {
+	low_mi: 100,
+	moderate_mi: 0,
+	high_mi: 0,
+	severe_mi: 0,
+	no_travel_mi: 0,
+	unknown_mi: 0,
+	average_risk: 0,
+};
+
+function route(
+	id: string,
+	label: string,
+	trip_s: number,
+	summary: Partial<RouteSummary> = {},
+): Route {
+	return {
+		id,
+		label,
+		trip_s,
+		summary: { ...NO_MILES, ...summary },
+	} as Route;
+}
+
+function explain(
+	routes: Route[],
+	deciding: Comparison["criterion"],
+	comparisons: Omit<Comparison, "route_id">[],
+) {
+	const [recommended, ...others] = routes;
+	return explainRecommendation(
+		{
+			route_id: recommended.id,
+			deciding_criterion: deciding,
+			ranking: routes.map((r) => r.id),
+			comparisons: comparisons.map((c, i) => ({
+				...c,
+				route_id: others[i].id,
+			})),
+		},
+		routes,
+	);
+}
+
+describe("explainRecommendation on the recorded Scenarios", () => {
+	it("Wyoming: answers why not the faster I-80, and what the detour costs", () => {
+		const plan = wyoming as unknown as Plan;
+		const why = explainRecommendation(plan.recommendation, plan.routes);
+
+		expect(why.headline).toBe(
+			"Recommended: no No Travel miles — I-80 W has 75 mi.",
+		);
+		expect(why.tradeOff).toBe("Trip Time 40 min longer than I-80 W.");
+		expect(why.reasons).toEqual({
+			"route-1": "Ranked below I-70 W: 75 No Travel miles against none.",
+			"route-3": "Ranked below I-70 W: Average Risk 0.15 against 0.10.",
+		});
+	});
+
+	it("Francine: the fastest Route is also the safest, so it is compared with the runner-up", () => {
+		const plan = francine as unknown as Plan;
+		const why = explainRecommendation(plan.recommendation, plan.routes);
+
+		expect(why.headline).toBe(
+			"Recommended: no No Travel miles — Detour via Lecompte, LA has 47.9 mi.",
+		);
+		expect(why.tradeOff).toBeNull();
+		expect(why.reasons["route-2"]).toBe(
+			"Ranked below I-10 E: 50 No Travel miles against none.",
+		);
+	});
+});
+
+describe("explainRecommendation by deciding criterion", () => {
+	it("No Travel miles, when every Route has some (No Safe Route)", () => {
+		const why = explain(
+			[route("a", "via I-80 W", 100), route("b", "via I-70 W", 200)],
+			"no_travel_miles",
+			[
+				{
+					criterion: "no_travel_miles",
+					recommended_value: 12.5,
+					other_value: 40,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: fewer No Travel miles — 12.5 mi against 40 mi on I-70 W.",
+		);
+	});
+
+	it("Severe miles", () => {
+		const why = explain(
+			[route("a", "via I-80 W", 100), route("b", "via I-70 W", 200)],
+			"severe_miles",
+			[{ criterion: "severe_miles", recommended_value: 0, other_value: 125 }],
+		);
+		expect(why.headline).toBe(
+			"Recommended: no Severe miles — I-70 W has 125 mi.",
+		);
+		expect(why.reasons.b).toBe(
+			"Ranked below I-80 W: 125 Severe miles against none.",
+		);
+	});
+
+	it("High miles, some on each Route", () => {
+		const why = explain(
+			[route("a", "via I-80 W", 100), route("b", "via I-70 W", 200)],
+			"high_miles",
+			[{ criterion: "high_miles", recommended_value: 25, other_value: 50 }],
+		);
+		expect(why.headline).toBe(
+			"Recommended: fewer High miles — 25 mi against 50 mi on I-70 W.",
+		);
+		expect(why.reasons.b).toBe(
+			"Ranked below I-80 W: 50 High miles against 25 mi.",
+		);
+	});
+
+	it("Average Risk among Routes with no High, Severe or No Travel miles", () => {
+		const why = explain(
+			[
+				route("a", "via I-70 W", 100, { average_risk: 0.1 }),
+				route("b", "via US-40 W", 200),
+			],
+			"average_risk",
+			[
+				{
+					criterion: "average_risk",
+					recommended_value: 0.1,
+					other_value: 0.15,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: lowest Average Risk among Routes with no High, Severe or No Travel miles — 0.10 against 0.15 on US-40 W.",
+		);
+	});
+
+	it("Average Risk at equal, non-zero risk miles", () => {
+		const why = explain(
+			[
+				route("a", "via I-70 W", 100, { severe_mi: 25, average_risk: 1.2 }),
+				route("b", "via US-40 W", 200, { severe_mi: 25 }),
+			],
+			"average_risk",
+			[
+				{
+					criterion: "average_risk",
+					recommended_value: 1.2,
+					other_value: 1.35,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: lowest Average Risk at the same High, Severe and No Travel miles — 1.20 against 1.35 on US-40 W.",
+		);
+	});
+
+	it("Trip Time, when the risk is the same", () => {
+		const why = explain(
+			[route("a", "via I-70 W", 29_508), route("b", "via I-80 W", 32_028)],
+			"trip_time",
+			[
+				{
+					criterion: "trip_time",
+					recommended_value: 29_508,
+					other_value: 32_028,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: same risk, 42 min faster than I-80 W.",
+		);
+		expect(why.tradeOff).toBeNull();
+		expect(why.reasons.b).toBe(
+			"Ranked below I-70 W: same risk, 42 min slower.",
+		);
+	});
+
+	it("a tie on every criterion", () => {
+		const why = explain(
+			[route("a", "via I-70 W", 100), route("b", "via I-80 W", 100)],
+			null,
+			[{ criterion: null, recommended_value: null, other_value: null }],
+		);
+		expect(why.headline).toBe(
+			"Recommended: ties with I-80 W on every measure.",
+		);
+		expect(why.reasons.b).toBe("Ties with I-70 W on every measure.");
+	});
+
+	it("a single Route", () => {
+		const why = explain([route("a", "via I-70 W", 100)], null, []);
+		expect(why.headline).toBe("Recommended: the only Route found.");
+		expect(why.reasons).toEqual({});
+	});
+});
+
+describe("routeName", () => {
+	it("drops the leading 'via' that reads oddly mid-sentence", () => {
+		expect(routeName("via I-80 W")).toBe("I-80 W");
+		expect(routeName("Detour via Lecompte, LA")).toBe(
+			"Detour via Lecompte, LA",
+		);
+	});
+});

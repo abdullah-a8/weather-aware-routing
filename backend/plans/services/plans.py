@@ -27,6 +27,7 @@ async def find_plan(plan_id: str) -> Plan | None:
 
 
 _FETCH_TIMES_VERSION = 2  # the first snapshot version recording forecast_fetched_at
+_LINE_INDEX_VERSION = 3  # the first recording line_index on Checkpoints and Rest Stops
 
 
 def _checked(plan: Plan) -> Plan:
@@ -41,10 +42,16 @@ def _checked(plan: Plan) -> Plan:
 def plan_json(plan: Plan) -> str:
     """The Plan payload as saved; an older snapshot gains the fields added since, as null."""
     stored = _checked(plan).plan_json
-    if plan.snapshot_version >= _FETCH_TIMES_VERSION:
+    version = plan.snapshot_version
+    if version >= SNAPSHOT_VERSION:
         return stored
     payload = json.loads(stored)
-    payload.setdefault("forecast_fetched_at", None)
+    if version < _FETCH_TIMES_VERSION:
+        payload.setdefault("forecast_fetched_at", None)
+    if version < _LINE_INDEX_VERSION:
+        for route in payload["routes"]:
+            for item in (*route["checkpoints"], *route["rest_stops"]):
+                item.setdefault("line_index", None)
     return PlanOut.model_validate(payload).model_dump_json()
 
 

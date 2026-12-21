@@ -4,8 +4,15 @@ import type { RiskStatus } from "@/lib/risk";
 
 export type LngLat = [number, number];
 
-/** A road mile and where it lies on the map (a Checkpoint, usually). */
-export type MileAnchor = { mile: number; at: LngLat };
+/**
+ * A road mile and where it lies on the map (a Checkpoint, usually), with its
+ * fractional vertex index along the drawn line when the API sent one.
+ */
+export type MileAnchor = {
+	mile: number;
+	at: LngLat;
+	lineIndex?: number | null;
+};
 
 export type MileLocator = {
 	/** Distance along the drawn line (in its own planar units) at a road mile. */
@@ -48,7 +55,10 @@ export function riskStretches(
  * Maps road miles onto a simplified Route line. Road miles and the drawn line
  * don't stay proportional, so each anchor (Checkpoint) is pinned to where it
  * sits on the line and miles in between are interpolated: colour changes then
- * line up with the Checkpoint markers.
+ * line up with the Checkpoint markers. Anchors are pinned by the line index
+ * the API worked out along the full Route when all of them have one (exact,
+ * even where a Route doubles back over itself); otherwise by searching the
+ * line for the nearest point.
  */
 export function mileLocator(
 	line: readonly LngLat[],
@@ -56,7 +66,12 @@ export function mileLocator(
 ): MileLocator {
 	const cumulative = measure(line);
 	const total = cumulative.at(-1) ?? 0;
-	const pinned = pinAnchors(line, cumulative, anchors);
+	const pinned = anchors.every((a) => a.lineIndex != null)
+		? anchors.map((a) => ({
+				mile: a.mile,
+				along: alongAtIndex(cumulative, a.lineIndex ?? 0),
+			}))
+		: pinAnchors(line, cumulative, anchors);
 
 	const pointAtAlong = (along: number): LngLat => {
 		if (line.length < 2) return line[0] ?? [0, 0];
@@ -108,11 +123,33 @@ export function sliceLine(
 	return [locate.pointAtAlong(a), ...inside, locate.pointAtAlong(b)];
 }
 
-export function checkpointLocator(route: Route): MileLocator {
-	return mileLocator(
-		route.geometry,
-		route.checkpoints.map((c) => ({ mile: c.mile, at: [c.lng, c.lat] })),
-	);
+/**
+ * The locator of a Route's line, pinned at its Checkpoints and at the Rest
+ * Stops that carry a line index.
+ */
+export function checkpointLocator(
+	route: Pick<Route, "geometry" | "checkpoints" | "rest_stops">,
+): MileLocator {
+	const anchors: MileAnchor[] = [
+		...route.checkpoints,
+		...route.rest_stops.filter((s) => s.line_index != null),
+	]
+		.map((p) => ({
+			mile: p.mile,
+			at: [p.lng, p.lat] as LngLat,
+			lineIndex: p.line_index,
+		}))
+		.sort((a, b) => a.mile - b.mile);
+	return mileLocator(route.geometry, anchors);
+}
+
+/** Distance along the line at a fractional vertex index, clamped to its ends. */
+function alongAtIndex(cumulative: readonly number[], index: number): number {
+	const last = cumulative.length - 1;
+	if (last < 1 || index <= 0) return 0;
+	if (index >= last) return cumulative[last];
+	const i = Math.floor(index);
+	return cumulative[i] + (index - i) * (cumulative[i + 1] - cumulative[i]);
 }
 
 export type StretchProperties = RiskStretch;

@@ -194,6 +194,11 @@ export interface components {
             lat: number;
             /** @description Per Risk Factor; null when Unknown. */
             levels: components["schemas"]["FactorLevels"] | null;
+            /**
+             * Line Index
+             * @description Where it lies along the Route's geometry, as a fractional vertex index (2.5 is halfway from vertex 2 to vertex 3), in road order. Null in Plans saved before it was recorded.
+             */
+            line_index: number | null;
             /** Lng */
             lng: number;
             /** Mile */
@@ -420,6 +425,11 @@ export interface components {
             kind: components["schemas"]["RestStopKind"];
             /** Lat */
             lat: number;
+            /**
+             * Line Index
+             * @description Where it lies along the Route's geometry, as a fractional vertex index (2.5 is halfway from vertex 2 to vertex 3), in road order. Null in Plans saved before it was recorded.
+             */
+            line_index: number | null;
             /** Lng */
             lng: number;
             /** Mile */

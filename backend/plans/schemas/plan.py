@@ -15,7 +15,14 @@ from domain.recommendation import Criterion
 from domain.risk import RiskFactor
 from plans.services.trip import SamplingIntervalMi
 
-SNAPSHOT_VERSION = 2  # 2 added forecast_fetched_at; version 1 snapshots are read as null
+# 2 added forecast_fetched_at, 3 line_index on Checkpoints and Rest Stops; fields a snapshot
+# predates are read as null.
+SNAPSHOT_VERSION = 3
+
+_LINE_INDEX = (
+    "Where it lies along the Route's geometry, as a fractional vertex index (2.5 is halfway"
+    " from vertex 2 to vertex 3), in road order. Null in Plans saved before it was recorded."
+)
 
 
 class RiskStatus(StrEnum):
@@ -97,6 +104,7 @@ class CheckpointOut(Schema):
     levels: FactorLevels | None = Field(description="Per Risk Factor; null when Unknown.")
     risk_level: RiskStatus
     governing_factor: RiskFactor | None
+    line_index: float | None = Field(description=_LINE_INDEX)
 
 
 class RestStopOut(Schema):
@@ -107,6 +115,7 @@ class RestStopOut(Schema):
     start_utc: datetime
     time_zone: str
     duration_s: int
+    line_index: float | None = Field(description=_LINE_INDEX)
 
 
 class RouteSummaryOut(Schema):

@@ -160,6 +160,63 @@ describe("mileLocator", () => {
 	});
 });
 
+describe("checkpointLocator", () => {
+	// Out east along the equator and back west over the same road.
+	const OUT_AND_BACK: LngLat[] = [
+		[0, 0],
+		[2, 0],
+		[0, 0],
+	];
+	const at = (mile: number, lng: number, line_index: number | null) =>
+		({
+			mile,
+			risk_level: "low",
+			lat: 0,
+			lng,
+			line_index,
+		}) as Checkpoint;
+	const route = (
+		checkpoints: Checkpoint[],
+		rest_stops: Partial<Route["rest_stops"][number]>[] = [],
+	) =>
+		({
+			geometry: OUT_AND_BACK,
+			distance_mi: 40,
+			checkpoints,
+			rest_stops,
+		}) as unknown as Route;
+
+	it("pins a Checkpoint on the way back to the pass the API says it is on", () => {
+		// Mile 30 is at x = 1 on the way back (line index 1.5); x = 1 on the way
+		// out is nearer the previous Checkpoint, and is the wrong pass.
+		const locate = checkpointLocator(
+			route([at(0, 0, 0), at(5, 0.5, 0.25), at(30, 1, 1.5), at(40, 0, 2)]),
+		);
+		expect(locate.alongAt(30)).toBeCloseTo(3, 9);
+		const [x, y] = locate.pointAt(35);
+		expect(x).toBeCloseTo(0.5, 9);
+		expect(y).toBe(0);
+	});
+
+	it("pins the Rest Stops the API placed on the line too", () => {
+		const locate = checkpointLocator(
+			route(
+				[at(0, 0, 0), at(40, 0, 2)],
+				[{ mile: 10, lat: 0, lng: 2, line_index: 1 }],
+			),
+		);
+		expect(locate.alongAt(10)).toBeCloseTo(2, 9);
+		expect(locate.alongAt(25)).toBeCloseTo(3, 9);
+	});
+
+	it("searches the line for Checkpoints saved before they carried a line index", () => {
+		const locate = checkpointLocator(
+			route([at(0, 0, null), at(20, 2, null), at(40, 0, null)]),
+		);
+		expect(locate.alongAt(20)).toBeCloseTo(2, 9);
+	});
+});
+
 describe("checkpointLocator on the recorded Routes", () => {
 	const routes = [wyoming, francine].flatMap(
 		(plan) => (plan as unknown as Plan).routes,
@@ -191,6 +248,7 @@ describe("riskStretchFeatures", () => {
 				checkpoint(10, "severe", 1),
 				checkpoint(30, "low", 2),
 			],
+			rest_stops: [],
 		} as unknown as Route;
 
 		const features = riskStretchFeatures(route).features;

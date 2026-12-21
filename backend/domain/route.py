@@ -126,6 +126,18 @@ class RouteGeometry:
         a, b = polyline[i - 1], polyline[i]
         return LatLng(a.lat + (b.lat - a.lat) * fraction, a.lng + (b.lng - a.lng) * fraction)
 
+    def position_at(self, mile: float) -> float:
+        """Where ``mile`` road miles along lies on the polyline, as a fractional vertex index
+        (2.5 is halfway from vertex 2 to vertex 3), clamped to its ends."""
+        if mile <= 0:
+            return 0.0
+        last = len(self._polyline) - 1
+        if mile >= self.length_mi:
+            return float(last)
+        i = bisect_left(self._vertex_mi, mile)
+        start_mi, end_mi = self._vertex_mi[i - 1], self._vertex_mi[i]
+        return i - 1 + (mile - start_mi) / (end_mi - start_mi)
+
     def drive_s_at(self, mile: float) -> float:
         """Drive Time from the Origin to ``mile``."""
         return _interpolate(self._profile_mi, self._drive_s, mile)

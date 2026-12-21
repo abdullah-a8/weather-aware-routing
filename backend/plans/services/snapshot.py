@@ -13,6 +13,7 @@ from domain.evaluation import EvaluatedCheckpoint, EvaluatedRoute, Evaluation, L
 from domain.geo import LatLng
 from domain.recommendation import Criterion, has_miles
 from domain.risk import RiskLevel
+from domain.route import RouteGeometry
 from domain.summary import RouteSummary
 from plans.schemas.plan import (
     CheckpointOut,
@@ -25,7 +26,7 @@ from plans.schemas.plan import (
     RouteOut,
     RouteSummaryOut,
 )
-from plans.services.geometry import DEFAULT_TOLERANCE_M, simplify
+from plans.services.geometry import DEFAULT_TOLERANCE_M, SimplifiedLine
 from plans.services.rounding import miles_value, rain_value, snow_value, wind_value
 
 type ZoneLookup = Callable[[LatLng], str]
@@ -47,7 +48,13 @@ def risk_status(level: RiskLevel | None) -> RiskStatus:
     return RiskStatus.UNKNOWN if level is None else RiskStatus[level.name]
 
 
-def _checkpoint(evaluated: EvaluatedCheckpoint, zone_at: ZoneLookup) -> CheckpointOut:
+def _line_index(index: float) -> float:
+    return round(index, 6)
+
+
+def _checkpoint(
+    evaluated: EvaluatedCheckpoint, zone_at: ZoneLookup, line_index: float
+) -> CheckpointOut:
     checkpoint, conditions, risk = evaluated.checkpoint, evaluated.conditions, evaluated.risk
     return CheckpointOut(
         index=checkpoint.index,
@@ -70,10 +77,11 @@ def _checkpoint(evaluated: EvaluatedCheckpoint, zone_at: ZoneLookup) -> Checkpoi
         else None,
         risk_level=risk_status(evaluated.level),
         governing_factor=risk.governing_factor if risk else None,
+        line_index=_line_index(line_index),
     )
 
 
-def _rest_stop(stop: LocatedRestStop, zone_at: ZoneLookup) -> RestStopOut:
+def _rest_stop(stop: LocatedRestStop, zone_at: ZoneLookup, line_index: float) -> RestStopOut:
     return RestStopOut(
         kind=stop.kind,
         lat=_coordinate(stop.location.lat),
@@ -82,6 +90,7 @@ def _rest_stop(stop: LocatedRestStop, zone_at: ZoneLookup) -> RestStopOut:
         start_utc=stop.start_utc,
         time_zone=zone_at(stop.location),
         duration_s=round(stop.duration_s),
+        line_index=_line_index(line_index),
     )
 
 
@@ -99,19 +108,26 @@ def _summary(summary: RouteSummary) -> RouteSummaryOut:
 
 def _route(evaluated: EvaluatedRoute, zone_at: ZoneLookup) -> RouteOut:
     route, summary = evaluated.route, evaluated.summary
-    line = simplify(route.polyline, tolerance_m=DEFAULT_TOLERANCE_M)
+    line = SimplifiedLine(route.polyline, tolerance_m=DEFAULT_TOLERANCE_M)
+    geometry = RouteGeometry(route)
+
+    def line_index(mile: float) -> float:
+        return line.index_of(geometry.position_at(mile))
+
     return RouteOut(
         id=route.id,
         label=route.label,
         is_detour=route.is_detour,
-        geometry=[(_coordinate(p.lng), _coordinate(p.lat)) for p in line],
+        geometry=[(_coordinate(p.lng), _coordinate(p.lat)) for p in line.points],
         distance_mi=miles_value(summary.distance_mi),
         drive_s=round(summary.drive_s),
         trip_s=round(summary.trip_s),
         arrival_utc=summary.arrival_utc,
         arrival_time_zone=zone_at(route.polyline[-1]),
-        rest_stops=[_rest_stop(s, zone_at) for s in evaluated.rest_stops],
-        checkpoints=[_checkpoint(c, zone_at) for c in evaluated.checkpoints],
+        rest_stops=[_rest_stop(s, zone_at, line_index(s.mile)) for s in evaluated.rest_stops],
+        checkpoints=[
+            _checkpoint(c, zone_at, line_index(c.checkpoint.mile)) for c in evaluated.checkpoints
+        ],
         summary=_summary(summary),
     )
 

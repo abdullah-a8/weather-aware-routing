@@ -52,6 +52,18 @@
             ],
             "description": "Per Risk Factor; null when Unknown."
           },
+          "line_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it lies along the Route's geometry, as a fractional vertex index (2.5 is halfway from vertex 2 to vertex 3), in road order. Null in Plans saved before it was recorded.",
+            "title": "Line Index"
+          },
           "lng": {
             "title": "Lng",
             "type": "number"
@@ -142,7 +154,8 @@
           "weather_code",
           "levels",
           "risk_level",
-          "governing_factor"
+          "governing_factor",
+          "line_index"
         ],
         "title": "CheckpointOut",
         "type": "object"
@@ -660,6 +673,18 @@
             "title": "Lat",
             "type": "number"
           },
+          "line_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it lies along the Route's geometry, as a fractional vertex index (2.5 is halfway from vertex 2 to vertex 3), in road order. Null in Plans saved before it was recorded.",
+            "title": "Line Index"
+          },
           "lng": {
             "title": "Lng",
             "type": "number"
@@ -685,7 +710,8 @@
           "mile",
           "start_utc",
           "time_zone",
-          "duration_s"
+          "duration_s",
+          "line_index"
         ],
         "title": "RestStopOut",
         "type": "object"

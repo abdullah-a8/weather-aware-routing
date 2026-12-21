@@ -111,6 +111,7 @@ export function PlanView({
 												: undefined
 										}
 										lossChip={explanation.chips[route.id]}
+										originZone={plan.trip.origin_time_zone}
 										selected={route.id === selected.id}
 										onOpen={open}
 									/>

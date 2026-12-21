@@ -3,7 +3,9 @@ import { Dot, Dotted } from "@/components/dot";
 import { formatDuration, formatMiles } from "@/lib/format";
 import { formatZonedWeekdayTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import type { LossChip } from "./recommendation";
 import { RecommendedSign } from "./recommended-sign";
+import { RiskDot } from "./risk-chip";
 import { RiskMilesBar } from "./risk-miles-bar";
 
 type RouteCardProps = {
@@ -11,7 +13,9 @@ type RouteCardProps = {
 	/** The recommended Route's card carries the badge and why it won. */
 	recommendation?: { headline: string; noSafeRoute: boolean };
 	/** The one fact another Route loses on, e.g. "75 mi No Travel". */
-	lossChip?: string;
+	lossChip?: LossChip;
+	/** The Origin's zone: an arrival on its clock goes without its zone. */
+	originZone: string;
 	selected: boolean;
 	onOpen: (routeId: string) => void;
 };
@@ -26,6 +30,7 @@ export function RouteCard({
 	route,
 	recommendation,
 	lossChip,
+	originZone,
 	selected,
 	onOpen,
 }: RouteCardProps) {
@@ -66,6 +71,7 @@ export function RouteCard({
 							{formatZonedWeekdayTime(
 								route.arrival_utc,
 								route.arrival_time_zone,
+								originZone,
 							)}
 							<Dot />
 							{formatMiles(route.distance_mi)}
@@ -77,18 +83,39 @@ export function RouteCard({
 					{formatDuration(route.trip_s)}
 				</span>
 			</div>
-			<RiskMilesBar summary={route.summary} distanceMi={route.distance_mi} />
-			{recommendation && (
-				<section aria-label="Recommendation" className="text-sm text-pretty">
-					<Dotted text={recommendation.headline} />
-				</section>
-			)}
-			{lossChip && (
-				<span className="inline-flex h-6 items-center self-start rounded-full bg-background px-2 text-xs font-medium whitespace-nowrap shadow-xs ring-1 ring-border dark:bg-muted">
-					{lossChip}
-				</span>
-			)}
+			<div className="flex flex-col gap-2.5">
+				<RiskMilesBar summary={route.summary} distanceMi={route.distance_mi} />
+				{recommendation && (
+					<section aria-label="Recommendation" className="text-sm text-pretty">
+						<Dotted text={recommendation.headline} />
+					</section>
+				)}
+				{lossChip && <Loss chip={lossChip} />}
+			</div>
 		</article>
+	);
+}
+
+/**
+ * What a Route loses on, as plain text after a dot in the colour of the
+ * Risk Level it counts miles of; a neutral dot for Avg. risk or time.
+ */
+function Loss({ chip }: { chip: LossChip }) {
+	return (
+		<span
+			data-loss={chip.level ?? "other"}
+			className="inline-flex items-center gap-1.5 self-start text-xs font-medium whitespace-nowrap"
+		>
+			{chip.level ? (
+				<RiskDot status={chip.level} className="size-2" />
+			) : (
+				<span
+					aria-hidden="true"
+					className="size-2 rounded-full bg-muted-foreground/50"
+				/>
+			)}
+			{chip.label}
+		</span>
 	);
 }
 

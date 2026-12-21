@@ -48,6 +48,22 @@ describe("Route list", () => {
 		expect(cardButton(/via US-40 W/)).toHaveAttribute("aria-current", "true");
 		expect(screen.getAllByRole("article")).toHaveLength(3);
 	});
+
+	it("sums up each card: the arrival on the Origin's clock without its zone, and what a passed-over Route loses on, marked in the colour of its Risk Level", async () => {
+		await openWyoming();
+
+		expect(article(/via I-70 W/)).toHaveTextContent(
+			/Arrives Thu 5:22 PM · 525 mi/,
+		);
+		const noTravel = within(article(/via I-80 W/)).getByText("75 mi No Travel");
+		expect(noTravel.closest("[data-loss]")).toHaveAttribute(
+			"data-loss",
+			"no_travel",
+		);
+		// Avg. risk and time aren't a Risk Level: a neutral mark.
+		const risk = within(article(/via US-40 W/)).getByText("Avg. risk +0.05");
+		expect(risk.closest("[data-loss]")).toHaveAttribute("data-loss", "other");
+	});
 });
 
 describe("Route detail", () => {
@@ -262,6 +278,9 @@ describe("Route detail", () => {
 			path === "/api/plans/chicago" ? Response.json(chicago) : undefined,
 		);
 		await screen.findByRole("heading", { level: 1 });
+		expect(article(/via I-70 W/)).toHaveTextContent(
+			/Arrives Thu 5:22 PM MDT · /,
+		);
 		await user.click(cardButton(/via I-70 W/));
 
 		expect(

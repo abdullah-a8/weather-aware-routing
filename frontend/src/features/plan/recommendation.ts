@@ -4,6 +4,7 @@ import {
 	formatMileCountPair,
 	formatMiles,
 } from "@/lib/format";
+import type { RiskLevel } from "@/lib/risk";
 
 export type RecommendationExplanation = {
 	/**
@@ -14,15 +15,27 @@ export type RecommendationExplanation = {
 	headline: string;
 	/** Per other Route id: why it ranks below the recommended one, in a sentence. */
 	reasons: Record<string, string>;
-	/** Per other Route id: the one fact it loses on, chip-short ("75 mi No Travel"). */
-	chips: Record<string, string>;
+	/** Per other Route id: the one fact it loses on, chip-short. */
+	chips: Record<string, LossChip>;
 };
+
+/**
+ * The one fact a Route loses on ("75 mi No Travel"), and the Risk Level it
+ * counts miles of, if any (null for Average Risk, Trip Time or a tie).
+ */
+export type LossChip = { label: string; level: RiskLevel | null };
 
 const MILE_LEVELS = {
 	no_travel_miles: "No Travel",
 	severe_miles: "Severe",
 	high_miles: "High",
 } as const;
+
+const MILE_RISK: Record<keyof typeof MILE_LEVELS, RiskLevel> = {
+	no_travel_miles: "no_travel",
+	severe_miles: "severe",
+	high_miles: "high",
+};
 
 /** "via I-80 W" → "I-80 W"; Detour labels read fine as they are. */
 export function routeName(label: string): string {
@@ -60,7 +73,7 @@ export function explainRecommendation(
 	const passedOver =
 		fastest.trip_s < recommended.trip_s ? comparisons.get(fastest.id) : null;
 	const reasons: Record<string, string> = {};
-	const chips: Record<string, string> = {};
+	const chips: Record<string, LossChip> = {};
 	for (const comparison of comparisons.values()) {
 		reasons[comparison.route_id] = reason(
 			comparison,
@@ -185,26 +198,33 @@ function reason(
  * The one fact a Route loses on, short enough for a chip on its card:
  * "75 mi No Travel", "Avg. risk +0.05", "22 min slower".
  */
-function lossChip(comparison: Comparison): string {
+function lossChip(comparison: Comparison): LossChip {
 	const {
 		criterion,
 		recommended_value: mine,
 		other_value: theirs,
 	} = comparison;
-	if (criterion === null || mine === null) return "Ties on every measure";
-	if (theirs === null) return "No usable forecast";
+	const plain = (label: string): LossChip => ({ label, level: null });
+	if (criterion === null || mine === null)
+		return plain("Ties on every measure");
+	if (theirs === null) return plain("No usable forecast");
 	if (criterion === "trip_time") {
-		return `${formatDurationDifference(theirs - mine)} slower`;
+		return plain(`${formatDurationDifference(theirs - mine)} slower`);
 	}
 	if (criterion === "average_risk") {
 		// The difference between the two values as shown, to the hundredth.
 		const hundredths = Math.round(theirs * 100) - Math.round(mine * 100);
-		return hundredths < 1
-			? "Avg. risk +<0.01"
-			: `Avg. risk +${(hundredths / 100).toFixed(2)}`;
+		return plain(
+			hundredths < 1
+				? "Avg. risk +<0.01"
+				: `Avg. risk +${(hundredths / 100).toFixed(2)}`,
+		);
 	}
 	const [, more] = formatMileCountPair(mine, theirs);
-	return `${more} mi ${MILE_LEVELS[criterion]}`;
+	return {
+		label: `${more} mi ${MILE_LEVELS[criterion]}`,
+		level: MILE_RISK[criterion],
+	};
 }
 
 const NOT_COMPARED = "risk couldn't be compared";

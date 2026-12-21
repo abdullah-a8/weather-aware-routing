@@ -174,7 +174,7 @@ function HintTerm({
 					<button
 						type="button"
 						aria-describedby={`route-hint-${hint}`}
-						className="rounded-sm underline decoration-muted-foreground/40 decoration-dotted underline-offset-3 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+						className="rounded-sm decoration-muted-foreground/40 decoration-dotted underline-offset-3 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
 					/>
 				}
 			>

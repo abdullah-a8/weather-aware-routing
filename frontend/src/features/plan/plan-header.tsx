@@ -123,7 +123,7 @@ function TripSummary({ plan }: { plan: Plan }) {
 						<button
 							type="button"
 							aria-describedby="trip-summary-details"
-							className="min-w-0 self-start truncate rounded-sm text-left text-xs text-muted-foreground tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-3 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+							className="min-w-0 self-start truncate rounded-sm text-left text-xs text-muted-foreground tabular-nums decoration-muted-foreground/40 decoration-dotted underline-offset-3 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
 						/>
 					}
 				>

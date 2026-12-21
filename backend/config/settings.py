@@ -86,7 +86,7 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": env.db(
         "DATABASE_URL",
-        default="postgres://postgres:postgres@localhost:5432/weather_routing",
+        default="postgres://postgres:postgres@localhost:5433/weather_routing",
     ),
 }
 

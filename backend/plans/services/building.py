@@ -143,16 +143,19 @@ async def create_plan(
     *,
     now: datetime,
     scenario: ScenarioLabel | None = None,
+    rerun: bool = False,
 ) -> Plan:
     """Evaluate ``trip`` against the providers' Routes and forecasts and save it as a Plan.
 
-    Raises ``TripInvalidError`` for a Trip breaking a rule (a Scenario replays a past date,
-    so its departure window is not checked) and lets routing failures and forecast
-    throttling propagate as ``ProviderError``s. A forecast outage still builds the Plan,
-    with Unknown Checkpoints and ``forecast_status`` saying so.
+    Raises ``TripInvalidError`` for a Trip breaking a rule and lets routing failures and
+    forecast throttling propagate as ``ProviderError``s. The departure window applies to new
+    Trips only: a Scenario replays a past date, and a ``rerun`` reuses a saved Trip as it is
+    (forecast availability then decides which Checkpoints are Unknown). A forecast outage
+    still builds the Plan, with Unknown Checkpoints and ``forecast_status`` saying so.
     """
     zone = time_zone_at(trip.origin.location)
-    validate_trip(trip, origin_time_zone=zone, now=now if scenario is None else None)
+    new_trip = scenario is None and not rerun
+    validate_trip(trip, origin_time_zone=zone, now=now if new_trip else None)
     departure = departure_utc(trip.departure_time, zone)
     routes = await _routes(trip, providers.routes, departure)
     parameters = TripParameters(

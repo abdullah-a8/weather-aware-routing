@@ -43,7 +43,7 @@ JSON under `/api` (Django Ninja, async). The contract is [`backend/openapi.json`
 | `POST /plans` | 201 Plan | 400, 422 `validation_error` / `no_route_found`, 429, 503 `routing_unavailable` / `forecast_busy` |
 | `GET /plans/{id}` | 200 Plan (cached for good: Plans never change) | 404 |
 | `GET /plans/{id}/corridor` | 200 Corridor, one column per variable for Forecast Hours 0–48 | 404 |
-| `POST /plans/{id}/rerun` | 201 new Plan, same Trip, fresh forecasts | 404, 409 `scenario_plan_rerun`, plus the `POST /plans` errors |
+| `POST /plans/{id}/rerun` | 201 new Plan, the same Trip unchanged (also once its Departure Time has passed), forecasts fetched anew | 404, 409 `scenario_plan_rerun`, plus the `POST /plans` errors |
 | `GET /scenarios` | 200 list | |
 | `POST /scenarios/{slug}/plans` | 201 Plan replayed offline from the recording | 404, 422, 429 |
 

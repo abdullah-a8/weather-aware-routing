@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import timedelta
 
 import pytest
 
@@ -16,7 +17,7 @@ from plans.services.plans import (
     rerun_plan,
 )
 from plans.services.scenario_plans import create_scenario_plan
-from plans.tests.fakes import LIVE_TRIP, NOW, FakeForecasts, FakeRoutes
+from plans.tests.fakes import DEPARTURE_UTC, LIVE_TRIP, NOW, FakeForecasts, FakeRoutes
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -79,6 +80,17 @@ async def test_rerunning_makes_a_new_plan_for_the_same_trip() -> None:
     before, after = json.loads(plan_json(original)), json.loads(plan_json(rerun))
     assert after["trip"] == before["trip"]
     assert after["routes"] == before["routes"]
+
+
+async def test_a_trip_whose_departure_is_long_past_can_still_be_rerun() -> None:
+    original = await create_plan(LIVE_TRIP, _providers(), now=NOW)
+    days_after_departure = DEPARTURE_UTC + timedelta(days=5)
+
+    rerun = await rerun_plan(original, _providers, now=days_after_departure)
+
+    payload = plan_payload(rerun)
+    assert payload.created_at == days_after_departure
+    assert payload.trip == plan_payload(original).trip  # the stored Trip, unchanged
 
 
 async def test_a_scenario_plan_cannot_be_rerun() -> None:

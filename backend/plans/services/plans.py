@@ -71,8 +71,9 @@ async def rerun_plan(plan: Plan, providers: Callable[[], PlanProviders], *, now:
     once the Plan is known to be re-runnable; they should fetch forecasts anew, so a re-run
     never relabels cached weather as newer).
 
-    The Trip is unchanged, so a Departure Time now more than an hour past is rejected.
+    The Trip is reused unchanged, even once its Departure Time has passed: forecasts that no
+    longer reach a Checkpoint's ETA make it Unknown.
     """
     if plan.scenario_slug:
         raise ScenarioRerunError(plan.scenario_slug)
-    return await create_plan(trip_of(plan), providers(), now=now)
+    return await create_plan(trip_of(plan), providers(), now=now, rerun=True)

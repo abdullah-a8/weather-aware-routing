@@ -8,6 +8,7 @@ dependencies = [
     "django-environ>=0.14.0",
     "django-ninja>=1.8",
     "psycopg[binary]>=3.3.10",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [dependency-groups]

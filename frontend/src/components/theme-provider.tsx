@@ -2,21 +2,35 @@ import { type ReactNode, useLayoutEffect, useSyncExternalStore } from "react";
 import type { Theme } from "@/lib/risk";
 
 /**
- * Must match the inline script in index.html, which applies the stored theme
- * before first paint so a light-theme visitor never sees a dark flash.
+ * Must match the inline script in index.html, which applies the theme before
+ * first paint so the page never flashes the other one.
  */
 export const THEME_STORAGE_KEY = "theme";
 
+const DARK_SYSTEM = "(prefers-color-scheme: dark)";
+
 const listeners = new Set<() => void>();
 
-function readTheme(): Theme {
+/** The driver's own pick, if they made one. */
+function readStoredTheme(): Theme | null {
 	try {
-		return localStorage.getItem(THEME_STORAGE_KEY) === "light"
-			? "light"
-			: "dark";
+		const stored = localStorage.getItem(THEME_STORAGE_KEY);
+		return stored === "light" || stored === "dark" ? stored : null;
 	} catch {
-		return "dark";
+		return null;
 	}
+}
+
+/** The system's colour scheme; dark where it can't be read. */
+function systemQuery(): MediaQueryList | undefined {
+	return typeof window.matchMedia === "function"
+		? window.matchMedia(DARK_SYSTEM)
+		: undefined;
+}
+
+function readTheme(): Theme {
+	const query = systemQuery();
+	return readStoredTheme() ?? (!query || query.matches ? "dark" : "light");
 }
 
 function setTheme(theme: Theme) {
@@ -29,15 +43,22 @@ function setTheme(theme: Theme) {
 }
 
 function subscribe(notify: () => void) {
+	const system = systemQuery();
 	listeners.add(notify);
 	window.addEventListener("storage", notify); // other tabs
+	// Only matters while nothing is stored; readTheme then follows it.
+	system?.addEventListener?.("change", notify);
 	return () => {
 		listeners.delete(notify);
 		window.removeEventListener("storage", notify);
+		system?.removeEventListener?.("change", notify);
 	};
 }
 
-/** Dark unless the visitor chose light; the choice persists in localStorage. */
+/**
+ * The system's theme until the driver picks one with the toggle; the pick
+ * persists in localStorage and from then on wins over the system's.
+ */
 export function useAppTheme(): {
 	theme: Theme;
 	setTheme: (theme: Theme) => void;

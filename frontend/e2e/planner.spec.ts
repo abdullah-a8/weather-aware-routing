@@ -59,16 +59,28 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page }) => {
 	await expect(page).toHaveURL(/\/$/);
 });
 
-test("the theme choice survives a reload", async ({ page }) => {
-	const html = page.locator("html");
-	await expect(html).toHaveClass(/\bdark\b/);
+test.describe("on a light system", () => {
+	test.use({ colorScheme: "light" });
 
-	await page.getByRole("button", { name: "Switch to light theme" }).click();
-	await expect(html).toHaveClass(/\blight\b/);
-	await page.reload();
+	test("the theme follows the system until the driver picks one, and the pick survives a reload", async ({
+		page,
+	}) => {
+		const html = page.locator("html");
+		await expect(html).toHaveClass(/\blight\b/);
+		await page.emulateMedia({ colorScheme: "dark" });
+		await expect(html).toHaveClass(/\bdark\b/);
+		await page.emulateMedia({ colorScheme: "light" });
+		await expect(html).toHaveClass(/\blight\b/);
 
-	await expect(html).toHaveClass(/\blight\b/);
-	await expect(
-		page.getByRole("button", { name: "Switch to dark theme" }),
-	).toBeVisible();
+		await page.getByRole("button", { name: "Switch to dark theme" }).click();
+		await expect(html).toHaveClass(/\bdark\b/);
+		// Picked: the system no longer decides.
+		await page.emulateMedia({ colorScheme: "light" });
+		await page.reload();
+
+		await expect(html).toHaveClass(/\bdark\b/);
+		await expect(
+			page.getByRole("button", { name: "Switch to light theme" }),
+		).toBeVisible();
+	});
 });

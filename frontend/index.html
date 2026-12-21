@@ -11,9 +11,15 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Weather-Aware Routing</title>
     <script>
-      // Apply the stored theme before first paint (key matches THEME_STORAGE_KEY).
+      // Apply the theme before first paint, as useAppTheme resolves it: the
+      // stored pick (key matches THEME_STORAGE_KEY), else the system's, else dark.
       try {
-        if (localStorage.getItem("theme") === "light") {
+        const stored = localStorage.getItem("theme");
+        const light =
+          stored === "light" ||
+          (stored !== "dark" &&
+            !matchMedia("(prefers-color-scheme: dark)").matches);
+        if (light) {
           document.documentElement.classList.replace("dark", "light");
           document.documentElement.style.colorScheme = "light";
         }

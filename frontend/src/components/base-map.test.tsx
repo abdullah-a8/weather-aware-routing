@@ -27,7 +27,7 @@ describe("BaseMap", () => {
 
 		const controls = screen.getByTestId("map-controls");
 		expect(
-			within(controls).getByRole("button", { name: "Switch to light theme" }),
+			within(controls).getByRole("button", { name: /^Switch to \w+ theme$/ }),
 		).toBeInTheDocument();
 	});
 });

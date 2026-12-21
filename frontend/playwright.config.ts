@@ -30,6 +30,9 @@ export default defineConfig({
 		baseURL: `http://127.0.0.1:${WEB_PORT}`,
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
+		// The app follows the system's theme: run as a driver whose system is
+		// dark unless a test says otherwise.
+		colorScheme: "dark",
 	},
 	projects: [
 		{

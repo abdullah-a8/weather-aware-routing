@@ -2,6 +2,7 @@
 calm Open-Meteo answers for whatever locations are asked for."""
 
 import json
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import cast
@@ -49,18 +50,23 @@ def _location(start: datetime, hours: int, wind_mph: float) -> dict[str, object]
     }
 
 
-def calm_open_meteo(request: httpx.Request) -> httpx.Response:
-    """An Open-Meteo answer with calm weather for every requested location and hour."""
-    params = request.url.params
-    count = len(params["latitude"].split(","))
-    start = datetime.strptime(params["start_hour"], _STAMP)
-    hours = int((datetime.strptime(params["end_hour"], _STAMP) - start) / timedelta(hours=1)) + 1
-    locations = [_location(start, hours, wind_mph=12.0) for _ in range(count)]
-    return httpx.Response(200, json=locations if count > 1 else locations[0])
+def steady_open_meteo(wind_mph: float) -> Callable[[httpx.Request], httpx.Response]:
+    """An Open-Meteo stand-in answering every requested location and hour with ``wind_mph``."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        count = len(params["latitude"].split(","))
+        start = datetime.strptime(params["start_hour"], _STAMP)
+        end = datetime.strptime(params["end_hour"], _STAMP)
+        hours = int((end - start) / timedelta(hours=1)) + 1
+        locations = [_location(start, hours, wind_mph=wind_mph) for _ in range(count)]
+        return httpx.Response(200, json=locations if count > 1 else locations[0])
+
+    return answer
 
 
-def mock_open_meteo(router: respx.MockRouter) -> respx.Route:
-    return router.get(FORECAST_API.url).mock(side_effect=calm_open_meteo)
+def mock_open_meteo(router: respx.MockRouter, wind_mph: float = 12.0) -> respx.Route:
+    return router.get(FORECAST_API.url).mock(side_effect=steady_open_meteo(wind_mph))
 
 
 def requested_locations(route: respx.Route) -> int:

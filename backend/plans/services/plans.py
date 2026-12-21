@@ -68,7 +68,8 @@ def trip_of(plan: Plan) -> Trip:
 
 async def rerun_plan(plan: Plan, providers: Callable[[], PlanProviders], *, now: datetime) -> Plan:
     """A new Plan for the same Trip with current forecasts from ``providers()`` (only made
-    once the Plan is known to be re-runnable).
+    once the Plan is known to be re-runnable; they should fetch forecasts anew, so a re-run
+    never relabels cached weather as newer).
 
     The Trip is unchanged, so a Departure Time now more than an hour past is rejected.
     """

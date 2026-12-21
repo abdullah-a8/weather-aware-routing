@@ -1357,7 +1357,7 @@
     },
     "/api/plans/{plan_id}/rerun": {
       "post": {
-        "description": "A new Plan for the same Trip with the latest forecasts.\n\n409 `scenario_plan_rerun` for a Scenario Plan, whose forecast is a recording.",
+        "description": "A new Plan for the same Trip with the latest forecasts, fetched anew (never from the\nforecast cache).\n\n409 `scenario_plan_rerun` for a Scenario Plan, whose forecast is a recording.",
         "operationId": "plans_api_plans_rerun",
         "parameters": [
           {

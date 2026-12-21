@@ -115,17 +115,23 @@ def _series_from_json(data: _Json) -> HourlyForecast:
 
 
 class CachingForecastProvider:
-    """``ForecastProvider`` serving fresh cached cells and fetching the rest in one call."""
+    """``ForecastProvider`` serving fresh cached cells and fetching the rest in one call.
+
+    With ``refresh`` (re-running a Plan) nothing cached before the request counts as fresh:
+    every cell is fetched anew and stored for later requests.
+    """
 
     def __init__(
         self,
         inner: ForecastProvider,
         *,
         fresh_for: timedelta = FRESH_FOR,
+        refresh: bool = False,
         now: Callable[[], datetime] = _utc_now,
     ) -> None:
         self._inner = inner
         self._fresh_for = fresh_for
+        self._refresh = refresh
         self._now = now
 
     async def _cached(
@@ -171,7 +177,8 @@ class CachingForecastProvider:
         unique = list(dict.fromkeys(cells))
         if not unique:
             return []
-        fresh_since = self._now() - self._fresh_for
+        now = self._now()
+        fresh_since = now if self._refresh else now - self._fresh_for
         found = await self._cached((c.id for c in unique), start_utc, end_utc, fresh_since)
         missing = [cell for cell in unique if cell.id not in found]
         if missing:

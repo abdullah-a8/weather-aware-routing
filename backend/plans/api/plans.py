@@ -1,5 +1,7 @@
 """Plans: create one for a Trip, read it and its Corridor, re-run it with fresh forecasts."""
 
+from functools import partial
+
 from django.http import HttpRequest, HttpResponse
 from ninja import Router
 
@@ -54,11 +56,14 @@ async def get_corridor(request: HttpRequest, plan_id: str) -> HttpResponse:
     "/{plan_id}/rerun", response={201: PlanOut, 404: ErrorOut, 409: ErrorOut, **_CREATE_ERRORS}
 )
 async def rerun(request: HttpRequest, plan_id: str) -> HttpResponse:
-    """A new Plan for the same Trip with the latest forecasts.
+    """A new Plan for the same Trip with the latest forecasts, fetched anew (never from the
+    forecast cache).
 
     409 `scenario_plan_rerun` for a Scenario Plan, whose forecast is a recording.
     """
     original = await _plan(plan_id)
     await enforce(request, PLAN_LIMITS)
-    plan = await rerun_plan(original, live_plan_providers, now=utc_now())
+    plan = await rerun_plan(
+        original, partial(live_plan_providers, refresh_forecasts=True), now=utc_now()
+    )
     return stored_json(plan_json(plan), status=201)

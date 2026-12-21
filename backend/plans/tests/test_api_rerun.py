@@ -8,7 +8,7 @@ import pytest
 import respx
 from django.test import AsyncClient, override_settings
 
-from plans.tests.upstream import mock_here_routes, mock_open_meteo
+from plans.tests.upstream import mock_here_routes, mock_open_meteo, steady_open_meteo
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -44,6 +44,24 @@ async def test_a_rerun_is_a_new_plan_of_the_same_trip(
     assert rerun["id"] != original["id"]
     assert rerun["trip"] == original["trip"]
     assert rerun["scenario"] is None
+
+
+async def test_a_rerun_fetches_the_latest_weather_even_when_the_cache_is_fresh(
+    async_client: AsyncClient, offline: respx.MockRouter
+) -> None:
+    mock_here_routes(offline)
+    open_meteo = mock_open_meteo(offline, wind_mph=12.0)
+    original = (await _post(async_client, "/api/plans", _trip())).json()
+    open_meteo.mock(side_effect=steady_open_meteo(30.0))  # the forecast changed minutes later
+
+    rerun = (await _post(async_client, f"/api/plans/{original['id']}/rerun")).json()
+    again = (await _post(async_client, "/api/plans", _trip())).json()
+
+    winds = {c["wind_mph"] for r in rerun["routes"] for c in r["checkpoints"]}
+    assert winds == {30.0}
+    assert {c["risk_level"] for r in rerun["routes"] for c in r["checkpoints"]} == {"moderate"}
+    # ... and the fresh weather replaced the cached one for later Plans.
+    assert {c["wind_mph"] for r in again["routes"] for c in r["checkpoints"]} == {30.0}
 
 
 async def test_a_scenario_plan_cannot_be_rerun(async_client: AsyncClient) -> None:

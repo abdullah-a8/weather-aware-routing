@@ -25,13 +25,16 @@ def _here_api_key(service: str) -> str:
     return key
 
 
-def live_plan_providers() -> PlanProviders:
-    """HERE truck routes (with town-labelled Detour Routes) and cached Open-Meteo forecasts."""
+def live_plan_providers(*, refresh_forecasts: bool = False) -> PlanProviders:
+    """HERE truck routes (with town-labelled Detour Routes) and cached Open-Meteo forecasts;
+    ``refresh_forecasts`` fetches every forecast anew instead of reading fresh cache entries."""
     client = shared_client()
     key = _here_api_key(routing.SERVICE)
     return PlanProviders(
         routes=HereRouteProvider(client, key, towns=HerePlaceSearch(client, key)),
-        forecasts=CachingForecastProvider(OpenMeteoForecastProvider(client)),
+        forecasts=CachingForecastProvider(
+            OpenMeteoForecastProvider(client), refresh=refresh_forecasts
+        ),
     )
 
 

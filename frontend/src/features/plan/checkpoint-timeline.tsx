@@ -1,6 +1,7 @@
-import { BedDoubleIcon, CoffeeIcon } from "lucide-react";
+import { BedDoubleIcon, Coffee02Icon } from "@hugeicons/core-free-icons";
 import { type CSSProperties, memo, useEffect, useMemo, useRef } from "react";
 import type { Checkpoint, RestStop, Route } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { formatDuration, formatMileCount } from "@/lib/format";
 import { riskCssVar, riskLabel } from "@/lib/risk";
 import { formatZonedTime } from "@/lib/time";
@@ -123,7 +124,7 @@ const CheckpointRow = memo(function CheckpointRow({
 });
 
 function RestRow({ stop }: { stop: RestStop }) {
-	const Icon = stop.kind === "break" ? CoffeeIcon : BedDoubleIcon;
+	const glyph = stop.kind === "break" ? Coffee02Icon : BedDoubleIcon;
 	return (
 		<li
 			style={ROW_STYLE}
@@ -134,8 +135,8 @@ function RestRow({ stop }: { stop: RestStop }) {
 				{formatZonedTime(stop.start_utc, stop.time_zone)}
 			</span>
 			<span className="relative z-[1] flex justify-center">
-				<span className="flex size-5 items-center justify-center rounded-md border bg-card">
-					<Icon aria-hidden="true" className="size-3" />
+				<span className="flex size-5 items-center justify-center bg-card">
+					<Icon icon={glyph} />
 				</span>
 			</span>
 			<span className="flex flex-col pr-1">

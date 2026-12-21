@@ -1,15 +1,16 @@
-import { Link, useNavigate } from "@tanstack/react-router";
 import {
-	ArrowLeftIcon,
-	ArrowRightIcon,
-	CloudLightningIcon,
-	LinkIcon,
-	LoaderCircleIcon,
-	RefreshCwIcon,
-} from "lucide-react";
+	ArrowLeft02Icon,
+	ArrowRight02Icon,
+	CloudAngledZapIcon,
+	Link04Icon,
+	Loading03Icon,
+	RefreshIcon,
+} from "@hugeicons/core-free-icons";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import type { Plan } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { describePlanError } from "@/features/trip/plan-errors";
@@ -43,7 +44,7 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 					className: "-ml-2 self-start text-muted-foreground",
 				})}
 			>
-				<ArrowLeftIcon />
+				<Icon icon={ArrowLeft02Icon} />
 				New trip
 			</Link>
 			<div className="-mt-1 flex flex-col gap-1">
@@ -53,9 +54,12 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 					className="flex flex-wrap items-center gap-x-2 text-xl leading-tight font-semibold tracking-tight outline-none"
 				>
 					<span>{shortPlaceLabel(trip.origin.label)}</span>
-					<ArrowRightIcon
+					<Icon
+						icon={ArrowRight02Icon}
+						role="img"
+						aria-hidden={false}
 						aria-label="to"
-						className="size-4 shrink-0 text-muted-foreground"
+						className="shrink-0 text-muted-foreground"
 					/>
 					<span>{shortPlaceLabel(trip.destination.label)}</span>
 				</h1>
@@ -85,10 +89,7 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 
 			{scenario ? (
 				<p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
-					<CloudLightningIcon
-						aria-hidden="true"
-						className="mt-px size-3.5 shrink-0"
-					/>
+					<Icon icon={CloudAngledZapIcon} className="shrink-0" />
 					<span>
 						<span className="font-semibold">
 							Recorded storm · {formatCalendarDate(scenario.forecast_date)}
@@ -187,15 +188,15 @@ function PlanActions({ plan }: { plan: Plan }) {
 						}
 					>
 						{rerun.isPending ? (
-							<LoaderCircleIcon className="animate-spin" />
+							<Icon icon={Loading03Icon} className="animate-spin" />
 						) : (
-							<RefreshCwIcon />
+							<Icon icon={RefreshIcon} />
 						)}
 						Re-run with latest weather
 					</Button>
 				)}
 				<Button variant="outline" size="sm" onClick={copyLink}>
-					<LinkIcon />
+					<Icon icon={Link04Icon} />
 					Copy link
 				</Button>
 			</div>

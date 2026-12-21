@@ -1,6 +1,7 @@
+import { Alert02Icon, MapPinOffIcon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
-import { MapPinOffIcon, TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Icon } from "@/components/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -64,7 +65,7 @@ function PanelMessage({
 export function PlanNotFound() {
 	return (
 		<PanelMessage
-			icon={<MapPinOffIcon aria-hidden="true" className="size-5" />}
+			icon={<Icon icon={MapPinOffIcon} size={20} />}
 			title="Plan not found"
 			action={
 				<Link to="/" className={buttonVariants({ size: "sm" })}>
@@ -81,7 +82,7 @@ export function PlanNotFound() {
 export function PlanLoadError({ onRetry }: { onRetry: () => void }) {
 	return (
 		<PanelMessage
-			icon={<TriangleAlertIcon aria-hidden="true" className="size-5" />}
+			icon={<Icon icon={Alert02Icon} size={20} />}
 			title="Couldn't load this Plan"
 			action={
 				<div className="flex gap-2">

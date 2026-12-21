@@ -1,4 +1,5 @@
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icon";
 import { formatPounds } from "@/lib/format";
 import { SAMPLE_TRIPS, type SampleTrip } from "./sample-trips";
 
@@ -23,9 +24,9 @@ export function SampleTripList({
 						>
 							<span className="flex min-w-0 items-center gap-1.5">
 								<span className="truncate">{trip.origin.label}</span>
-								<ArrowRightIcon
-									aria-hidden="true"
-									className="size-3.5 shrink-0 text-muted-foreground"
+								<Icon
+									icon={ArrowRight02Icon}
+									className="shrink-0 text-muted-foreground"
 								/>
 								<span className="truncate">{trip.destination.label}</span>
 							</span>

@@ -1,6 +1,7 @@
+import { HelpCircleIcon, OctagonAlertIcon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
-import { CircleHelpIcon, OctagonAlertIcon } from "lucide-react";
 import type { Plan } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /** Warnings that change how the whole Plan should be read. */
@@ -9,7 +10,7 @@ export function PlanNotices({ plan }: { plan: Plan }) {
 		<>
 			{plan.no_safe_route && (
 				<Alert variant="destructive" className="border-destructive/50">
-					<OctagonAlertIcon aria-hidden="true" />
+					<Icon icon={OctagonAlertIcon} />
 					<AlertTitle>No Safe Route at this Departure Time</AlertTitle>
 					<AlertDescription>
 						Every Route has No Travel miles. The Recommendation has the fewest,
@@ -23,7 +24,7 @@ export function PlanNotices({ plan }: { plan: Plan }) {
 			)}
 			{plan.forecast_status !== "complete" && (
 				<Alert>
-					<CircleHelpIcon aria-hidden="true" />
+					<Icon icon={HelpCircleIcon} />
 					<AlertTitle>
 						{plan.forecast_status === "unavailable"
 							? "No Checkpoint has a forecast"

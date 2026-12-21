@@ -1,6 +1,7 @@
-import { BedDoubleIcon, CoffeeIcon } from "lucide-react";
+import { BedDoubleIcon, Coffee02Icon } from "@hugeicons/core-free-icons";
 import { useMemo } from "react";
 import type { Plan, RestStop, Route } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/map";
 import { formatDuration, formatMileCount } from "@/lib/format";
 import { formatZonedTime } from "@/lib/time";
@@ -64,12 +65,12 @@ export function RestStopMarkers({ route }: { route: Route }) {
 }
 
 function RestStopMarker({ stop }: { stop: RestStop }) {
-	const Icon = stop.kind === "break" ? CoffeeIcon : BedDoubleIcon;
+	const glyph = stop.kind === "break" ? Coffee02Icon : BedDoubleIcon;
 	return (
 		<MapMarker longitude={stop.lng} latitude={stop.lat}>
 			<MarkerContent>
 				<span className="flex size-6 items-center justify-center rounded-md border-2 border-foreground bg-background text-foreground shadow-sm">
-					<Icon aria-hidden="true" className="size-3.5" />
+					<Icon icon={glyph} />
 					<span className="sr-only">{restStopName(stop.kind)}</span>
 				</span>
 			</MarkerContent>

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowDownUpIcon } from "lucide-react";
+import { ArrowUpDownIcon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Control, Controller, useForm, useWatch } from "react-hook-form";
 import type {
@@ -7,6 +7,7 @@ import type {
 	Place,
 	ScenarioPlanRequest,
 } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
 	Field,
@@ -181,7 +182,7 @@ export function TripForm({
 						title="Swap Origin and Destination"
 						className="mt-6 text-muted-foreground"
 					>
-						<ArrowDownUpIcon />
+						<Icon icon={ArrowUpDownIcon} />
 					</Button>
 				</div>
 

@@ -1,5 +1,6 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronDownIcon } from "lucide-react";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icon";
 import { useAppTheme } from "@/components/theme-provider";
 import { usePlanView } from "@/features/plan/plan-view-store";
 import { RiskDot } from "@/features/plan/risk-chip";
@@ -33,9 +34,9 @@ export function MapLegend({ className }: { className?: string }) {
 		>
 			<Collapsible.Trigger className="group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
 				Legend
-				<ChevronDownIcon
-					aria-hidden="true"
-					className="size-3.5 text-muted-foreground transition-transform group-data-panel-open:rotate-180"
+				<Icon
+					icon={ArrowDown01Icon}
+					className="text-muted-foreground transition-transform group-data-panel-open:rotate-180"
 				/>
 			</Collapsible.Trigger>
 			<Collapsible.Panel className="flex flex-col gap-3 px-2.5 pb-2.5">

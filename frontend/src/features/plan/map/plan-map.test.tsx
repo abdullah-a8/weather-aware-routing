@@ -307,6 +307,26 @@ describe("TruckMarker", () => {
 		expect(marker?.element).toHaveTextContent("Arrived");
 		expect(marker?.element).toHaveAttribute("data-state", "arrived");
 	});
+
+	it("draws the Hugeicons truck, at the app's 16 px and 1.5 stroke, as decoration", () => {
+		render(
+			withStore(
+				<TruckMarker route={I70} departureUtc={PLAN.trip.departure_utc} />,
+			),
+		);
+		const svg = FakeMarker.last?.element.querySelector(
+			".truck-marker__badge svg",
+		);
+
+		expect(svg).toHaveAttribute("aria-hidden", "true");
+		expect(svg).toHaveAttribute("width", "16");
+		expect(svg).toHaveAttribute("stroke-width", "1.5");
+		// Hugeicons' truck: the cab's two wheels, at (7, 18) and (17, 18).
+		const wheels = [...(svg?.querySelectorAll("circle") ?? [])].map(
+			(c) => `${c.getAttribute("cx")},${c.getAttribute("cy")}`,
+		);
+		expect(wheels.sort()).toEqual(["17,18", "7,18"]);
+	});
 });
 
 describe("FitToRoutes", () => {

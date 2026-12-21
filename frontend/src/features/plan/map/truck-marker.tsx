@@ -1,5 +1,7 @@
+import { TruckIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo } from "react";
 import type { Route } from "@/api/types";
+import { iconMarkup } from "@/components/icon";
 import { useMap } from "@/components/ui/map";
 import { usePlanViewStore } from "../plan-view-store";
 import { checkpointLocator } from "../route-geometry";
@@ -9,8 +11,7 @@ import {
 	truckTimeline,
 } from "../truck-position";
 
-const TRUCK_SVG =
-	'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
+const TRUCK_SVG = iconMarkup(TruckIcon);
 
 /**
  * The Truck Position on the selected Route at the chosen Forecast Hour. It

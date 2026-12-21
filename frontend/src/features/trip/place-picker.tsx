@@ -1,5 +1,5 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { LoaderCircleIcon } from "lucide-react";
+import { Loading03Icon } from "@hugeicons/core-free-icons";
 import {
 	type ReactNode,
 	type Ref,
@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import type { Place, PlaceSuggestion } from "@/api/types";
+import { Icon } from "@/components/icon";
 import {
 	type PlaceSuggestions,
 	usePlaceSuggestions,
@@ -112,9 +113,9 @@ export function PlacePicker({
 					className="h-9 w-full min-w-0 rounded-lg border border-input bg-transparent pr-8 pl-3 text-base data-[leading]:pl-9 transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
 				/>
 				{search.isSearching && !value && (
-					<LoaderCircleIcon
-						aria-hidden="true"
-						className="absolute top-1/2 right-2.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+					<Icon
+						icon={Loading03Icon}
+						className="absolute top-1/2 right-2.5 -translate-y-1/2 animate-spin text-muted-foreground"
 					/>
 				)}
 			</div>

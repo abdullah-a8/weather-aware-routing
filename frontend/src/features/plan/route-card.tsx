@@ -1,5 +1,6 @@
-import { ChevronDownIcon } from "lucide-react";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import type { Route } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { formatDuration, formatMiles } from "@/lib/format";
 import { formatZonedWeekdayTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -73,10 +74,10 @@ export function RouteCard({
 						<span className="text-base font-semibold tabular-nums">
 							{formatMiles(route.distance_mi)}
 						</span>
-						<ChevronDownIcon
-							aria-hidden="true"
+						<Icon
+							icon={ArrowDown01Icon}
 							className={cn(
-								"size-4 text-muted-foreground transition-transform",
+								"text-muted-foreground transition-transform",
 								expanded && "rotate-180",
 							)}
 						/>

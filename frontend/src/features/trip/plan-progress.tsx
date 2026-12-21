@@ -1,5 +1,6 @@
-import { CheckIcon, LoaderCircleIcon } from "lucide-react";
+import { Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
+import { Icon } from "@/components/icon";
 import { cn } from "@/lib/utils";
 
 /**
@@ -52,9 +53,12 @@ export function PlanProgress() {
 							)}
 						>
 							<span className="flex size-4 items-center justify-center">
-								{state === "done" && <CheckIcon className="size-3.5" />}
+								{state === "done" && <Icon icon={Tick02Icon} />}
 								{state === "active" && (
-									<LoaderCircleIcon className="size-3.5 animate-spin text-primary" />
+									<Icon
+										icon={Loading03Icon}
+										className="animate-spin text-primary"
+									/>
 								)}
 								{state === "next" && (
 									<span className="size-1.5 rounded-full bg-current" />

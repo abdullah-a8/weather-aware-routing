@@ -1,6 +1,7 @@
 import { Slider } from "@base-ui/react/slider";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import { useEffect } from "react";
+import { Icon } from "@/components/icon";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
 	type PlanViewState,
@@ -93,9 +94,9 @@ export function ForecastControls({
 					className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-95"
 				>
 					{playing ? (
-						<PauseIcon className="size-4" fill="currentColor" />
+						<Icon icon={PauseIcon} fill="currentColor" />
 					) : (
-						<PlayIcon className="ml-0.5 size-4" fill="currentColor" />
+						<Icon icon={PlayIcon} className="ml-0.5" fill="currentColor" />
 					)}
 				</button>
 				<output

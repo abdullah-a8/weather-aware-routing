@@ -1,7 +1,8 @@
+import { CloudAngledZapIcon, Loading03Icon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
-import { CloudLightningIcon, LoaderCircleIcon } from "lucide-react";
 import { scenariosQueryOptions } from "@/api/queries";
 import type { Scenario } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCalendarDate } from "@/lib/format";
 
@@ -75,12 +76,9 @@ function ScenarioButton({
 		>
 			<span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-muted-foreground">
 				{pending ? (
-					<LoaderCircleIcon
-						aria-hidden="true"
-						className="size-4 animate-spin text-primary"
-					/>
+					<Icon icon={Loading03Icon} className="animate-spin text-primary" />
 				) : (
-					<CloudLightningIcon aria-hidden="true" className="size-4" />
+					<Icon icon={CloudAngledZapIcon} />
 				)}
 			</span>
 			<span className="flex min-w-0 flex-col gap-0.5">

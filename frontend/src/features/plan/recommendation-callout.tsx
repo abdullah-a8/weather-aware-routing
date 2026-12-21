@@ -1,5 +1,6 @@
-import { ArrowUpIcon } from "lucide-react";
+import { ArrowUp02Icon } from "@hugeicons/core-free-icons";
 import type { Route } from "@/api/types";
+import { Icon } from "@/components/icon";
 import { cn } from "@/lib/utils";
 import type { RecommendationExplanation } from "./recommendation";
 import { routeName } from "./recommendation";
@@ -31,7 +32,7 @@ export function RecommendationCallout({
 						: "bg-primary text-primary-foreground after:border-primary-foreground/80",
 				)}
 			>
-				<ArrowUpIcon aria-hidden="true" className="size-5" strokeWidth={2.5} />
+				<Icon icon={ArrowUp02Icon} size={20} />
 				<span className="flex flex-col leading-none">
 					<span className="text-[0.6875rem] font-medium opacity-85">
 						{noSafeRoute ? "Fewest No Travel miles" : "Recommended"}

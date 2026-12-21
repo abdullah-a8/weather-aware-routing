@@ -1,6 +1,7 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronDownIcon } from "lucide-react";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { type Control, Controller, useWatch } from "react-hook-form";
+import { Icon } from "@/components/icon";
 import {
 	Field,
 	FieldContent,
@@ -42,9 +43,9 @@ export function AdvancedFields({
 				<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
 					{summary}
 				</span>
-				<ChevronDownIcon
-					aria-hidden="true"
-					className="size-4 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-180"
+				<Icon
+					icon={ArrowDown01Icon}
+					className="shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-180"
 				/>
 			</Collapsible.Trigger>
 			<Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0">

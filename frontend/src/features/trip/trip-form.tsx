@@ -1,0 +1,271 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowDownUpIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type Control, Controller, useForm, useWatch } from "react-hook-form";
+import type { CreatePlanRequest, Place } from "@/api/types.pending";
+import { Button } from "@/components/ui/button";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { AdvancedFields } from "./advanced-fields";
+import { formatDepartureTime } from "./departure-time";
+import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
+import { PlacePicker } from "./place-picker";
+import { SampleTripList } from "./sample-trip-list";
+import type { SampleTrip } from "./sample-trips";
+import {
+	createTripSchema,
+	defaultTripValues,
+	MAX_DEPARTURE_AHEAD_MS,
+	MAX_DEPARTURE_PAST_MS,
+	SAMPLING_INTERVALS,
+	type TripFormValues,
+	toCreatePlanRequest,
+	type ValidTrip,
+} from "./trip-schema";
+import { WeightInput } from "./weight-input";
+
+const tripSchema = createTripSchema();
+
+type TripFormProps = {
+	onSubmit: (request: CreatePlanRequest) => void;
+	/** A plan request is in flight: inputs stay readable but can't be changed. */
+	pending?: boolean;
+	onPlacesChange?: (origin: Place | null, destination: Place | null) => void;
+	/** Rendered between the fields and the submit button (progress, errors). */
+	status?: ReactNode;
+};
+
+export function TripForm({
+	onSubmit,
+	pending = false,
+	onPlacesChange,
+	status,
+}: TripFormProps) {
+	const form = useForm<TripFormValues, unknown, ValidTrip>({
+		resolver: zodResolver(tripSchema),
+		defaultValues: defaultTripValues(new Date()),
+	});
+	const { control, setValue, getValues } = form;
+	const [advancedOpen, setAdvancedOpen] = useState(false);
+
+	const [origin, destination] = useWatch({
+		control,
+		name: ["origin", "destination"],
+	});
+	const placesChanged = useRef(onPlacesChange);
+	placesChanged.current = onPlacesChange;
+	useEffect(() => {
+		placesChanged.current?.(origin, destination);
+	}, [origin, destination]);
+
+	const revalidate = () => ({ shouldValidate: form.formState.isSubmitted });
+
+	function fillSampleTrip(trip: SampleTrip) {
+		setValue("origin", trip.origin, revalidate());
+		setValue("destination", trip.destination, revalidate());
+		setValue("load_weight_lb", trip.load_weight_lb, revalidate());
+	}
+
+	function swapPlaces() {
+		const [from, to] = getValues(["origin", "destination"]);
+		setValue("origin", to, revalidate());
+		setValue("destination", from, revalidate());
+	}
+
+	const submit = form.handleSubmit(
+		(trip) => onSubmit(toCreatePlanRequest(trip)),
+		(errors) => {
+			if (errors.tare_weight_lb) setAdvancedOpen(true);
+		},
+	);
+
+	return (
+		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
+			<SampleTripList onPick={fillSampleTrip} disabled={pending} />
+
+			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-5">
+				<legend className="sr-only">Trip</legend>
+				<div className="flex items-center gap-2">
+					<div className="flex min-w-0 flex-1 flex-col gap-4">
+						<PlaceField
+							control={control}
+							name="origin"
+							label="Origin"
+							glyph={<OriginGlyph />}
+						/>
+						<PlaceField
+							control={control}
+							name="destination"
+							label="Destination"
+							glyph={<DestinationGlyph />}
+						/>
+					</div>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						onClick={swapPlaces}
+						aria-label="Swap Origin and Destination"
+						title="Swap Origin and Destination"
+						className="mt-6 text-muted-foreground"
+					>
+						<ArrowDownUpIcon />
+					</Button>
+				</div>
+
+				<DepartureField control={control} />
+
+				<Controller
+					control={control}
+					name="load_weight_lb"
+					render={({ field, fieldState }) => (
+						<Field data-invalid={fieldState.invalid || undefined}>
+							<FieldLabel htmlFor="load_weight_lb">Load Weight</FieldLabel>
+							<WeightInput
+								id="load_weight_lb"
+								ref={field.ref}
+								value={field.value}
+								onChange={field.onChange}
+								onBlur={field.onBlur}
+								placeholder="e.g. 42,000"
+								aria-invalid={fieldState.invalid || undefined}
+								aria-describedby="load_weight_lb-help load_weight_lb-error"
+							/>
+							<FieldDescription id="load_weight_lb-help">
+								The cargo alone. Heavier loads raise the wind Risk Level.
+							</FieldDescription>
+							<FieldError
+								id="load_weight_lb-error"
+								errors={[fieldState.error]}
+							/>
+						</Field>
+					)}
+				/>
+
+				<Controller
+					control={control}
+					name="sampling_interval_mi"
+					render={({ field }) => (
+						<Field>
+							<FieldLabel id="sampling-label">Sampling Interval</FieldLabel>
+							<ToggleGroup
+								aria-labelledby="sampling-label"
+								aria-describedby="sampling-help"
+								variant="outline"
+								spacing={0}
+								value={[String(field.value)]}
+								onValueChange={(values: string[]) => {
+									const next = Number(values[0]);
+									if (next) field.onChange(next);
+								}}
+								className="grid w-full grid-cols-3"
+							>
+								{SAMPLING_INTERVALS.map((mi) => (
+									<ToggleGroupItem
+										key={mi}
+										value={String(mi)}
+										className="h-9 tabular-nums aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-foreground"
+									>
+										{mi} mi
+									</ToggleGroupItem>
+								))}
+							</ToggleGroup>
+							<FieldDescription id="sampling-help">
+								Road distance between Checkpoints. Shorter is finer but slower.
+							</FieldDescription>
+						</Field>
+					)}
+				/>
+
+				<AdvancedFields
+					control={control}
+					open={advancedOpen}
+					onOpenChange={setAdvancedOpen}
+				/>
+			</fieldset>
+
+			<div className="flex flex-col gap-3">
+				{status}
+				<Button
+					type="submit"
+					size="lg"
+					disabled={pending}
+					// A guide sign: green plate, inset white border.
+					className="relative h-11 text-[0.9375rem] font-semibold tracking-wide after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[calc(var(--radius)-2px)] after:border after:border-primary-foreground/75"
+				>
+					Plan routes
+				</Button>
+			</div>
+		</form>
+	);
+}
+
+type TripControl = Control<TripFormValues, unknown, ValidTrip>;
+
+type PlaceFieldProps = {
+	control: TripControl;
+	name: "origin" | "destination";
+	label: string;
+	glyph: ReactNode;
+};
+
+function PlaceField({ control, name, label, glyph }: PlaceFieldProps) {
+	return (
+		<Controller
+			control={control}
+			name={name}
+			render={({ field, fieldState }) => (
+				<Field data-invalid={fieldState.invalid || undefined}>
+					<FieldLabel htmlFor={name}>{label}</FieldLabel>
+					<PlacePicker
+						id={name}
+						inputRef={field.ref}
+						value={field.value}
+						onChange={field.onChange}
+						onBlur={field.onBlur}
+						leading={glyph}
+						invalid={fieldState.invalid}
+						aria-describedby={`${name}-error`}
+					/>
+					<FieldError id={`${name}-error`} errors={[fieldState.error]} />
+				</Field>
+			)}
+		/>
+	);
+}
+
+function DepartureField({ control }: { control: TripControl }) {
+	const now = Date.now();
+	return (
+		<Controller
+			control={control}
+			name="departure_time"
+			render={({ field, fieldState }) => (
+				<Field data-invalid={fieldState.invalid || undefined}>
+					<FieldLabel htmlFor="departure_time">Departure Time</FieldLabel>
+					<Input
+						id="departure_time"
+						type="datetime-local"
+						step={60}
+						min={formatDepartureTime(new Date(now - MAX_DEPARTURE_PAST_MS))}
+						max={formatDepartureTime(new Date(now + MAX_DEPARTURE_AHEAD_MS))}
+						{...field}
+						aria-invalid={fieldState.invalid || undefined}
+						aria-describedby="departure_time-help departure_time-error"
+						className="h-9 tabular-nums"
+					/>
+					<FieldDescription id="departure_time-help">
+						In the Origin's local time.
+					</FieldDescription>
+					<FieldError id="departure_time-error" errors={[fieldState.error]} />
+				</Field>
+			)}
+		/>
+	);
+}

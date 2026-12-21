@@ -6,6 +6,7 @@ import {
 	MarkerLabel,
 	useMap,
 } from "@/components/ui/map";
+import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 
 export type MapPlace = { label: string; lat: number; lng: number };
 
@@ -35,13 +36,11 @@ function PlaceMarker({
 	return (
 		<MapMarker longitude={place.lng} latitude={place.lat}>
 			<MarkerContent>
-				<span
-					className={
-						kind === "origin"
-							? "block size-3.5 rounded-full border-[3px] border-foreground bg-background shadow-[0_0_0_2px_var(--background)]"
-							: "block size-3.5 rounded-[3px] bg-foreground shadow-[0_0_0_2px_var(--background)]"
-					}
-				/>
+				{kind === "origin" ? (
+					<OriginGlyph className="size-4 shadow-[0_0_0_2px_var(--background)]" />
+				) : (
+					<DestinationGlyph className="size-3.5 shadow-[0_0_0_2px_var(--background)]" />
+				)}
 				<MarkerLabel
 					position="top"
 					className="rounded bg-background/90 px-1.5 py-0.5 text-xs font-semibold shadow-sm"

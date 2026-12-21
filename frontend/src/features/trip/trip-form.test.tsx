@@ -1,0 +1,189 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TripForm } from "./trip-form";
+
+function renderForm(props: Partial<ComponentProps<typeof TripForm>> = {}) {
+	const onSubmit = vi.fn();
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<TripForm onSubmit={onSubmit} {...props} />
+		</QueryClientProvider>,
+	);
+	return { onSubmit, user: userEvent.setup() };
+}
+
+const origin = () => screen.getByRole("combobox", { name: "Origin" });
+const destination = () => screen.getByRole("combobox", { name: "Destination" });
+const loadWeight = () => screen.getByRole("textbox", { name: "Load Weight" });
+const submit = () => screen.getByRole("button", { name: "Plan routes" });
+const sampleTrip = (name: RegExp) =>
+	within(screen.getByRole("group", { name: "Sample Trips" })).getByRole(
+		"button",
+		{ name },
+	);
+
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(new Date(2026, 11, 21, 12, 30));
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => new Response('{"suggestions":[]}')),
+	);
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
+
+describe("TripForm", () => {
+	it("fills the Trip from a Sample Trip", async () => {
+		const { user } = renderForm();
+
+		await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
+
+		expect(origin()).toHaveValue("Chicago, IL");
+		expect(destination()).toHaveValue("Dallas, TX");
+		expect(loadWeight()).toHaveValue("28,000");
+	});
+
+	it("submits the Trip as a plan request, departing at the next full hour", async () => {
+		const { user, onSubmit } = renderForm();
+
+		await user.click(sampleTrip(/Denver, CO to Salt Lake City, UT/));
+		await user.click(submit());
+
+		expect(onSubmit).toHaveBeenCalledWith({
+			origin: { label: "Denver, CO", lat: 39.7392, lng: -104.9903 },
+			destination: { label: "Salt Lake City, UT", lat: 40.7608, lng: -111.891 },
+			departure_time: "2026-12-21T13:00",
+			load_weight_lb: 42_000,
+			tare_weight_lb: 35_000,
+			sampling_interval_mi: 25,
+			hours_of_service: true,
+			scenario: null,
+		});
+	});
+
+	it("explains every missing field instead of submitting", async () => {
+		const { user, onSubmit } = renderForm();
+
+		await user.click(submit());
+
+		expect(
+			await screen.findByText("Choose an Origin from the list."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Choose a Destination from the list."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Enter the Load Weight in pounds."),
+		).toBeInTheDocument();
+		expect(origin()).toHaveAttribute("aria-invalid", "true");
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("formats the Load Weight with thousands separators", async () => {
+		const { user } = renderForm();
+
+		await user.type(loadWeight(), "42000");
+
+		expect(loadWeight()).toHaveValue("42,000");
+	});
+
+	it("refuses a Gross Weight over 80,000 lb", async () => {
+		const { user, onSubmit } = renderForm();
+
+		await user.click(sampleTrip(/Denver/));
+		await user.clear(loadWeight());
+		await user.type(loadWeight(), "50000");
+		await user.click(submit());
+
+		expect(
+			await screen.findByText(
+				"Gross Weight would be 85,000 lb. Load + Tare must be 80,000 lb or less.",
+			),
+		).toBeInTheDocument();
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("refuses a Departure Time more than an hour ago", async () => {
+		const { user, onSubmit } = renderForm();
+
+		await user.click(sampleTrip(/Denver/));
+		fireEvent.change(screen.getByLabelText("Departure Time"), {
+			target: { value: "2026-12-21T11:00" },
+		});
+		await user.click(submit());
+
+		expect(
+			await screen.findByText("Departure Time can't be more than an hour ago."),
+		).toBeInTheDocument();
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("swaps Origin and Destination", async () => {
+		const { user } = renderForm();
+
+		await user.click(sampleTrip(/Seattle/));
+		await user.click(
+			screen.getByRole("button", { name: "Swap Origin and Destination" }),
+		);
+
+		expect(origin()).toHaveValue("Billings, MT");
+		expect(destination()).toHaveValue("Seattle, WA");
+	});
+
+	it("sends the Sampling Interval, Tare Weight and Hours of Service choices", async () => {
+		const { user, onSubmit } = renderForm();
+
+		await user.click(sampleTrip(/Chicago/));
+		await user.click(screen.getByRole("button", { name: "50 mi" }));
+		await user.click(screen.getByRole("button", { name: /Advanced/ }));
+		const tare = screen.getByRole("textbox", { name: "Tare Weight" });
+		await user.clear(tare);
+		await user.type(tare, "31000");
+		await user.click(screen.getByRole("switch", { name: "Hours of Service" }));
+		await user.click(submit());
+
+		expect(onSubmit).toHaveBeenCalledWith(
+			expect.objectContaining({
+				sampling_interval_mi: 50,
+				tare_weight_lb: 31_000,
+				hours_of_service: false,
+			}),
+		);
+	});
+
+	it("opens Advanced to show a Tare Weight problem", async () => {
+		const { user } = renderForm();
+
+		await user.click(sampleTrip(/Chicago/));
+		await user.click(screen.getByRole("button", { name: /Advanced/ }));
+		await user.clear(screen.getByRole("textbox", { name: "Tare Weight" }));
+		await user.click(screen.getByRole("button", { name: /Advanced/ }));
+		await user.click(submit());
+
+		expect(
+			await screen.findByText("Enter the Tare Weight in pounds."),
+		).toBeVisible();
+	});
+
+	it("reports the chosen places so the map can show them", async () => {
+		const onPlacesChange = vi.fn();
+		const { user } = renderForm({ onPlacesChange });
+
+		await user.click(sampleTrip(/Seattle/));
+
+		expect(onPlacesChange).toHaveBeenLastCalledWith(
+			expect.objectContaining({ label: "Seattle, WA" }),
+			expect.objectContaining({ label: "Billings, MT" }),
+		);
+	});
+});

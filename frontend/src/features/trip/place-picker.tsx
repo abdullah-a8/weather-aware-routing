@@ -1,6 +1,13 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { LoaderCircleIcon } from "lucide-react";
-import { type Ref, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	type Ref,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type { Place, PlaceSuggestion } from "@/api/types.pending";
 import {
 	type PlaceSuggestions,
@@ -16,6 +23,8 @@ type PlacePickerProps = {
 	invalid?: boolean;
 	"aria-describedby"?: string;
 	inputRef?: Ref<HTMLInputElement>;
+	/** Decorative glyph inside the input's left edge. */
+	leading?: ReactNode;
 };
 
 /**
@@ -31,6 +40,7 @@ export function PlacePicker({
 	invalid,
 	"aria-describedby": describedBy,
 	inputRef,
+	leading,
 }: PlacePickerProps) {
 	const [text, setText] = useState(value?.label ?? "");
 	// The value we last reported; anything else arriving in `value` came from
@@ -78,6 +88,14 @@ export function PlacePicker({
 			filter={null}
 		>
 			<div className="relative">
+				{leading && (
+					<span
+						aria-hidden="true"
+						className="pointer-events-none absolute top-1/2 left-3 flex -translate-y-1/2"
+					>
+						{leading}
+					</span>
+				)}
 				<Combobox.Input
 					id={id}
 					ref={inputRef}
@@ -87,7 +105,8 @@ export function PlacePicker({
 					onBlur={onBlur}
 					autoComplete="off"
 					spellCheck={false}
-					className="h-9 w-full min-w-0 rounded-lg border border-input bg-transparent pr-8 pl-3 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+					data-leading={leading ? "" : undefined}
+					className="h-9 w-full min-w-0 rounded-lg border border-input bg-transparent pr-8 pl-3 text-base data-[leading]:pl-9 transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
 				/>
 				{search.isSearching && !value && (
 					<LoaderCircleIcon

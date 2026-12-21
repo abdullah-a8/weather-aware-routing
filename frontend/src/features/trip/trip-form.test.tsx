@@ -186,4 +186,21 @@ describe("TripForm", () => {
 			expect.objectContaining({ label: "Billings, MT" }),
 		);
 	});
+
+	it("shows an error the API reported on the field it names", async () => {
+		renderForm({
+			fieldError: {
+				field: "departure_time",
+				message: "Departure Time is outside the forecast range.",
+			},
+		});
+
+		expect(
+			await screen.findByText("Departure Time is outside the forecast range."),
+		).toBeInTheDocument();
+		expect(screen.getByLabelText("Departure Time")).toHaveAttribute(
+			"aria-invalid",
+			"true",
+		);
+	});
 });

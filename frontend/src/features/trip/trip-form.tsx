@@ -24,6 +24,7 @@ import {
 	MAX_DEPARTURE_AHEAD_MS,
 	MAX_DEPARTURE_PAST_MS,
 	SAMPLING_INTERVALS,
+	type TripFieldName,
 	type TripFormValues,
 	toCreatePlanRequest,
 	type ValidTrip,
@@ -39,6 +40,8 @@ type TripFormProps = {
 	onPlacesChange?: (origin: Place | null, destination: Place | null) => void;
 	/** Rendered between the fields and the submit button (progress, errors). */
 	status?: ReactNode;
+	/** An error the API reported against one field. */
+	fieldError?: { field: TripFieldName; message: string } | null;
 };
 
 export function TripForm({
@@ -46,6 +49,7 @@ export function TripForm({
 	pending = false,
 	onPlacesChange,
 	status,
+	fieldError,
 }: TripFormProps) {
 	const form = useForm<TripFormValues, unknown, ValidTrip>({
 		resolver: zodResolver(tripSchema),
@@ -63,6 +67,17 @@ export function TripForm({
 	useEffect(() => {
 		placesChanged.current?.(origin, destination);
 	}, [origin, destination]);
+
+	const { setError } = form;
+	useEffect(() => {
+		if (!fieldError) return;
+		if (fieldError.field === "tare_weight_lb") setAdvancedOpen(true);
+		setError(
+			fieldError.field,
+			{ type: "server", message: fieldError.message },
+			{ shouldFocus: true },
+		);
+	}, [fieldError, setError]);
 
 	const revalidate = () => ({ shouldValidate: form.formState.isSubmitted });
 
@@ -89,10 +104,10 @@ export function TripForm({
 		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
 			<SampleTripList onPick={fillSampleTrip} disabled={pending} />
 
-			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-5">
+			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
 				<legend className="sr-only">Trip</legend>
 				<div className="flex items-center gap-2">
-					<div className="flex min-w-0 flex-1 flex-col gap-4">
+					<div className="flex min-w-0 flex-1 flex-col gap-3">
 						<PlaceField
 							control={control}
 							name="origin"
@@ -177,7 +192,7 @@ export function TripForm({
 								))}
 							</ToggleGroup>
 							<FieldDescription id="sampling-help">
-								Road distance between Checkpoints. Shorter is finer but slower.
+								Road distance between Checkpoints.
 							</FieldDescription>
 						</Field>
 					)}
@@ -190,7 +205,8 @@ export function TripForm({
 				/>
 			</fieldset>
 
-			<div className="flex flex-col gap-3">
+			{/* Sticky so the primary action never scrolls out of reach. */}
+			<div className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 border-t bg-background/95 px-5 py-3 backdrop-blur-sm">
 				{status}
 				<Button
 					type="submit"

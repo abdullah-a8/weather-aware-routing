@@ -1,11 +1,54 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import type { CreatePlanRequest, Place } from "@/api/types.pending";
 import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
+import { PlanErrorAlert } from "@/features/trip/plan-error-alert";
+import { describePlanError } from "@/features/trip/plan-errors";
+import { PlanProgress } from "@/features/trip/plan-progress";
+import { TripForm } from "@/features/trip/trip-form";
 import { TripMap } from "@/features/trip/trip-map";
+import { useCreatePlan } from "@/hooks/use-create-plan";
 
 export const Route = createFileRoute("/")({ component: Planner });
 
+type Places = { origin: Place | null; destination: Place | null };
+
 function Planner() {
+	const navigate = useNavigate();
+	const createPlan = useCreatePlan();
+	const [places, setPlaces] = useState<Places>({
+		origin: null,
+		destination: null,
+	});
+	// Memoised per error so re-renders don't re-apply a field error the driver fixed.
+	const problem = useMemo(
+		() => (createPlan.error ? describePlanError(createPlan.error) : null),
+		[createPlan.error],
+	);
+	const fieldError = useMemo(
+		() =>
+			problem?.field
+				? { field: problem.field, message: problem.message }
+				: null,
+		[problem],
+	);
+
+	function submit(request: CreatePlanRequest) {
+		createPlan.mutate(request, {
+			onSuccess: (plan) =>
+				navigate({ to: "/plan/$planId", params: { planId: plan.id } }),
+			onError: (error) => {
+				// Form-level problems show beside the button; a field problem may
+				// be scrolled away, so it also gets a toast.
+				const { title, message, field } = describePlanError(error);
+				if (field)
+					toast.error(title, { id: "plan-error", description: message });
+			},
+		});
+	}
+
 	return (
 		<MapLayout
 			label="Trip"
@@ -20,10 +63,25 @@ function Planner() {
 							Checkpoint, and get a recommended one.
 						</p>
 					</header>
+					<TripForm
+						onSubmit={submit}
+						pending={createPlan.isPending}
+						onPlacesChange={(origin, destination) =>
+							setPlaces({ origin, destination })
+						}
+						fieldError={fieldError}
+						status={
+							createPlan.isPending ? (
+								<PlanProgress />
+							) : problem && !problem.field ? (
+								<PlanErrorAlert {...problem} />
+							) : null
+						}
+					/>
 					<Attribution className="mt-auto" />
 				</div>
 			}
-			map={<TripMap origin={null} destination={null} />}
+			map={<TripMap origin={places.origin} destination={places.destination} />}
 		/>
 	);
 }

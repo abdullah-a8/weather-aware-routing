@@ -443,10 +443,9 @@ describe("Plan view states", () => {
 		expect(
 			await screen.findByText("Corridor weather is unavailable for this Plan."),
 		).toBeInTheDocument();
-		for (const layers of screen.getAllByRole("combobox", {
-			name: "Heatmap layer",
-		}))
-			expect(layers).toBeDisabled();
+		const layers = screen.getByRole("group", { name: "Heatmap layer" });
+		for (const layer of within(layers).getAllByRole("button"))
+			expect(layer).toBeDisabled();
 		expect(screen.getByRole("slider", { name: "Forecast Hour" })).toBeEnabled();
 		expect(screen.getAllByRole("article")).toHaveLength(3);
 	});

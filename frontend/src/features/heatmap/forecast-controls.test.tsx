@@ -78,13 +78,40 @@ it("explains the Risk layer and Off in tooltips instead of native titles", async
 	expect(off).not.toHaveAttribute("title");
 
 	await userEvent.hover(risk);
-	// The phone's native select spells the layers out as its options.
-	expect(
-		await screen.findByText("Risk for this load", { ignore: "option" }),
-	).toBeVisible();
+	expect(await screen.findByText("Risk for this load")).toBeVisible();
 
 	await userEvent.hover(off);
 	expect(await screen.findByText("Hide the heatmap")).toBeVisible();
+});
+
+it("chooses the layer from one segmented control at every width, no native select", async () => {
+	const store = createPlanViewStore();
+	render(
+		<TooltipProvider delay={0}>
+			<PlanViewProvider store={store}>
+				<ForecastControls
+					departureUtc="2026-03-12T14:00:00Z"
+					originZone="America/Denver"
+					weather="ready"
+				/>
+			</PlanViewProvider>
+		</TooltipProvider>,
+	);
+	expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+	const layers = screen.getByRole("group", { name: "Heatmap layer" });
+	expect(
+		within(layers)
+			.getAllByRole("button")
+			.map((b) => b.textContent),
+	).toEqual(["Risk", "Wind", "Rain", "Snow", "Off"]);
+
+	await userEvent.click(within(layers).getByRole("button", { name: "Snow" }));
+
+	expect(store.get().layer).toBe("snow");
+	expect(within(layers).getByRole("button", { name: "Snow" })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
 });
 
 it("tells the page its height, so the floating panel can stop above it, and takes it back when it goes", () => {

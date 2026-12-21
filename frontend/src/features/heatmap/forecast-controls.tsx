@@ -91,9 +91,9 @@ export function ForecastControls({
 				className,
 			)}
 		>
-			{/* On a narrow map the layer choice wraps to a row of its own, so the
-			    Forecast Hour label is never cut short. */}
-			<div className="flex flex-wrap items-center gap-2">
+			{/* The Forecast Hour label is never cut short: on a narrow map the
+			    layer choice takes a row of its own. */}
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
 				<IconButton
 					variant="default"
 					label={playing ? "Pause" : "Play the next 48 hours"}
@@ -106,7 +106,7 @@ export function ForecastControls({
 								: { playing: true, hour: hour >= LAST_HOUR ? 0 : hour },
 						);
 					}}
-					className="rounded-full bg-foreground text-background transition-transform hover:scale-105 hover:bg-foreground focus-visible:ring-ring/60 active:scale-95"
+					className="size-10 rounded-full bg-foreground text-background transition-transform hover:scale-105 hover:bg-foreground focus-visible:ring-ring/60 active:scale-95"
 				>
 					{playing ? (
 						<Icon icon={PauseIcon} fill="currentColor" />
@@ -116,32 +116,27 @@ export function ForecastControls({
 				</IconButton>
 				<output
 					aria-live="off"
-					className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums"
+					className="mr-auto text-sm font-semibold whitespace-nowrap tabular-nums"
 				>
 					{label}
 				</output>
-				<ToggleGroup
-					aria-label="Heatmap layer"
-					variant="outline"
-					size="sm"
-					spacing={0}
-					value={[layer]}
-					disabled={weather !== "ready"}
-					onValueChange={(values: string[]) => {
-						const next = values[0] as PlanViewState["layer"] | undefined;
-						if (next) store.set({ layer: next });
-					}}
-					className="hidden shrink-0 lg:flex"
-				>
-					{LAYER_CHOICES.map((choice) => (
-						<LayerChoice key={choice.value} {...choice} />
-					))}
-				</ToggleGroup>
-				<MobileLayerSelect
-					layer={layer}
-					disabled={weather !== "ready"}
-					onChange={(next) => store.set({ layer: next })}
-				/>
+				<div className="flex items-center gap-3 @max-[34rem]:w-full @max-[34rem]:justify-between">
+					<ToggleGroup
+						aria-label="Heatmap layer"
+						variant="outline"
+						spacing={0}
+						value={[layer]}
+						disabled={weather !== "ready"}
+						onValueChange={(values: string[]) => {
+							const next = values[0] as PlanViewState["layer"] | undefined;
+							if (next) store.set({ layer: next });
+						}}
+					>
+						{LAYER_CHOICES.map((choice) => (
+							<LayerChoice key={choice.value} {...choice} />
+						))}
+					</ToggleGroup>
+				</div>
 			</div>
 			<HourSlider label={label} />
 			<div
@@ -172,7 +167,7 @@ function LayerChoice({ value, label, hint }: (typeof LAYER_CHOICES)[number]) {
 	const item = (
 		<ToggleGroupItem
 			value={value}
-			className="h-7 px-2 text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
+			className="h-10 px-2.5 @max-[40rem]:px-2 @max-[40rem]:text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
 		>
 			{label}
 		</ToggleGroupItem>
@@ -219,37 +214,6 @@ function HourSlider({ label }: { label: string }) {
 	);
 }
 
-/** Where the map is narrow the layer choice is a native select, one tap wide. */
-function MobileLayerSelect({
-	layer,
-	disabled,
-	onChange,
-}: {
-	layer: PlanViewState["layer"];
-	disabled: boolean;
-	onChange: (layer: PlanViewState["layer"]) => void;
-}) {
-	return (
-		<select
-			aria-label="Heatmap layer"
-			value={layer}
-			disabled={disabled}
-			onChange={(e) => onChange(e.target.value as PlanViewState["layer"])}
-			className="h-7 w-32 shrink-0 rounded-md border bg-background px-1.5 text-xs @max-[22rem]:w-full lg:hidden"
-		>
-			{LAYER_CHOICES.map((choice) => (
-				<option key={choice.value} value={choice.value}>
-					{choice.value === "off" ? "Off" : HEATMAP_SCALES[choice.value].label}
-				</option>
-			))}
-		</select>
-	);
-}
-
-/**
- * Advances the Forecast Hour while playing: smoothly, in fractions of an
- * hour; or, with reduced motion, a whole hour at a time. Stops at 48 h.
- */
 /**
  * Keeps the bar's height on the page as `--forecast-bar-height`: below
  * 1024 px the floating panel stops above the bar (MapLayout), however many
@@ -276,6 +240,10 @@ function usePublishedHeight(bar: RefObject<HTMLElement | null>) {
 	}, [bar]);
 }
 
+/**
+ * Advances the Forecast Hour while playing: smoothly, in fractions of an
+ * hour; or, with reduced motion, a whole hour at a time. Stops at 48 h.
+ */
 function usePlayback() {
 	const store = usePlanViewStore();
 	const playing = usePlanView((s) => s.playing);

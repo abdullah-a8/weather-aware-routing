@@ -31,11 +31,13 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 		page.getByRole("button", { name: "Raise the panel" }),
 	).toHaveAttribute("aria-expanded", "false");
 
-	// On a narrow map the layer choice is a native select.
-	const layer = page.getByRole("combobox", { name: "Heatmap layer" });
-	await expect(layer).toBeEnabled();
-	await layer.selectOption("wind");
-	await expect(layer).toHaveValue("wind");
+	// The same segmented layer choice as on wider screens.
+	const wind = page
+		.getByRole("group", { name: "Heatmap layer" })
+		.getByRole("button", { name: "Wind" });
+	await expect(wind).toBeEnabled();
+	await wind.click();
+	await expect(wind).toHaveAttribute("aria-pressed", "true");
 });
 
 test.describe("on a 390 × 844 phone", () => {

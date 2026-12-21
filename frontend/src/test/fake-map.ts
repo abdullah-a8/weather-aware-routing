@@ -128,6 +128,9 @@ export class FakeMap {
 		return this;
 	};
 	queryRenderedFeatures = () => this.rendered;
+	/** Where a point is on screen; a test sets it. */
+	projected = { x: 500, y: 400 };
+	project = () => this.projected;
 	getCanvas = () => this.canvas;
 	getContainer = () => this.container;
 	getZoom = () => this.zoom;

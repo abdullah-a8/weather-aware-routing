@@ -25,8 +25,16 @@ export const MarkerTooltip = ({ children }: { children?: ReactNode }) => (
 export const MarkerLabel = ({ children }: { children?: ReactNode }) => (
 	<span data-testid="marker-label">{children}</span>
 );
-export const MapPopup = ({ children }: { children?: ReactNode }) => (
-	<div data-testid="map-popup">{children}</div>
+export const MapPopup = ({
+	children,
+	anchor,
+}: {
+	children?: ReactNode;
+	anchor?: string;
+}) => (
+	<div data-testid="map-popup" data-anchor={anchor}>
+		{children}
+	</div>
 );
 export const useMap = () => ({
 	map: null,

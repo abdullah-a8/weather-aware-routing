@@ -3,11 +3,13 @@ import {
 	Cancel01Icon,
 	Coffee02Icon,
 } from "@hugeicons/core-free-icons";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { type ReactNode, useEffect } from "react";
 import type { RestStop, Route } from "@/api/types";
 import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
-import { MapPopup } from "@/components/ui/map";
+import { mapCovers } from "@/components/map-sheet";
+import { MapPopup, useMap } from "@/components/ui/map";
 import { formatDuration, formatMileCount } from "@/lib/format";
 import { formatZonedTime } from "@/lib/time";
 import { CheckpointHeading, CheckpointWeather } from "../checkpoint-facts";
@@ -19,6 +21,10 @@ import {
 	usePlanViewStore,
 } from "../plan-view-store";
 import { restStopName } from "../timeline";
+import { isPhone } from "./map-style";
+
+/** The card's width (w-64), for keeping it clear of the floating panel. */
+const CARD_WIDTH = 256;
 
 /**
  * What the card shows, as a primitive so the popup re-renders only when it
@@ -42,6 +48,7 @@ function shown(s: PlanViewState): string | null {
  */
 export function PlanPopup({ route }: { route: Route }) {
 	const store = usePlanViewStore();
+	const { map } = useMap();
 	const pinned = usePlanView(hasPinned);
 	const target = usePlanView(shown);
 	useEffect(() => {
@@ -63,12 +70,14 @@ export function PlanPopup({ route }: { route: Route }) {
 
 	return (
 		<MapPopup
-			key={`${route.id}-${target}`}
+			// A new card on pinning: it is placed afresh where the map takes it.
+			key={`${route.id}-${target}-${pinned}`}
 			longitude={point.lng}
 			latitude={point.lat}
 			offset={kind === "stop" ? 18 : 14}
+			anchor={pinned ? undefined : besidePanel(map, point)}
 			closeOnClick={false}
-			className="w-60 max-w-none rounded-2xl border-0 bg-background p-3 text-sm shadow-(--shadow-float)"
+			className="w-64 max-w-none rounded-2xl border-0 bg-background p-3 text-sm shadow-(--shadow-float)"
 		>
 			{kind === "stop" ? (
 				<RestStopCard stop={route.rest_stops[index]} onClose={close} />
@@ -80,6 +89,22 @@ export function PlanPopup({ route }: { route: Route }) {
 			)}
 		</MapPopup>
 	);
+}
+
+/**
+ * Centred over a point close to the floating panel, a preview would reach
+ * under it: there it opens to the point's right instead. Elsewhere, and once
+ * pinned (the map brings the point clear), MapLibre places it, flipping it
+ * at the map's edges.
+ */
+function besidePanel(
+	map: MapLibreMap | null,
+	{ lng, lat }: { lng: number; lat: number },
+): "left" | undefined {
+	if (!map || isPhone()) return undefined;
+	const { left } = mapCovers(map.getContainer());
+	const { x } = map.project([lng, lat]);
+	return left > 0 && x - left < CARD_WIDTH / 2 + 8 ? "left" : undefined;
 }
 
 function RestStopCard({
@@ -98,7 +123,7 @@ function RestStopCard({
 				/>
 				<h3 className="font-semibold">{restStopName(stop.kind)}</h3>
 			</span>
-			<p className="text-muted-foreground tabular-nums">
+			<p className="text-balance text-muted-foreground tabular-nums">
 				Mile {formatMileCount(stop.mile)} · from{" "}
 				{formatZonedTime(stop.start_utc, stop.time_zone)} for{" "}
 				{formatDuration(stop.duration_s)}

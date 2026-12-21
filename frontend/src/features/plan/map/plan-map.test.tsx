@@ -1,4 +1,4 @@
-import { act, render, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Corridor, Plan } from "@/api/types";
@@ -18,6 +18,7 @@ import {
 } from "../plan-view-store";
 import { FitToRoutes } from "./fit-to-routes";
 import { LAYERS, SOURCES } from "./map-style";
+import { PlanPopup } from "./plan-popup";
 import { RouteLayers } from "./route-layers";
 import { TruckMarker } from "./truck-marker";
 
@@ -374,6 +375,33 @@ describe("RouteLayers", () => {
 		view.unmount();
 		expect(map.layerIds()).toEqual(["water", "roads", "place-labels"]);
 		expect(map.sources.size).toBe(0);
+	});
+});
+
+describe("PlanPopup", () => {
+	it.each([
+		[420, "left"],
+		[700, undefined],
+	])("opens a card for a point %i px across to the side away from the floating panel when it would reach under it", (x, anchor) => {
+		map.floatOver({ panelRight: 396 });
+		map.projected = { x, y: 300 };
+		store.set({ stopHovered: 0 });
+
+		render(withStore(<PlanPopup route={I70} />));
+
+		const popup = screen.getByTestId("map-popup");
+		if (anchor) expect(popup).toHaveAttribute("data-anchor", anchor);
+		else expect(popup).not.toHaveAttribute("data-anchor");
+	});
+
+	it("leaves a pinned card to MapLibre, as the map brings its point clear of the panel", () => {
+		map.floatOver({ panelRight: 396 });
+		map.projected = { x: 420, y: 300 };
+		store.set({ stopPinned: 0 });
+
+		render(withStore(<PlanPopup route={I70} />));
+
+		expect(screen.getByTestId("map-popup")).not.toHaveAttribute("data-anchor");
 	});
 });
 

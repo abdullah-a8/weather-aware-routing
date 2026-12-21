@@ -14,6 +14,11 @@ const config = defineConfig({
 		tanstackRouter({ target: "react", autoCodeSplitting: true }),
 		viteReact(),
 	],
+	build: {
+		// MapLibre is one ~1 MB library chunk (≈270 kB gzipped) that every page
+		// needs for its map; it can't be split further, so warn only above it.
+		chunkSizeWarningLimit: 1100,
+	},
 	server: {
 		port: 3000,
 		proxy: {

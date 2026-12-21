@@ -1,37 +1,45 @@
 import { Alert02Icon, MapPinOffIcon } from "@hugeicons/core-free-icons";
+import type { IconSvgElement } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { BrandMark } from "@/components/brand-mark";
 import { Icon } from "@/components/icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** The Plan panel's shape while it loads, so nothing jumps when it arrives. */
+/**
+ * The Plan panel's shape while it loads (the summary row, then three compact
+ * Route cards), so nothing jumps when it arrives.
+ */
 export function PlanPanelSkeleton() {
 	return (
 		<div
 			aria-busy="true"
-			className="flex flex-col gap-4 px-4 pt-3 pb-5 md:px-5"
+			className="flex flex-col gap-4 px-4 pt-1 pb-4 md:pt-4"
 		>
 			<output className="sr-only">Loading the Plan…</output>
-			<div className="flex flex-col gap-2">
-				<Skeleton className="h-6 w-3/4" />
-				<Skeleton className="h-4 w-1/2" />
+			<div className="flex items-center gap-1">
+				<BrandMark />
+				<div className="flex min-w-0 flex-1 flex-col gap-1.5 px-1.5">
+					<Skeleton className="h-4 w-4/5" />
+					<Skeleton className="h-3 w-3/5" />
+				</div>
+				<Skeleton className="size-8 rounded-lg" />
+				<Skeleton className="size-8 rounded-lg" />
 			</div>
-			<Skeleton className="h-14 w-full rounded-lg" />
-			<Skeleton className="h-24 w-full rounded-xl" />
-			<div className="flex flex-col gap-3">
+			<div className="flex flex-col gap-2">
 				{["a", "b", "c"].map((key) => (
-					<div key={key} className="flex flex-col gap-3 rounded-xl border p-3">
+					<div
+						key={key}
+						data-skeleton="route-card"
+						className="flex flex-col gap-2.5 rounded-xl bg-muted/40 p-3"
+					>
 						<div className="flex items-center justify-between">
 							<Skeleton className="h-4 w-1/3" />
 							<Skeleton className="h-4 w-16" />
 						</div>
-						<div className="grid grid-cols-3 gap-2">
-							<Skeleton className="h-7" />
-							<Skeleton className="h-7" />
-							<Skeleton className="h-7" />
-						</div>
-						<Skeleton className="h-2.5 w-full rounded-full" />
+						<Skeleton className="h-6 w-28" />
+						<Skeleton className="h-2 w-full rounded-full" />
 					</div>
 				))}
 			</div>
@@ -39,25 +47,28 @@ export function PlanPanelSkeleton() {
 	);
 }
 
+/** A short centred message in the floating column: what happened, what to do. */
 function PanelMessage({
 	icon,
 	title,
 	children,
-	action,
+	actions,
 }: {
-	icon: ReactNode;
+	icon: IconSvgElement;
 	title: string;
-	children: ReactNode;
-	action: ReactNode;
+	children: string;
+	actions: ReactNode;
 }) {
 	return (
-		<div className="flex flex-col items-start gap-3 px-4 pt-4 pb-5 md:px-5 md:pt-6">
-			<span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-				{icon}
+		<div className="flex flex-col items-center gap-3 px-4 pt-6 pb-6 text-center">
+			<span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+				<Icon icon={icon} size={20} />
 			</span>
-			<h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-			<p className="text-muted-foreground">{children}</p>
-			{action}
+			<div className="flex flex-col gap-1">
+				<h1 className="text-base font-semibold tracking-tight">{title}</h1>
+				<p className="text-sm text-muted-foreground">{children}</p>
+			</div>
+			<div className="flex gap-2">{actions}</div>
 		</div>
 	);
 }
@@ -65,16 +76,15 @@ function PanelMessage({
 export function PlanNotFound() {
 	return (
 		<PanelMessage
-			icon={<Icon icon={MapPinOffIcon} size={20} />}
+			icon={MapPinOffIcon}
 			title="Plan not found"
-			action={
-				<Link to="/" className={buttonVariants({ size: "sm" })}>
+			actions={
+				<Link to="/" className={buttonVariants({ className: "h-9 px-3" })}>
 					Plan a trip
 				</Link>
 			}
 		>
-			No Plan has this link. Check that it was copied whole, or plan the trip
-			again.
+			Check the link, or plan the trip again.
 		</PanelMessage>
 	);
 }
@@ -82,23 +92,26 @@ export function PlanNotFound() {
 export function PlanLoadError({ onRetry }: { onRetry: () => void }) {
 	return (
 		<PanelMessage
-			icon={<Icon icon={Alert02Icon} size={20} />}
+			icon={Alert02Icon}
 			title="Couldn't load this Plan"
-			action={
-				<div className="flex gap-2">
-					<Button size="sm" onClick={onRetry}>
+			actions={
+				<>
+					<Button onClick={onRetry} className="h-9 px-3">
 						Try again
 					</Button>
 					<Link
 						to="/"
-						className={buttonVariants({ variant: "ghost", size: "sm" })}
+						className={buttonVariants({
+							variant: "outline",
+							className: "h-9 px-3",
+						})}
 					>
 						Plan a trip
 					</Link>
-				</div>
+				</>
 			}
 		>
-			The planner didn't answer. Check your connection, then try again.
+			Check your connection and try again.
 		</PanelMessage>
 	);
 }

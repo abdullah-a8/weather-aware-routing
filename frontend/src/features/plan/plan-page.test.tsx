@@ -531,11 +531,30 @@ describe("Plan view states", () => {
 		await renderPlan("/plan/nope");
 
 		expect(
-			await screen.findByRole("heading", { name: "Plan not found" }),
+			await screen.findByRole("heading", { level: 1, name: "Plan not found" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Check the link, or plan the trip again."),
 		).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Plan a trip" })).toHaveAttribute(
 			"href",
 			"/",
+		);
+	});
+
+	it("keeps the Plan's shape while it loads: its summary row and three cards", async () => {
+		mockApi(() => new Promise<Response>(() => {}));
+		await renderApp(`/plan/${WYOMING.id}`);
+
+		const panel = await screen.findByRole("region", { name: "Plan" });
+		expect(within(panel).getByRole("status")).toHaveTextContent(
+			"Loading the Plan…",
+		);
+		expect(
+			within(panel).getByRole("link", { name: "Weather-Aware Routing" }),
+		).toBeInTheDocument();
+		expect(panel.querySelectorAll("[data-skeleton=route-card]")).toHaveLength(
+			3,
 		);
 	});
 
@@ -554,6 +573,13 @@ describe("Plan view states", () => {
 			"heading",
 			{ name: "Couldn't load this Plan" },
 			{ timeout: 5000 },
+		);
+		expect(
+			screen.getByText("Check your connection and try again."),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Plan a trip" })).toHaveAttribute(
+			"href",
+			"/",
 		);
 		fail = false;
 		await user.click(screen.getByRole("button", { name: "Try again" }));

@@ -67,6 +67,8 @@ function PlanPlaceholder({
 	return (
 		<MapLayout
 			label="Plan"
+			// The skeleton leads with the brand mark in its summary row.
+			brand={!query.isPending}
 			panel={
 				query.isPending ? (
 					<PlanPanelSkeleton />

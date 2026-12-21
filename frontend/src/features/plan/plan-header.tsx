@@ -1,18 +1,25 @@
 import {
-	ArrowLeft02Icon,
 	ArrowRight02Icon,
 	CloudAngledZapIcon,
 	Link04Icon,
 	Loading03Icon,
+	PencilEdit02Icon,
 	RefreshIcon,
 } from "@hugeicons/core-free-icons";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import type { Plan } from "@/api/types";
+import { BrandMark } from "@/components/brand-mark";
+import { HelpTip } from "@/components/help-tip";
 import { Icon } from "@/components/icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { describePlanError } from "@/features/trip/plan-errors";
 import { useRerunPlan } from "@/hooks/use-create-plan";
 import { formatCalendarDate, formatPounds } from "@/lib/format";
@@ -20,72 +27,38 @@ import { shortPlaceLabel } from "@/lib/place";
 import { formatZonedDateTime } from "@/lib/time";
 
 /**
- * The Trip this Plan answers, when its forecast is from (when it was fetched;
- * for older Plans, when the Plan was built; for a Scenario, the recorded
- * date; or that there was none), and what to do next.
+ * The Trip this Plan answers in one row (places, departure and load, the
+ * rest in a tooltip), with ways to edit it or act on the Plan, then when
+ * its forecast is from.
  */
 export function PlanHeader({ plan }: { plan: Plan }) {
-	const { trip, scenario } = plan;
-	const headingRef = useRef<HTMLHeadingElement>(null);
-
-	// Arriving on a Plan (from the planner or a link) lands focus on its name.
-	useEffect(() => {
-		headingRef.current?.focus({ preventScroll: true });
-	}, []);
+	const { scenario } = plan;
 
 	return (
 		<header className="flex flex-col gap-3">
-			<Link
-				to="/"
-				search={{ from: plan.id }}
-				className={buttonVariants({
-					variant: "ghost",
-					size: "xs",
-					className: "-ml-2 self-start text-muted-foreground",
-				})}
-			>
-				<Icon icon={ArrowLeft02Icon} />
-				New trip
-			</Link>
-			<div className="-mt-1 flex flex-col gap-1">
-				<h1
-					ref={headingRef}
-					tabIndex={-1}
-					className="flex flex-wrap items-center gap-x-2 text-xl leading-tight font-semibold tracking-tight outline-none"
-				>
-					<span>{shortPlaceLabel(trip.origin.label)}</span>
-					<Icon
-						icon={ArrowRight02Icon}
-						role="img"
-						aria-hidden={false}
-						aria-label="to"
-						className="shrink-0 text-muted-foreground"
-					/>
-					<span>{shortPlaceLabel(trip.destination.label)}</span>
-				</h1>
-				<p className="text-muted-foreground">
-					Departs{" "}
-					<span className="text-foreground tabular-nums">
-						{formatZonedDateTime(trip.departure_utc, trip.origin_time_zone)}
-					</span>
-				</p>
+			<div className="flex items-center gap-1">
+				<BrandMark />
+				<TripSummary plan={plan} />
+				<Tooltip>
+					<TooltipTrigger
+						render={
+							<Link
+								to="/"
+								search={{ from: plan.id }}
+								aria-label="Edit trip"
+								className={buttonVariants({
+									variant: "ghost",
+									size: "icon",
+									className: "text-muted-foreground",
+								})}
+							/>
+						}
+					>
+						<Icon icon={PencilEdit02Icon} />
+					</TooltipTrigger>
+					<TooltipContent side="bottom">Edit trip</TooltipContent>
+				</Tooltip>
 			</div>
-
-			<dl className="grid grid-cols-3 gap-2 rounded-lg border px-3 py-2 text-xs">
-				<Fact
-					label="Load Weight"
-					value={`${formatPounds(trip.load_weight_lb)} lb`}
-					note={`${formatPounds(trip.gross_weight_lb)} lb gross`}
-				/>
-				<Fact
-					label="Sampling Interval"
-					value={`${trip.sampling_interval_mi} mi`}
-				/>
-				<Fact
-					label="Hours of Service"
-					value={trip.hours_of_service ? "On" : "Off"}
-				/>
-			</dl>
 
 			{scenario ? (
 				<p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
@@ -106,6 +79,61 @@ export function PlanHeader({ plan }: { plan: Plan }) {
 
 			<PlanActions plan={plan} />
 		</header>
+	);
+}
+
+/**
+ * "Denver, CO → Salt Lake City, UT" over "Thu 12 Mar, 8:00 AM MDT · 45,000 lb",
+ * each on one line. The departure is in the Origin's zone; the weights,
+ * sampling and Hours of Service are in the tooltip.
+ */
+function TripSummary({ plan }: { plan: Plan }) {
+	const { trip } = plan;
+	const headingRef = useRef<HTMLHeadingElement>(null);
+
+	// Arriving on a Plan (from the planner or a link) lands focus on its name.
+	useEffect(() => {
+		headingRef.current?.focus({ preventScroll: true });
+	}, []);
+
+	return (
+		<div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5">
+			<h1
+				ref={headingRef}
+				tabIndex={-1}
+				className="flex min-w-0 items-center gap-1.5 text-base leading-6 font-semibold tracking-tight outline-none"
+			>
+				<span className="truncate">{shortPlaceLabel(trip.origin.label)}</span>{" "}
+				<Icon
+					icon={ArrowRight02Icon}
+					role="img"
+					aria-hidden={false}
+					aria-label="to"
+					className="shrink-0 text-muted-foreground"
+				/>{" "}
+				<span className="truncate">
+					{shortPlaceLabel(trip.destination.label)}
+				</span>
+			</h1>
+			<p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+				<span className="truncate tabular-nums">
+					{formatZonedDateTime(trip.departure_utc, trip.origin_time_zone)} ·{" "}
+					{formatPounds(trip.load_weight_lb)} lb
+				</span>
+				<HelpTip id="trip-summary-help" topic="this trip">
+					<dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5">
+						<dt>Gross weight</dt>
+						<dd className="tabular-nums">
+							{formatPounds(trip.gross_weight_lb)} lb
+						</dd>
+						<dt>Sampling interval</dt>
+						<dd className="tabular-nums">{trip.sampling_interval_mi} mi</dd>
+						<dt>Hours of service</dt>
+						<dd>{trip.hours_of_service ? "On" : "Off"}</dd>
+					</dl>
+				</HelpTip>
+			</p>
+		</div>
 	);
 }
 
@@ -137,30 +165,6 @@ function ForecastDate({ plan }: { plan: Plan }) {
 				)}
 			</span>
 		</p>
-	);
-}
-
-function Fact({
-	label,
-	value,
-	note,
-}: {
-	label: string;
-	value: string;
-	note?: string;
-}) {
-	return (
-		<div className="flex min-w-0 flex-col">
-			<dt className="text-muted-foreground">{label}</dt>
-			<dd className="font-medium tabular-nums">
-				{value}
-				{note && (
-					<span className="block font-normal text-muted-foreground">
-						{note}
-					</span>
-				)}
-			</dd>
-		</div>
 	);
 }
 

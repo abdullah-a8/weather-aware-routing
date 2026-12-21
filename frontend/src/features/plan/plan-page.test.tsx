@@ -75,9 +75,9 @@ describe("Plan view", () => {
 		const heading = await screen.findByRole("heading", { level: 1 });
 		expect(heading).toHaveTextContent("Denver, CO");
 		expect(heading).toHaveTextContent("Salt Lake City, UT");
-		expect(screen.getByText("Thu 12 Mar, 8:00 AM MDT")).toBeInTheDocument();
-		expect(screen.getByText("45,000 lb")).toBeInTheDocument();
-		expect(screen.getByText("80,000 lb gross")).toBeInTheDocument();
+		expect(
+			screen.getByText("Thu 12 Mar, 8:00 AM MDT · 45,000 lb"),
+		).toBeInTheDocument();
 		expect(
 			screen.getByText("Recorded storm · 12 Mar 2026"),
 		).toBeInTheDocument();
@@ -94,6 +94,40 @@ describe("Plan view", () => {
 		expect(document.title).toBe(
 			"Denver, CO → Salt Lake City, UT · Weather-Aware Routing",
 		);
+	});
+
+	it("sums up the Trip in one row, the rest of it in a tooltip", async () => {
+		const { user } = await renderPlan(`/plan/${WYOMING.id}`);
+		const heading = await screen.findByRole("heading", { level: 1 });
+		expect(heading).toHaveAccessibleName("Denver, CO to Salt Lake City, UT");
+		// Arriving on a Plan lands focus on its name.
+		expect(heading).toHaveFocus();
+
+		await user.hover(screen.getByRole("button", { name: "About this trip" }));
+
+		const tip = await waitFor(() => {
+			const popup = document.querySelector("[data-slot=tooltip-content]");
+			expect(popup).not.toBeNull();
+			return popup as HTMLElement;
+		});
+		expect(tip).toHaveTextContent("Gross weight80,000 lb");
+		expect(tip).toHaveTextContent("Sampling interval25 mi");
+		expect(tip).toHaveTextContent("Hours of serviceOn");
+		// A recorded forecast has no fetch time to give.
+		expect(tip).not.toHaveTextContent("Forecast from");
+	});
+
+	it("edits the Trip from the summary, starting the planner from this Plan", async () => {
+		await renderPlan(`/plan/${WYOMING.id}`);
+		await screen.findByRole("heading", { level: 1 });
+
+		expect(screen.getByRole("link", { name: "Edit trip" })).toHaveAttribute(
+			"href",
+			`/?from=${WYOMING.id}`,
+		);
+		expect(
+			screen.queryByRole("link", { name: "New trip" }),
+		).not.toBeInTheDocument();
 	});
 
 	it("lists the Route Summaries best first, the Recommendation open on its timeline", async () => {

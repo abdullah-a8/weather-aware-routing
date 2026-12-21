@@ -44,10 +44,11 @@ export function ForecastControls({
 	className,
 }: ForecastControlsProps) {
 	const store = usePlanViewStore();
-	const hour = usePlanView((s) => s.hour);
 	const playing = usePlanView((s) => s.playing);
 	const layer = usePlanView((s) => s.layer);
-	const label = forecastHourLabel(departureUtc, hour, originZone);
+	// Whole hours only: the label changes about three times a second in playback.
+	const wholeHour = usePlanView((s) => Math.round(s.hour));
+	const label = forecastHourLabel(departureUtc, wholeHour, originZone);
 	usePlayback();
 
 	return (
@@ -60,16 +61,14 @@ export function ForecastControls({
 			<div className="flex items-center gap-2">
 				<button
 					type="button"
-					onClick={() =>
+					onClick={() => {
+						const { hour } = store.get();
 						store.set(
 							playing
 								? { playing: false }
-								: {
-										playing: true,
-										hour: hour >= LAST_HOUR ? 0 : hour,
-									},
-						)
-					}
+								: { playing: true, hour: hour >= LAST_HOUR ? 0 : hour },
+						);
+					}}
 					aria-label={playing ? "Pause" : "Play the next 48 hours"}
 					className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-95"
 				>
@@ -119,28 +118,7 @@ export function ForecastControls({
 					onChange={(next) => store.set({ layer: next })}
 				/>
 			</div>
-			<Slider.Root
-				value={hour}
-				min={0}
-				max={LAST_HOUR}
-				step={1}
-				largeStep={6}
-				onValueChange={(value) =>
-					store.set({ hour: value as number, playing: false })
-				}
-				className="px-2"
-			>
-				<Slider.Control className="relative flex h-6 w-full touch-none items-center select-none">
-					<Slider.Track className="relative h-1.5 w-full rounded-full bg-muted">
-						<Slider.Indicator className="rounded-full bg-foreground/70" />
-						<Slider.Thumb
-							aria-label="Forecast Hour"
-							getAriaValueText={() => label}
-							className="block size-4 rounded-full border-2 border-background bg-foreground shadow-md outline-none focus-visible:ring-4 focus-visible:ring-ring/60"
-						/>
-					</Slider.Track>
-				</Slider.Control>
-			</Slider.Root>
+			<HourSlider label={label} />
 			<div
 				aria-hidden="true"
 				className="relative mx-2 h-3.5 text-[0.6875rem] text-muted-foreground"
@@ -168,6 +146,39 @@ export function ForecastControls({
 				</p>
 			)}
 		</div>
+	);
+}
+
+/**
+ * The only part that follows every playback frame (the thumb glides through
+ * fractional hours), so it is its own small component.
+ */
+function HourSlider({ label }: { label: string }) {
+	const store = usePlanViewStore();
+	const hour = usePlanView((s) => s.hour);
+	return (
+		<Slider.Root
+			value={hour}
+			min={0}
+			max={LAST_HOUR}
+			step={1}
+			largeStep={6}
+			onValueChange={(value) =>
+				store.set({ hour: value as number, playing: false })
+			}
+			className="px-2"
+		>
+			<Slider.Control className="relative flex h-6 w-full touch-none items-center select-none">
+				<Slider.Track className="relative h-1.5 w-full rounded-full bg-muted">
+					<Slider.Indicator className="rounded-full bg-foreground/70" />
+					<Slider.Thumb
+						aria-label="Forecast Hour"
+						getAriaValueText={() => label}
+						className="block size-4 rounded-full border-2 border-background bg-foreground shadow-md outline-none focus-visible:ring-4 focus-visible:ring-ring/60"
+					/>
+				</Slider.Track>
+			</Slider.Control>
+		</Slider.Root>
 	);
 }
 

@@ -129,6 +129,15 @@ describe("TripForm", () => {
 		);
 	});
 
+	it("keeps focus in the field while Plan routes is pressed, so its error can't move the button away mid-click", async () => {
+		const { user } = renderForm();
+		await user.click(loadWeight());
+
+		// A prevented mousedown is what keeps the field from blurring.
+		expect(fireEvent.mouseDown(submit())).toBe(false);
+		expect(loadWeight()).toHaveFocus();
+	});
+
 	it("focuses the first invalid field on submit", async () => {
 		const { user } = renderForm();
 

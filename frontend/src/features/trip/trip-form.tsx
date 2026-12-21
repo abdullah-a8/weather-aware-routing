@@ -195,6 +195,9 @@ export function TripForm({
 					type="submit"
 					size="lg"
 					disabled={pending}
+					// Keep focus in the field: leaving it would show its error first,
+					// moving this button out from under the pointer before the click.
+					onMouseDown={(event) => event.preventDefault()}
 					// A guide sign: green plate, inset white border.
 					className="relative h-11 text-[0.9375rem] font-semibold tracking-wide after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[calc(var(--radius)-2px)] after:border after:border-primary-foreground/75"
 				>

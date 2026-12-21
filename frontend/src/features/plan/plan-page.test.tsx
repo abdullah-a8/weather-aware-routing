@@ -300,15 +300,10 @@ describe("Re-run with latest weather", () => {
 		expect(calls.some((c) => c.path === "/api/plans/fresh")).toBe(false);
 	});
 
-	it("explains when the Departure Time has passed", async () => {
+	it("explains why the re-run failed", async () => {
 		const { user } = renderPlan("/plan/live", ({ method }) =>
 			method === "POST"
-				? apiError(
-						422,
-						"validation_error",
-						"The Departure Time is more than an hour in the past.",
-						{ field: "departure_time" },
-					)
+				? apiError(422, "no_route_found", "No truck route joins these places.")
 				: undefined,
 		);
 
@@ -316,8 +311,8 @@ describe("Re-run with latest weather", () => {
 			await screen.findByRole("button", { name: "Re-run with latest weather" }),
 		);
 
-		expect(await screen.findByRole("alert")).toHaveTextContent(
-			"This Departure Time has passed",
-		);
+		const alert = await screen.findByRole("alert");
+		expect(alert).toHaveTextContent("Couldn't plan this Trip");
+		expect(alert).toHaveTextContent("No truck route joins these places.");
 	});
 });

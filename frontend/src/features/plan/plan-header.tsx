@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { ApiError } from "@/api/http";
 import type { Plan } from "@/api/types";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -137,7 +136,7 @@ function Fact({
 function PlanActions({ plan }: { plan: Plan }) {
 	const navigate = useNavigate();
 	const rerun = useRerunPlan();
-	const problem = rerun.error ? describeRerunError(rerun.error) : null;
+	const problem = rerun.error ? describePlanError(rerun.error) : null;
 
 	return (
 		<div className="flex flex-col gap-2">
@@ -178,18 +177,6 @@ function PlanActions({ plan }: { plan: Plan }) {
 			)}
 		</div>
 	);
-}
-
-function describeRerunError(error: unknown) {
-	if (error instanceof ApiError && error.field === "departure_time") {
-		return {
-			title: "This Departure Time has passed",
-			message:
-				"A Plan can only be re-run until an hour after it departs. Start a new trip with a later Departure Time.",
-		};
-	}
-	const { title, message } = describePlanError(error);
-	return { title, message };
 }
 
 async function copyLink() {

@@ -87,11 +87,11 @@ async def test_plan_and_corridor_payloads_stay_small(async_client: AsyncClient) 
     plan = (await async_client.get(f"/api/plans/{created['id']}")).content
     corridor = (await async_client.get(f"/api/plans/{created['id']}/corridor")).content
 
-    # Wyoming: three ~520-560 mi routes, 25 mi Checkpoints, ~170 Corridor points.
+    # Wyoming: three ~490-540 mi routes, 25 mi Checkpoints, ~310 Corridor points at 0.25°.
     assert len(plan) < 100_000
     assert len(gzip.compress(plan)) < 20_000
-    assert len(corridor) < 120_000
-    assert len(gzip.compress(corridor)) < 20_000
+    assert len(corridor) < 400_000
+    assert len(gzip.compress(corridor)) < 64_000
     geometry_points = sum(len(r["geometry"]) for r in json.loads(plan)["routes"])
     assert geometry_points < 3_000
 
@@ -103,5 +103,5 @@ async def test_clients_accepting_gzip_get_compressed_payloads(async_client: Asyn
         response = await async_client.get(path, headers={"Accept-Encoding": "gzip"})
 
         assert response["Content-Encoding"] == "gzip"
-        assert len(response.content) < 20_000
+        assert len(response.content) < 64_000
         assert json.loads(gzip.decompress(response.content))

@@ -280,7 +280,7 @@ export interface components {
             plan_id: string;
             /**
              * Step Deg
-             * @description Grid spacing of the points, in degrees: 0.5, or a coarser multiple of 0.5 when a long Plan's Corridor was thinned to stay within its forecast location budget.
+             * @description Grid spacing of the points, in degrees: 0.25, or 0.5, 1, 1.5 or 2 when a long Plan's Corridor was thinned to stay within its forecast location budget.
              */
             step_deg: number;
         };

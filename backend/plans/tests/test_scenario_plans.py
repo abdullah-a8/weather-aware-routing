@@ -115,7 +115,7 @@ async def test_the_corridor_has_weather_for_every_point_and_forecast_hour() -> N
 
     assert corridor.plan_id == plan.id
     assert corridor.forecast_hours == list(range(49))
-    assert corridor.step_deg == 0.5
+    assert corridor.step_deg == 0.25
     assert len(corridor.cells) > 50
     for cell in corridor.cells:
         assert len(cell.level) == len(cell.wind_mph) == len(cell.snow_in_per_h) == 49

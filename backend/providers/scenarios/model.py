@@ -67,8 +67,9 @@ class ReplayForecastProvider:
     """``ForecastProvider`` serving recorded series by forecast grid cell id.
 
     Each location is snapped to the 0.25° forecast grid exactly as the live path snaps
-    Checkpoints (``domain.grid.snap`` and ``GridCell.id``). Corridor nodes (0.5°) are also
-    0.25° nodes, so they resolve to the same ids. Cells that were not recorded are ``None``.
+    Checkpoints (``domain.grid.snap`` and ``GridCell.id``). Corridor nodes (0.25° or a
+    multiple) are 0.25° nodes too, so they resolve to the same ids. Cells that were not
+    recorded are ``None``.
     """
 
     def __init__(self, forecasts: Mapping[str, HourlyForecast]) -> None:

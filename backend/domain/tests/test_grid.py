@@ -38,16 +38,19 @@ def test_cell_ids_are_stable_and_shared_within_a_cell() -> None:
     assert snap(LatLng(39.87, -99.9), FORECAST_STEP_DEG).id != cell.id
 
 
-def test_the_corridor_holds_half_degree_nodes_within_30_miles_of_the_route() -> None:
+def test_the_corridor_holds_quarter_degree_nodes_within_30_miles_of_the_route() -> None:
     route = (LatLng(40.0, -100.0), LatLng(41.0, -100.0), LatLng(42.0, -100.0))
 
-    centres = {cell.centre for cell in corridor_cells([route])}
+    cells = corridor_cells([route])
+    centres = {cell.centre for cell in cells}
 
+    assert {c.step_deg for c in cells} == {0.25}
     assert LatLng(40.0, -100.0) in centres  # on the route
-    assert LatLng(41.0, -100.5) in centres  # ~26 mi west
+    assert LatLng(41.0, -100.25) in centres  # ~13 mi west
     assert LatLng(41.0, -99.5) in centres  # ~26 mi east
-    assert LatLng(41.0, -101.0) not in centres  # ~52 mi west
-    assert LatLng(42.5, -100.0) not in centres  # ~35 mi past the Destination
+    assert LatLng(41.0, -100.75) not in centres  # ~39 mi west
+    assert LatLng(42.25, -100.0) in centres  # ~17 mi past the Destination
+    assert LatLng(42.5, -100.0) not in centres  # ~35 mi past it
     assert LatLng(39.5, -100.0) not in centres  # ~35 mi before the Origin
 
 

@@ -34,7 +34,8 @@ def _straight(index: int, lat_offset: float) -> Route:
 
 
 # Three such Routes ~40 mi apart at a 10 mi Sampling Interval: ~420 Checkpoint cells, and with
-# the 0.5° Corridor ~580 distinct locations in all, over the budget; a 1° Corridor fits.
+# the 0.25° or 0.5° Corridor over 500 distinct locations in all, over the budget; a 1° Corridor
+# fits.
 THREE_LONG_ROUTES = (_straight(1, 0.0), _straight(2, 0.6), _straight(3, 1.2))
 TEN_MILE_TRIP = replace(LIVE_TRIP, sampling_interval_mi=10)
 
@@ -67,7 +68,7 @@ async def test_a_long_cold_plan_asks_for_no_more_locations_than_the_budget() -> 
     assert _ids(checkpoints) <= _ids(requested)
     assert payload.forecast_status is ForecastStatus.COMPLETE
     corridor = corridor_payload(plan)
-    # The Corridor was thinned to the finest coarser multiple of 0.5° that fits, and says so.
+    # The Corridor was thinned to the finest coarser grid that fits, and says so.
     assert corridor.step_deg == 1.0
     assert corridor.cells
     assert all((c.lat / corridor.step_deg).is_integer() for c in corridor.cells)
@@ -75,14 +76,14 @@ async def test_a_long_cold_plan_asks_for_no_more_locations_than_the_budget() -> 
     assert _ids([LatLng(c.lat, c.lng) for c in corridor.cells]) <= _ids(requested)
 
 
-async def test_a_plan_within_the_budget_keeps_the_half_degree_corridor() -> None:
+async def test_a_plan_within_the_budget_keeps_the_quarter_degree_corridor() -> None:
     forecasts = FakeForecasts()
 
     plan = await create_plan(
         LIVE_TRIP, PlanProviders(routes=FakeRoutes(), forecasts=forecasts), now=NOW
     )
 
-    assert corridor_payload(plan).step_deg == 0.5
+    assert corridor_payload(plan).step_deg == 0.25
     assert len(forecasts.calls) == 1
 
 

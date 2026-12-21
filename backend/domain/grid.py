@@ -8,10 +8,11 @@ from itertools import pairwise
 from domain.geo import EARTH_RADIUS_MI, LatLng, haversine_mi
 
 FORECAST_STEP_DEG = 0.25
-CORRIDOR_STEP_DEG = 0.5
+# The Corridor's own grid is the forecast grid, so Checkpoint cells double as Corridor points.
+CORRIDOR_STEP_DEG = FORECAST_STEP_DEG
 CORRIDOR_MAX_STEP_DEG = 2.0  # the coarsest a Corridor is thinned to (about 140 mi)
 # The grids a Corridor may use, finest first; every one is a multiple of FORECAST_STEP_DEG.
-CORRIDOR_STEPS_DEG = (0.5, 1.0, 1.5, CORRIDOR_MAX_STEP_DEG)
+CORRIDOR_STEPS_DEG = (CORRIDOR_STEP_DEG, 0.5, 1.0, 1.5, CORRIDOR_MAX_STEP_DEG)
 CORRIDOR_RADIUS_MI = 30.0
 # Routes are probed this often for nearby grid points; a probe on the route stands for at most
 # 1 mi of road either side.

@@ -48,7 +48,12 @@ export function explainRecommendation(
 	const recommendedName = routeName(recommended.label);
 	const reasons: Record<string, string> = {};
 	for (const comparison of comparisons.values()) {
-		reasons[comparison.route_id] = reason(comparison, recommendedName);
+		const other = byId.get(comparison.route_id);
+		reasons[comparison.route_id] = reason(
+			comparison,
+			recommendedName,
+			other ? routeName(other.label) : "this Route",
+		);
 	}
 	const versusFastest =
 		passedOver && againstFastest(passedOver, recommended, fastest);
@@ -74,11 +79,16 @@ function againstFastest(
 		recommended_value: mine,
 		other_value: theirs,
 	} = comparison;
-	if (criterion === null || criterion === "trip_time") return null;
-	if (mine === null || theirs === null) return null;
+	if (criterion === null || criterion === "trip_time" || mine === null) {
+		return null;
+	}
 	const name = routeName(recommended.label);
 	const other = routeName(fastest.label);
 	const cost = `for ${formatDuration(recommended.trip_s - fastest.trip_s)} more Trip Time`;
+	if (theirs === null) {
+		// Only Average Risk can be missing: every Checkpoint of it is Unknown.
+		return `${name} has a usable forecast (Average Risk ${risk(mine)}) and ${other} has none, ${cost}`;
+	}
 	if (criterion === "average_risk") {
 		return `${name} has a lower Average Risk than ${other} (${risk(mine)} against ${risk(theirs)}), ${cost}`;
 	}
@@ -99,8 +109,11 @@ function headline(
 		recommended_value: mine,
 		other_value: theirs,
 	} = comparison;
-	if (criterion === null || mine === null || theirs === null) {
+	if (criterion === null || mine === null) {
 		return `ties with ${name} on every measure`;
+	}
+	if (theirs === null) {
+		return `Average Risk ${risk(mine)} — ${name} has no usable forecast`;
 	}
 	if (criterion === "trip_time") {
 		return `same risk, ${formatDuration(theirs - mine)} faster than ${name}`;
@@ -119,16 +132,23 @@ function headline(
 		: `fewer ${level} miles — ${formatMiles(mine)} against ${formatMiles(theirs)} on ${name}`;
 }
 
-function reason(comparison: Comparison, recommendedName: string): string {
+function reason(
+	comparison: Comparison,
+	recommendedName: string,
+	otherName: string,
+): string {
 	const {
 		criterion,
 		recommended_value: mine,
 		other_value: theirs,
 	} = comparison;
-	if (criterion === null || mine === null || theirs === null) {
+	if (criterion === null || mine === null) {
 		return `Ties with ${recommendedName} on every measure.`;
 	}
 	const lead = `Ranked below ${recommendedName}:`;
+	if (theirs === null) {
+		return `${lead} ${otherName} has no usable forecast, so its Average Risk is unknown.`;
+	}
 	if (criterion === "trip_time") {
 		return `${lead} same risk, ${formatDuration(theirs - mine)} slower.`;
 	}

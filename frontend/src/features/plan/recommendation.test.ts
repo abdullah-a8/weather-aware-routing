@@ -244,6 +244,47 @@ describe("explainRecommendation by deciding criterion", () => {
 		);
 	});
 
+	it("Average Risk, when the other Route has no usable forecast", () => {
+		const why = explain(
+			[
+				route("a", "via I-70 W", 3_600),
+				route("b", "via I-80 W", 3_540, {
+					average_risk: null,
+					unknown_mi: 100,
+				}),
+			],
+			"average_risk",
+			[{ criterion: "average_risk", recommended_value: 0, other_value: null }],
+		);
+		// I-80 W is faster, so the headline answers why not I-80 W.
+		expect(why.headline).toBe(
+			"Recommended: I-70 W has a usable forecast (Average Risk 0.00) and I-80 W has none, for 1 min more Trip Time.",
+		);
+		expect(why.reasons.b).toBe(
+			"Ranked below I-70 W: I-80 W has no usable forecast, so its Average Risk is unknown.",
+		);
+	});
+
+	it("Average Risk against a runner-up with no usable forecast", () => {
+		const why = explain(
+			[
+				route("a", "via I-70 W", 100, { average_risk: 0.25 }),
+				route("b", "via I-80 W", 200, { average_risk: null }),
+			],
+			"average_risk",
+			[
+				{
+					criterion: "average_risk",
+					recommended_value: 0.25,
+					other_value: null,
+				},
+			],
+		);
+		expect(why.headline).toBe(
+			"Recommended: Average Risk 0.25 — I-80 W has no usable forecast.",
+		);
+	});
+
 	it("a tie on every criterion", () => {
 		const why = explain(
 			[route("a", "via I-70 W", 100), route("b", "via I-80 W", 100)],

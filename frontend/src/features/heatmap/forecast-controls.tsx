@@ -82,7 +82,8 @@ export function ForecastControls({
 						const { hour } = store.get();
 						store.set(
 							playing
-								? { playing: false }
+								? // Paused on the whole hour the label shows, not between two.
+									{ playing: false, hour: Math.round(hour) }
 								: { playing: true, hour: hour >= LAST_HOUR ? 0 : hour },
 						);
 					}}

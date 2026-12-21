@@ -70,19 +70,30 @@ export function createPlanViewStore(
 	};
 }
 
-/** Pins a Checkpoint, or unpins it if it is the one already pinned. */
+/** Pins a Checkpoint, or closes its card if it is the one already pinned. */
 export function togglePin(store: PlanViewStore, index: number): void {
-	store.set({
-		pinned: store.get().pinned === index ? null : index,
-		stopPinned: null,
-	});
+	if (store.get().pinned === index) closeCard(store);
+	else store.set({ pinned: index, stopPinned: null });
 }
 
-/** Pins a Rest Stop, or unpins it if it is the one already pinned. */
+/** Pins a Rest Stop, or closes its card if it is the one already pinned. */
 export function togglePinStop(store: PlanViewStore, index: number): void {
+	if (store.get().stopPinned === index) closeCard(store);
+	else store.set({ stopPinned: index, pinned: null });
+}
+
+/**
+ * Closes the map's card on the driver's say (Escape, Close, a second click):
+ * unpins it and drops the hover preview on the map too, or the card would
+ * stay on as a preview under a pointer that hasn't moved. A fresh hover
+ * opens it again. A hover from the timeline keeps its row lit.
+ */
+export function closeCard(store: PlanViewStore): void {
+	const fromMap = store.get().hoverFrom === "map";
 	store.set({
-		stopPinned: store.get().stopPinned === index ? null : index,
-		pinned: null,
+		...UNPINNED,
+		stopHovered: null,
+		...(fromMap ? { hovered: null, hoverFrom: null } : {}),
 	});
 }
 

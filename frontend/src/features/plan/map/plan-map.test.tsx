@@ -262,6 +262,38 @@ describe("RouteLayers", () => {
 		expect(store.get().pinned).toBeNull();
 	});
 
+	it("closes a Checkpoint's card on a second click or Escape with the pointer still over it, until it is hovered again", async () => {
+		render(
+			withStore(
+				<>
+					<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />
+					<PlanPopup route={I70} />
+				</>,
+			),
+		);
+		const over = { features: [{ id: 3 }] };
+		const card = () => screen.queryByTestId("map-popup");
+
+		act(() => map.fire("mousemove", LAYERS.checkpoints, over));
+		act(() => map.fire("click", LAYERS.checkpoints, over));
+		act(() => map.fire("click", LAYERS.checkpoints, over));
+		expect(card()).toBeNull();
+		// Still over it: the pointer moving on doesn't bring it back.
+		act(() => map.fire("mousemove", LAYERS.checkpoints, over));
+		expect(card()).toBeNull();
+
+		act(() => map.fire("click", LAYERS.checkpoints, over));
+		act(() => {
+			document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+		});
+		act(() => map.fire("mousemove", LAYERS.checkpoints, over));
+		expect(card()).toBeNull();
+
+		act(() => map.fire("mouseleave", LAYERS.checkpoints));
+		act(() => map.fire("mousemove", LAYERS.checkpoints, over));
+		expect(card()).toHaveTextContent("Mile");
+	});
+
 	it("keeps the pinned Checkpoint through a theme switch, and drops it for another Route", () => {
 		const layers = (selected: typeof I70) =>
 			withStore(

@@ -62,6 +62,22 @@ describe("Rest Stop popups", () => {
 		expect(popup()).not.toBeInTheDocument();
 	});
 
+	it("closes on a second click or Escape with the pointer still over the Rest Stop, until it is hovered again", async () => {
+		const { user } = await openWyoming();
+
+		await user.click(restStop());
+		await user.click(restStop());
+		expect(popup()).not.toBeInTheDocument();
+
+		await user.click(restStop());
+		await user.keyboard("{Escape}");
+		expect(popup()).not.toBeInTheDocument();
+
+		await user.unhover(restStop());
+		await user.hover(restStop());
+		expect(popup()).toHaveTextContent("30-minute break");
+	});
+
 	it("keeps one card at a time: pinning a Rest Stop closes a pinned Checkpoint", async () => {
 		const { user } = await openWyoming();
 		await user.click(

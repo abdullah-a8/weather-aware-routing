@@ -15,9 +15,9 @@ import { formatDuration, formatMileCount } from "@/lib/format";
 import { formatZonedTime } from "@/lib/time";
 import { CheckpointHeading, CheckpointWeather } from "../checkpoint-facts";
 import {
+	closeCard,
 	hasPinned,
 	type PlanViewState,
-	UNPINNED,
 	usePlanView,
 	usePlanViewStore,
 } from "../plan-view-store";
@@ -54,7 +54,7 @@ export function PlanPopup({ route }: { route: Route }) {
 	useEffect(() => {
 		if (!pinned) return;
 		const unpinOnEscape = (event: KeyboardEvent) => {
-			if (event.key === "Escape") store.set(UNPINNED);
+			if (event.key === "Escape") closeCard(store);
 		};
 		document.addEventListener("keydown", unpinOnEscape);
 		return () => document.removeEventListener("keydown", unpinOnEscape);
@@ -66,7 +66,7 @@ export function PlanPopup({ route }: { route: Route }) {
 	const point =
 		kind === "stop" ? route.rest_stops[index] : route.checkpoints[index];
 	if (!point) return null;
-	const close = pinned ? () => store.set(UNPINNED) : undefined;
+	const close = pinned ? () => closeCard(store) : undefined;
 
 	return (
 		<MapPopup

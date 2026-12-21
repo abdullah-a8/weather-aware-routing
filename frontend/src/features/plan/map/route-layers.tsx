@@ -358,13 +358,19 @@ function attachEvents(
 	const onSelectedClick = unlessOnMarker((e) => {
 		if (!under(e, [LAYERS.checkpoints])) selectRoute();
 	});
+	// A hover starts on entering a Checkpoint, not on every move over it, so
+	// a card closed under the pointer stays closed until it comes back.
+	let entered: number | null = null;
 	const onCheckpointMove = (e: MapLayerMouseEvent) => {
 		const id = e.features?.[0]?.id;
 		if (typeof id !== "number") return;
 		canvas.style.cursor = "pointer";
+		if (id === entered) return;
+		entered = id;
 		store.set({ hovered: id, hoverFrom: "map" });
 	};
 	const onCheckpointLeave = () => {
+		entered = null;
 		canvas.style.cursor = "";
 		store.set({ hovered: null, hoverFrom: null });
 	};

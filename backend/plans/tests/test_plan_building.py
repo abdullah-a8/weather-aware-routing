@@ -114,12 +114,40 @@ async def test_a_forecast_outage_still_builds_the_plan_with_unknown_checkpoints(
 
 
 async def test_some_missing_forecasts_make_a_partial_plan() -> None:
-    plan = plan_payload(await _build(forecasts=FakeForecasts(missing_west_of=-104.0)))
+    plan = plan_payload(await _build(forecasts=FakeForecasts(missing=lambda p: p.lng < -104.0)))
 
     assert plan.forecast_status is ForecastStatus.PARTIAL
     levels = [c.risk_level for c in plan.routes[0].checkpoints]
     assert levels[0] is RiskStatus.UNKNOWN
     assert levels[-1] is RiskStatus.LOW
+
+
+async def test_forecasts_ending_mid_trip_make_a_partial_plan() -> None:
+    # Series from an hour before departure, 4 h long: the later Checkpoints are Unknown.
+    plan = plan_payload(await _build(forecasts=FakeForecasts(hours=4)))
+
+    levels = [c.risk_level for c in plan.routes[0].checkpoints]
+    assert levels[0] is RiskStatus.LOW
+    assert levels[-1] is RiskStatus.UNKNOWN
+    assert plan.forecast_status is ForecastStatus.PARTIAL
+
+
+async def test_forecasts_ending_before_departure_make_an_unavailable_plan() -> None:
+    plan = plan_payload(await _build(forecasts=FakeForecasts(hours=1)))
+
+    assert {c.risk_level for c in plan.routes[0].checkpoints} == {RiskStatus.UNKNOWN}
+    assert plan.forecast_status is ForecastStatus.UNAVAILABLE
+
+
+async def test_missing_corridor_weather_alone_leaves_the_plan_complete() -> None:
+    # Only Corridor cells lie north of Denver's 39.75°N cell: every Checkpoint has its forecast.
+    stored = await _build(forecasts=FakeForecasts(missing=lambda p: p.lat > 39.9))
+
+    plan = plan_payload(stored)
+    assert any(level is None for c in corridor_payload(stored).cells for level in c.level)
+
+    assert RiskStatus.UNKNOWN not in {c.risk_level for c in plan.routes[0].checkpoints}
+    assert plan.forecast_status is ForecastStatus.COMPLETE
 
 
 async def test_forecast_throttling_fails_the_plan_without_saving_it() -> None:

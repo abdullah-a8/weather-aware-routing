@@ -380,7 +380,7 @@
         "type": "object"
       },
       "ForecastStatus": {
-        "description": "Whether every forecast the Plan needed could be fetched (``partial``/``unavailable``\nmean some or all Checkpoints are Unknown because of a forecast outage).",
+        "description": "Whether the Checkpoints got their weather: ``complete`` when none is Unknown,\n``unavailable`` when all are, ``partial`` otherwise (a forecast outage, or ETAs beyond\nthe forecast range).",
         "enum": [
           "complete",
           "partial",

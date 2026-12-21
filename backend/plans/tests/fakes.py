@@ -1,6 +1,6 @@
 """Stand-in providers for building Plans without a network."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -76,10 +76,12 @@ def calm_series(start: datetime = DEPARTURE_UTC, hours: int = 72) -> HourlyForec
 
 @dataclass
 class FakeForecasts:
-    """Calm weather everywhere, except ``missing`` locations (by predicate) or a raised error."""
+    """Calm weather everywhere (``hours`` long from an hour before departure), except
+    locations ``missing`` picks out, or a raised error."""
 
     error: Exception | None = None
-    missing_west_of: float | None = None
+    missing: Callable[[LatLng], bool] | None = None
+    hours: int = 72
     calls: list[ForecastCall] = field(default_factory=list[ForecastCall])
 
     async def hourly_forecasts(
@@ -88,5 +90,8 @@ class FakeForecasts:
         self.calls.append((list(locations), start_utc, end_utc))
         if self.error is not None:
             raise self.error
-        cutoff = self.missing_west_of
-        return [None if cutoff is not None and p.lng < cutoff else calm_series() for p in locations]
+        missing = self.missing
+        return [
+            None if missing is not None and missing(p) else calm_series(hours=self.hours)
+            for p in locations
+        ]

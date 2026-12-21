@@ -39,8 +39,9 @@ class RiskLevelName(StrEnum):
 
 
 class ForecastStatus(StrEnum):
-    """Whether every forecast the Plan needed could be fetched (``partial``/``unavailable``
-    mean some or all Checkpoints are Unknown because of a forecast outage)."""
+    """Whether the Checkpoints got their weather: ``complete`` when none is Unknown,
+    ``unavailable`` when all are, ``partial`` otherwise (a forecast outage, or ETAs beyond
+    the forecast range)."""
 
     COMPLETE = "complete"
     PARTIAL = "partial"

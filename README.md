@@ -49,7 +49,7 @@ JSON under `/api` (Django Ninja, async). The contract is [`backend/openapi.json`
 
 Every error has the same body, `{"code", "message", "field"}`. `field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. A 429 carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop), counted in Postgres: Plans 10 a minute and 100 a day, place search 60 a minute.
 
-If the forecast service is down, the Plan is still built: affected Checkpoints are Unknown and `forecast_status` is `partial` or `unavailable`. Forecasts are cached in Postgres per 0.25° cell for an hour (ADR 0006). Place suggestions are cached for a day in Django's per-process memory cache.
+If the forecast service is down, the Plan is still built: affected Checkpoints are Unknown. `forecast_status` is `complete` when no Checkpoint is Unknown, `unavailable` when all are, and `partial` otherwise. Forecasts are cached in Postgres per 0.25° cell for an hour (ADR 0006). Place suggestions are cached for a day in Django's per-process memory cache.
 
 ## Design records
 

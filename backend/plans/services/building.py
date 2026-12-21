@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from domain.corridor import FORECAST_HOURS
-from domain.evaluation import TripParameters, evaluate_routes, schedule_route
+from domain.evaluation import Evaluation, TripParameters, evaluate_routes, schedule_route
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
 from domain.grid import FORECAST_STEP_DEG, GridCell, corridor_cells, snap
@@ -51,10 +51,17 @@ class PlanProviders:
 @dataclass(frozen=True, slots=True)
 class _Forecasts:
     by_cell: dict[str, HourlyForecast | None]
-    status: ForecastStatus
 
     def at(self, point: LatLng) -> HourlyForecast | None:
         return self.by_cell.get(snap(point, FORECAST_STEP_DEG).id)
+
+
+def _forecast_status(evaluation: Evaluation) -> ForecastStatus:
+    """Complete when no Checkpoint is Unknown, unavailable when all are, else partial."""
+    unknown = [c.is_unknown for r in evaluation.routes for c in r.checkpoints]
+    if not any(unknown):
+        return ForecastStatus.COMPLETE
+    return ForecastStatus.UNAVAILABLE if all(unknown) else ForecastStatus.PARTIAL
 
 
 async def _fetch_forecasts(
@@ -74,16 +81,9 @@ async def _fetch_forecasts(
         series = [None] * len(cells)
     by_cell = {c.id: f for c, f in zip(cells, series, strict=True)}
     missing = sum(f is None for f in series)
-    status = (
-        ForecastStatus.COMPLETE
-        if missing == 0
-        else ForecastStatus.UNAVAILABLE
-        if missing == len(series)
-        else ForecastStatus.PARTIAL
-    )
     if missing:
         logger.warning("%d of %d forecast cells missing", missing, len(series))
-    return _Forecasts(by_cell, status)
+    return _Forecasts(by_cell)
 
 
 def _place_out(place: NamedPlace) -> PlaceOut:
@@ -184,7 +184,7 @@ async def create_plan(
         created_at=now,
         trip=_trip_out(trip, departure, zone),
         scenario=scenario,
-        forecast_status=forecasts.status,
+        forecast_status=_forecast_status(evaluation),
         no_safe_route=evaluation.recommendation.no_safe_route,
         recommendation=recommendation_out(evaluation),
         routes=routes_out(evaluation, time_zone_at),

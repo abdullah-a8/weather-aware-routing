@@ -95,14 +95,12 @@ describe("TripForm", () => {
 		await user.click(submit());
 
 		expect(
-			await screen.findByText("Choose an Origin from the list."),
+			await screen.findByText("Pick a start from the list"),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("Choose a Destination from the list."),
+			screen.getByText("Pick a destination from the list"),
 		).toBeInTheDocument();
-		expect(
-			screen.getByText("Enter the Load Weight in pounds."),
-		).toBeInTheDocument();
+		expect(screen.getByText("Enter the load in pounds")).toBeInTheDocument();
 		expect(origin()).toHaveAttribute("aria-invalid", "true");
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
@@ -111,7 +109,7 @@ describe("TripForm", () => {
 		const { user } = renderForm();
 		await user.click(submit());
 		expect(
-			await screen.findByText("Choose an Origin from the list."),
+			await screen.findByText("Pick a start from the list"),
 		).toBeInTheDocument();
 
 		await fillTrip(user, { from: "Chicago", to: "Dallas", load: "28000" });
@@ -122,13 +120,13 @@ describe("TripForm", () => {
 		expect(destination()).not.toHaveAttribute("aria-invalid", "true");
 		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
 		expect(
-			screen.queryByText("Choose an Origin from the list."),
+			screen.queryByText("Pick a start from the list"),
 		).not.toBeInTheDocument();
 		expect(
-			screen.queryByText("Choose a Destination from the list."),
+			screen.queryByText("Pick a destination from the list"),
 		).not.toBeInTheDocument();
 		expect(
-			screen.queryByText("Enter the Load Weight in pounds."),
+			screen.queryByText("Enter the load in pounds"),
 		).not.toBeInTheDocument();
 	});
 
@@ -141,14 +139,14 @@ describe("TripForm", () => {
 		});
 		await user.click(submit());
 		expect(
-			await screen.findByText(/^Load \+ Tare is 85,000 lb/),
+			await screen.findByText(/^85,000 lb gross is over/),
 		).toBeInTheDocument();
 
 		await user.clear(loadWeight());
 		await user.type(loadWeight(), "28000");
 
 		await waitFor(() =>
-			expect(screen.queryByText(/^Load \+ Tare is/)).not.toBeInTheDocument(),
+			expect(screen.queryByText(/lb gross is over/)).not.toBeInTheDocument(),
 		);
 		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
 	});
@@ -196,7 +194,7 @@ describe("TripForm", () => {
 		expect(loadWeight()).toHaveValue(pasted);
 		await user.click(submit());
 
-		expect(await screen.findByText("Whole pounds only.")).toBeInTheDocument();
+		expect(await screen.findByText("Whole pounds only")).toBeInTheDocument();
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
@@ -212,7 +210,7 @@ describe("TripForm", () => {
 
 		expect(
 			await screen.findByText(
-				"Load + Tare is 85,000 lb; the limit is 80,000 lb. Lower the Load Weight or the Tare Weight under Advanced.",
+				"85,000 lb gross is over the 80,000 lb limit. Lower the load or the tare.",
 			),
 		).toBeInTheDocument();
 		expect(onSubmit).not.toHaveBeenCalled();
@@ -255,7 +253,7 @@ describe("TripForm", () => {
 		await user.click(submit());
 
 		expect(
-			await screen.findByText("Departure Time can't be more than an hour ago."),
+			await screen.findByText("Can't be more than an hour ago"),
 		).toBeInTheDocument();
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
@@ -317,7 +315,7 @@ describe("TripForm", () => {
 		await user.click(submit());
 
 		expect(
-			await screen.findByText("Enter the Tare Weight in pounds."),
+			await screen.findByText("Enter the tare weight in pounds"),
 		).toBeVisible();
 	});
 

@@ -10,13 +10,11 @@ test.beforeEach(async ({ page }) => {
 test("explains every missing field instead of planning", async ({ page }) => {
 	await page.getByRole("button", { name: "Plan routes" }).click();
 
-	await expect(page.getByText("Choose an Origin from the list.")).toBeVisible();
+	await expect(page.getByText("Pick a start from the list")).toBeVisible();
 	await expect(
-		page.getByText("Choose a Destination from the list."),
+		page.getByText("Pick a destination from the list"),
 	).toBeVisible();
-	await expect(
-		page.getByText("Enter the Load Weight in pounds."),
-	).toBeVisible();
+	await expect(page.getByText("Enter the load in pounds")).toBeVisible();
 	await expect(page).toHaveURL(/\/$/);
 });
 
@@ -34,7 +32,7 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page, request }) => {
 
 	await expect(load).toHaveAttribute("aria-invalid", "true");
 	await expect(load).toHaveAccessibleDescription(
-		/Load \+ Tare is 85,000 lb; the limit is 80,000 lb\. Lower the Load Weight or the Tare Weight under Advanced\./,
+		/85,000 lb gross is over the 80,000 lb limit\. Lower the load or the tare\./,
 	);
 	await expect(load).toBeFocused();
 	await expect(

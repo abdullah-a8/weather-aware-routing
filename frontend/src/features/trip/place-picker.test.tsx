@@ -80,9 +80,7 @@ describe("PlacePicker", () => {
 
 		await user.type(input, "De");
 
-		expect(
-			await screen.findByText("Type at least 3 characters to search."),
-		).toBeInTheDocument();
+		expect(await screen.findByText("Type 3+ characters")).toBeInTheDocument();
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
@@ -200,7 +198,7 @@ describe("PlacePicker", () => {
 		await user.type(input, "Zzyzx");
 
 		expect(
-			await screen.findByText("No US places match “Zzyzx”."),
+			await screen.findByText("No US places match “Zzyzx”"),
 		).toBeInTheDocument();
 	});
 
@@ -212,9 +210,24 @@ describe("PlacePicker", () => {
 		await user.type(input, "Denver");
 
 		await waitFor(() =>
-			expect(
-				screen.getByText("Place search is unavailable. Try again shortly."),
-			).toBeInTheDocument(),
+			expect(screen.getByText("Place search unavailable")).toBeInTheDocument(),
 		);
+	});
+
+	it("asks the driver to wait when place search is rate limited", async () => {
+		respondWith(() =>
+			Response.json(
+				{ code: "rate_limited", message: "Too many requests.", field: null },
+				{ status: 429 },
+			),
+		);
+		const user = userEvent.setup();
+		const { input } = renderPicker();
+
+		await user.type(input, "Denver");
+
+		expect(
+			await screen.findByText("Too many searches — wait a moment"),
+		).toBeInTheDocument();
 	});
 });

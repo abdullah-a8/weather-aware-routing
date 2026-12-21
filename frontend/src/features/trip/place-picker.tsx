@@ -170,15 +170,15 @@ function PlaceLabel({ label }: { label: string }) {
 
 function statusMessage(search: PlaceSuggestions, text: string): string | null {
 	if (text.trim() === "") return null;
-	if (search.tooShort) return "Type at least 3 characters to search.";
+	if (search.tooShort) return "Type 3+ characters";
 	if (search.error) {
 		return search.error.status === 429
-			? "Too many searches. Wait a few seconds, then keep typing."
-			: "Place search is unavailable. Try again shortly.";
+			? "Too many searches — wait a moment"
+			: "Place search unavailable";
 	}
 	if (search.suggestions.length > 0) return null;
 	if (search.isSearching) return "Searching…";
-	return `No US places match “${search.searchedFor}”.`;
+	return `No US places match “${search.searchedFor}”`;
 }
 
 /** Keep the chosen place in the list so the combobox can still show it. */

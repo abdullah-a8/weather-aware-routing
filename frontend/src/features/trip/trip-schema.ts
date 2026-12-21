@@ -73,11 +73,11 @@ function pounds(name: string) {
 				ctx.addIssue({ code: "custom", message });
 				return z.NEVER;
 			};
-			if (lb === null) return fail(`Enter the ${name} in pounds.`);
+			if (lb === null) return fail(`Enter the ${name} in pounds`);
 			// The input reports what is not whole pounds as NaN.
-			if (Number.isNaN(lb)) return fail("Whole pounds only.");
-			if (!Number.isInteger(lb)) return fail("Use whole pounds.");
-			if (lb <= 0) return fail(`${name} must be more than 0 lb.`);
+			if (Number.isNaN(lb)) return fail("Whole pounds only");
+			if (!Number.isInteger(lb)) return fail("Whole pounds only");
+			if (lb <= 0) return fail("Must be more than 0 lb");
 			return lb;
 		});
 }
@@ -89,24 +89,22 @@ export function createTripSchema(now: () => Date = () => new Date()) {
 			ctx.addIssue({ code: "custom", message });
 			return z.NEVER;
 		};
-		if (!parseDepartureTime(value)) return fail("Choose a Departure Time.");
+		if (!parseDepartureTime(value)) return fail("Pick a departure time");
 		// Only what is out of the window in every zone; the API checks the
 		// Origin's zone and its 422 is shown on this field.
 		const { earliest, latest } = departureWindow(now());
-		if (value < earliest)
-			return fail("Departure Time can't be more than an hour ago.");
-		if (value > latest)
-			return fail("Choose a Departure Time within the next 14 days.");
+		if (value < earliest) return fail("Can't be more than an hour ago");
+		if (value > latest) return fail("Must be within 14 days");
 		return value;
 	});
 
 	return z
 		.object({
-			origin: chosenPlace("Choose an Origin from the list."),
-			destination: chosenPlace("Choose a Destination from the list."),
+			origin: chosenPlace("Pick a start from the list"),
+			destination: chosenPlace("Pick a destination from the list"),
 			departure_time: departureTime,
-			load_weight_lb: pounds("Load Weight"),
-			tare_weight_lb: pounds("Tare Weight"),
+			load_weight_lb: pounds("load"),
+			tare_weight_lb: pounds("tare weight"),
 			sampling_interval_mi: z.union(
 				SAMPLING_INTERVALS.map((mi) => z.literal(mi)),
 			),
@@ -118,7 +116,7 @@ export function createTripSchema(now: () => Date = () => new Date()) {
 				ctx.addIssue({
 					code: "custom",
 					path: ["load_weight_lb"],
-					message: `Load + Tare is ${formatPounds(gross)} lb; the limit is ${formatPounds(MAX_GROSS_LB)} lb. Lower the Load Weight or the Tare Weight under Advanced.`,
+					message: `${formatPounds(gross)} lb gross is over the ${formatPounds(MAX_GROSS_LB)} lb limit. Lower the load or the tare.`,
 				});
 			}
 			if (
@@ -128,7 +126,7 @@ export function createTripSchema(now: () => Date = () => new Date()) {
 				ctx.addIssue({
 					code: "custom",
 					path: ["destination"],
-					message: "Choose a Destination different from the Origin.",
+					message: "Pick a destination other than the start",
 				});
 			}
 		});

@@ -24,15 +24,15 @@ export function describePlanError(error: unknown): PlanErrorDescription {
 		if (error.status === 429) {
 			return {
 				field: null,
-				title: "Too many plans in a short time",
-				message: `The planner allows 10 plans a minute and 100 a day. Try again in ${formatWait(error.retryAfterSeconds)}.`,
+				title: "Too many requests",
+				message: `Try again in ${formatWait(error.retryAfterSeconds)}.`,
 			};
 		}
 		if (error.status === 0) {
 			return {
 				field: null,
-				title: "Can't reach the planner",
-				message: "Check your connection, then try again.",
+				title: "Can't reach the server",
+				message: "Check your connection and try again.",
 			};
 		}
 		if (error.status >= 400 && error.status < 500) {
@@ -45,7 +45,7 @@ export function describePlanError(error: unknown): PlanErrorDescription {
 					}
 				: {
 						field: null,
-						title: "Couldn't plan this Trip",
+						title: GENERIC_TITLE,
 						message: error.message,
 					};
 		}
@@ -61,15 +61,15 @@ export function describePlanError(error: unknown): PlanErrorDescription {
 	return {
 		field: null,
 		title: GENERIC_TITLE,
-		message: "Something went wrong while planning. Try again in a moment.",
+		message: "Try again in a moment.",
 	};
 }
 
-const GENERIC_TITLE = "Couldn't create the Plan";
+const GENERIC_TITLE = "Couldn't plan this trip";
 
 /** 503 codes whose API message the driver can act on, with what to add to it. */
 const OUTAGE_HINTS: ReadonlyMap<string, string> = new Map([
-	["routing_unavailable", "The recorded Scenarios still work without it."],
+	["routing_unavailable", "Recorded storms still work."],
 	["forecast_busy", ""],
 	["place_search_unavailable", ""],
 ]);

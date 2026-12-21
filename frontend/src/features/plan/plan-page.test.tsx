@@ -491,7 +491,7 @@ describe("Re-run with latest weather", () => {
 		);
 
 		const alert = await screen.findByRole("alert");
-		expect(alert).toHaveTextContent("Couldn't plan this Trip");
+		expect(alert).toHaveTextContent("Couldn't plan this trip");
 		expect(alert).toHaveTextContent("No truck route joins these places.");
 	});
 });

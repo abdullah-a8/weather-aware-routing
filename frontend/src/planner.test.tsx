@@ -132,7 +132,7 @@ describe("Planner", () => {
 		await planTrip(user);
 
 		const alert = await screen.findByRole("alert");
-		expect(alert).toHaveTextContent("Too many plans in a short time");
+		expect(alert).toHaveTextContent("Too many requests");
 		expect(alert).toHaveTextContent("Try again in 40 seconds.");
 	});
 
@@ -249,9 +249,7 @@ describe("Planner", () => {
 			await screen.findByRole("button", { name: /Hurricane Francine/ }),
 		);
 
-		expect(
-			await screen.findByText("Too many plans in a short time"),
-		).toBeInTheDocument();
+		expect(await screen.findByText("Too many requests")).toBeInTheDocument();
 	});
 
 	it("starts a new trip from the Trip of the Plan it came back from", async () => {

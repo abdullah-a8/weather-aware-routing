@@ -48,7 +48,7 @@ describe("describePlanError", () => {
 			),
 		).toEqual({
 			field: null,
-			title: "Couldn't plan this Trip",
+			title: "Couldn't plan this trip",
 			message: "No truck route connects these places.",
 		});
 	});
@@ -70,8 +70,8 @@ describe("describePlanError", () => {
 			),
 		).toEqual({
 			field: null,
-			title: "Too many plans in a short time",
-			message: `The planner allows 10 plans a minute and 100 a day. ${wait}`,
+			title: "Too many requests",
+			message: wait,
 		});
 	});
 
@@ -80,12 +80,12 @@ describe("describePlanError", () => {
 			describePlanError(apiError({ status: 0, code: "network", message: "x" })),
 		).toEqual({
 			field: null,
-			title: "Can't reach the planner",
-			message: "Check your connection, then try again.",
+			title: "Can't reach the server",
+			message: "Check your connection and try again.",
 		});
 	});
 
-	it("passes on the routing outage message and points to the Scenarios", () => {
+	it("passes on the routing outage message and points to the recorded storms", () => {
 		expect(
 			describePlanError(
 				apiError({
@@ -97,9 +97,9 @@ describe("describePlanError", () => {
 			),
 		).toEqual({
 			field: null,
-			title: "Couldn't create the Plan",
+			title: "Couldn't plan this trip",
 			message:
-				"The truck routing service is unavailable right now. Please try again shortly. The recorded Scenarios still work without it.",
+				"The truck routing service is unavailable right now. Please try again shortly. Recorded storms still work.",
 		});
 	});
 
@@ -114,7 +114,7 @@ describe("describePlanError", () => {
 		],
 	])("passes on the API's message for %s", (code, message) => {
 		expect(describePlanError(apiError({ status: 503, code, message }))).toEqual(
-			{ field: null, title: "Couldn't create the Plan", message },
+			{ field: null, title: "Couldn't plan this trip", message },
 		);
 	});
 
@@ -129,8 +129,8 @@ describe("describePlanError", () => {
 	])("falls back to a generic message", (error) => {
 		expect(describePlanError(error)).toEqual({
 			field: null,
-			title: "Couldn't create the Plan",
-			message: "Something went wrong while planning. Try again in a moment.",
+			title: "Couldn't plan this trip",
+			message: "Try again in a moment.",
 		});
 	});
 });

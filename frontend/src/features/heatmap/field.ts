@@ -1,5 +1,5 @@
 import type { CorridorCell } from "@/api/types";
-import type { HeatmapLayer, RGBA } from "./scales";
+import { type HeatmapLayer, mixRGBA, type RGBA } from "./scales";
 
 /**
  * Turns the Corridor's coarse grid points into a smooth raster in Web
@@ -38,14 +38,14 @@ export type FieldGrid = {
 
 type Point = Pick<CorridorCell, "lat" | "lng">;
 
-const SIGMA = 0.5; // kernel width, in cells
-const RADIUS = 1.5; // kernel cut-off, in cells
-const MAX_PX_PER_DEG = 24;
+const SIGMA = 0.5; // kernel width, in cells: wide enough to round class edges, narrow enough that a lone grid point keeps its class
+const RADIUS = 1.8; // kernel cut-off, in cells
+const MAX_PX_PER_DEG = 32;
 
 export function buildFieldGrid(
 	cells: readonly Point[],
 	step: number,
-	maxPixels = 60_000,
+	maxPixels = 90_000,
 ): FieldGrid {
 	const lat0 = Math.min(...cells.map((c) => c.lat));
 	const lng0 = Math.min(...cells.map((c) => c.lng));
@@ -210,17 +210,33 @@ export function renderField(
 	),
 ): Uint8ClampedArray<ArrayBuffer> {
 	const { corners, fractions, coverage } = grid;
-	const four = [0, 0, 0, 0];
-	for (let p = 0; p < grid.width * grid.height; p += 1) {
-		four[0] = corners[p * 4];
-		four[1] = corners[p * 4 + 1];
-		four[2] = corners[p * 4 + 2];
-		four[3] = corners[p * 4 + 3];
-		const value =
-			coverage[p] === 0
-				? Number.NaN
-				: bilinear(values, four, fractions[p * 2], fractions[p * 2 + 1]);
-		paint(out, p, value, coverage[p], palette);
+	const pixels = grid.width * grid.height;
+	// The hot loop: inlined bilinear over the corners that have a value.
+	for (let p = 0; p < pixels; p += 1) {
+		if (coverage[p] === 0) {
+			out[p * 4 + 3] = 0;
+			continue;
+		}
+		const fi = fractions[p * 2];
+		const fj = fractions[p * 2 + 1];
+		let sum = 0;
+		let weight = 0;
+		for (let k = 0; k < 4; k += 1) {
+			const cell = corners[p * 4 + k];
+			if (cell < 0) continue;
+			const v = values[cell];
+			if (Number.isNaN(v)) continue; // Unknown
+			const w = (k < 2 ? 1 - fi : fi) * (k % 2 === 0 ? 1 - fj : fj);
+			sum += v * w;
+			weight += w;
+		}
+		paint(
+			out,
+			p,
+			weight === 0 ? Number.NaN : sum / weight,
+			coverage[p],
+			palette,
+		);
 	}
 	return out;
 }
@@ -250,7 +266,22 @@ export function renderLevels(
 		}
 		let best = 0;
 		for (let c = 1; c < 5; c += 1) if (votes[c] > votes[best]) best = c;
-		paint(out, p, any ? best : Number.NaN, coverage[p], palette);
+		if (!any) {
+			paint(out, p, Number.NaN, coverage[p], palette);
+			continue;
+		}
+		// Near a boundary, blend towards the runner-up class: smooth edges.
+		let second = best === 0 ? 1 : 0;
+		for (let c = 0; c < 5; c += 1)
+			if (c !== best && votes[c] > votes[second]) second = c;
+		const ratio = votes[best] > 0 ? votes[second] / votes[best] : 0;
+		const t = ratio > 0.75 ? ((ratio - 0.75) / 0.25) * 0.5 : 0;
+		paintColour(
+			out,
+			p,
+			t === 0 ? palette(best) : mixRGBA(palette(best), palette(second), t),
+			coverage[p],
+		);
 	}
 	return out;
 }
@@ -279,7 +310,16 @@ function paint(
 		out[o + 3] = 0;
 		return;
 	}
-	const [r, g, b, a] = palette(value);
+	paintColour(out, p, palette(value), coverage);
+}
+
+function paintColour(
+	out: Uint8ClampedArray,
+	p: number,
+	[r, g, b, a]: RGBA,
+	coverage: number,
+) {
+	const o = p * 4;
 	out[o] = r;
 	out[o + 1] = g;
 	out[o + 2] = b;

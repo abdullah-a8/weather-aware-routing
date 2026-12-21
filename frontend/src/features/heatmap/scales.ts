@@ -16,6 +16,8 @@ type Scale = {
 	strictTop: boolean;
 	/** Below the first edge the colour fades in from nothing, starting here. */
 	fadeFrom: number | null;
+	/** Half-width of the blend across each band edge, in the layer's unit. */
+	softness: number;
 	/** One colour per band, Low…No Travel. Null: the Risk Level colours of the theme. */
 	colours: readonly string[] | null;
 	/** One opacity per band. */
@@ -34,8 +36,10 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		ticks: [0.5, 1.5, 2.5, 3.5],
 		strictTop: false,
 		fadeFrom: null,
+		// Classes are blended at their edges in renderLevels instead.
+		softness: 0,
 		colours: null,
-		alphas: [0.16, 0.42, 0.5, 0.58, 0.66],
+		alphas: [0.06, 0.26, 0.32, 0.38, 0.46],
 	},
 	wind: {
 		label: "Wind",
@@ -43,6 +47,7 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		ticks: THRESHOLDS.wind,
 		strictTop: false,
 		fadeFrom: 10,
+		softness: 0.8,
 		// Teal to indigo.
 		colours: ["#9fd8cb", "#5fbfc0", "#2b91bd", "#2c5aa8", "#3b2585"],
 		alphas: [0.2, 0.42, 0.52, 0.62, 0.72],
@@ -53,6 +58,7 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		ticks: THRESHOLDS.rain,
 		strictTop: true,
 		fadeFrom: 0.01,
+		softness: 0.012,
 		// Radar greens.
 		colours: ["#b8e3a0", "#7cc77a", "#35a35a", "#0f7a45", "#05482e"],
 		alphas: [0.2, 0.44, 0.54, 0.64, 0.74],
@@ -63,6 +69,7 @@ export const HEATMAP_SCALES: Record<HeatmapLayer, Scale> = {
 		ticks: THRESHOLDS.snow,
 		strictTop: true,
 		fadeFrom: 0.05,
+		softness: 0.05,
 		// Ice blue to violet.
 		colours: ["#cfe3f3", "#9cc3e6", "#7b9bd6", "#7a6cc2", "#5e3f9e"],
 		alphas: [0.22, 0.44, 0.54, 0.64, 0.74],
@@ -99,7 +106,8 @@ export function colourOf(
 
 /**
  * A fast value → colour function for one layer and theme, for painting
- * thousands of pixels a frame.
+ * thousands of pixels a frame. Band edges are blended over a narrow range
+ * (`softness`) so they read as smooth contours rather than pixel steps.
  */
 export function bandPalette(
 	layer: HeatmapLayer,
@@ -113,15 +121,41 @@ export function bandPalette(
 		b,
 		Math.round(scale.alphas[i] * 255),
 	]);
-	const first = scale.ticks[0];
-	const { fadeFrom } = scale;
-	return (value) => {
-		const band = bandOf(layer, value);
+	const { ticks, fadeFrom, softness } = scale;
+	const solid = (band: number, value: number): RGBA => {
 		if (band > 0 || fadeFrom === null) return bands[band];
-		const t = (value - fadeFrom) / (first - fadeFrom);
-		if (t <= 0) return [bands[0][0], bands[0][1], bands[0][2], 0];
+		const t = Math.min(
+			1,
+			Math.max(0, (value - fadeFrom) / (ticks[0] - fadeFrom)),
+		);
 		return [bands[0][0], bands[0][1], bands[0][2], Math.round(bands[0][3] * t)];
 	};
+	return (value) => {
+		const band = bandOf(layer, value);
+		const colour = solid(band, value);
+		if (softness === 0) return colour;
+		const above = ticks[band];
+		const below = ticks[band - 1];
+		if (above !== undefined && above - value < softness) {
+			const t = 0.5 - (above - value) / (2 * softness);
+			return mixRGBA(colour, solid(band + 1, above), t);
+		}
+		if (below !== undefined && value - below < softness) {
+			const t = 0.5 - (value - below) / (2 * softness);
+			return mixRGBA(colour, solid(band - 1, below - softness), t);
+		}
+		return colour;
+	};
+}
+
+/** `a` blended `t` of the way towards `b`. */
+export function mixRGBA(a: RGBA, b: RGBA, t: number): RGBA {
+	return [
+		a[0] + (b[0] - a[0]) * t,
+		a[1] + (b[1] - a[1]) * t,
+		a[2] + (b[2] - a[2]) * t,
+		a[3] + (b[3] - a[3]) * t,
+	];
 }
 
 function hexToRgb(hex: string): [number, number, number] {

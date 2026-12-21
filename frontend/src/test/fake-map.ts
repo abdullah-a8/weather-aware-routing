@@ -115,7 +115,29 @@ export class FakeMap {
 	}
 	zoom = 5;
 	easeTo = vi.fn();
-	fitBounds = vi.fn();
+	/**
+	 * Like MapLibre, refuses a fit whose padding leaves no map to fit in
+	 * (MapLibre warns and keeps the camera; here it throws so a test notices).
+	 */
+	fitBounds = vi.fn(
+		(
+			_bounds: [[number, number], [number, number]],
+			options: {
+				padding: { top: number; right: number; bottom: number; left: number };
+				[option: string]: unknown;
+			},
+		) => {
+			const pad = options.padding;
+			if (
+				pad &&
+				(pad.top + pad.bottom >= this.container.clientHeight ||
+					pad.left + pad.right >= this.container.clientWidth)
+			)
+				throw new Error(
+					"Map cannot fit within canvas with the given bounds, padding, and/or offset.",
+				);
+		},
+	);
 	rendered: unknown[] = [];
 
 	getStyle = () => ({ layers: this.layers });

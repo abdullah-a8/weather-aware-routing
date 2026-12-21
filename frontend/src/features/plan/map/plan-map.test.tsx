@@ -517,14 +517,38 @@ describe("FitToRoutes", () => {
 		// it will rest.
 		map.sheetOver({ height: 720, offset: 240, top: 548, barAbove: 162 });
 		view.rerender(inSheet("half"));
-		// At full height the bar is set aside.
-		map.sheetOver({ height: 720, offset: 0, barAbove: 162, barSetAside: true });
-		view.rerender(inSheet("full"));
 
 		const bottoms = map.fitBounds.mock.calls.map(
 			([, options]) => options.padding.bottom,
 		);
-		expect(bottoms).toEqual([438, 666, 744]);
+		expect(bottoms).toEqual([438, 666]);
+	});
+
+	it("keeps the camera while a phone's sheet leaves too little map to frame the Routes in, and frames them again once it comes down", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		const inSheet = (sheet: SheetSnap) =>
+			withStore(
+				<MapSheetContext value={sheet}>
+					<FitToRoutes plan={PLAN} />
+				</MapSheetContext>,
+			);
+		map.container.clientHeight = 804;
+		map.sheetOver({ height: 720, offset: 240, barAbove: 162 });
+		const view = render(inSheet("half"));
+		// At full height 84 px of map is left above the sheet: after the 56 px
+		// top margin and 24 px label clearance, 4 px for the Routes, which
+		// would frame them as a speck.
+		map.sheetOver({ height: 720, offset: 0, barAbove: 162, barSetAside: true });
+		view.rerender(inSheet("full"));
+		expect(map.fitBounds).toHaveBeenCalledTimes(1);
+
+		map.sheetOver({ height: 720, offset: 240, barAbove: 162 });
+		view.rerender(inSheet("half"));
+		expect(map.fitBounds).toHaveBeenCalledTimes(2);
+		expect(map.fitBounds.mock.calls[1][1].padding.bottom).toBe(666);
 	});
 
 	it("frames them in the map left beside the floating panel and above the forecast bar", () => {

@@ -6,14 +6,25 @@ from asgiref.sync import sync_to_async
 from django.db import DatabaseError, connection
 from django.http import HttpRequest
 from ninja import NinjaAPI, Schema, Status
+from ninja.openapi.docs import Swagger
 
 from plans.api import places, plans, scenarios
 from plans.api.errors import install_error_handlers
+
+
+class CdnSwagger(Swagger):
+    """Swagger UI from jsDelivr. Ninja picks its ``/static/`` template whenever ``ninja``
+    is installed (it is, for ``export_openapi_schema``), and nothing serves ``/static/``:
+    uvicorn serves no files and the frontend proxies only ``/api``."""
+
+    template = "ninja/swagger_cdn.html"
+
 
 api = NinjaAPI(
     title="Weather-Aware Truck Routing API",
     version="0.1.0",
     description="Plans truck routes ranked by forecast weather risk at each checkpoint's ETA.",
+    docs=CdnSwagger(),
 )
 install_error_handlers(api)
 api.add_router("/places", places.router)

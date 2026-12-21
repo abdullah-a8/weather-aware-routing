@@ -39,10 +39,9 @@ CSRF_TRUSTED_ORIGINS: list[str] = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", defaul
 
 # Application definition
 
-# A JSON API with no users: no admin, auth, sessions or messages. staticfiles serves the
-# OpenAPI docs page's assets in development.
+# A JSON API with no users: no admin, auth, sessions, messages or static files (the
+# OpenAPI docs page loads Swagger UI from a CDN, see config/api.py).
 INSTALLED_APPS = [
-    "django.contrib.staticfiles",
     "ninja",
     "plans",
 ]
@@ -109,13 +108,6 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 
 USE_TZ = True
-
-
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
-
-STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
 # Per-client rate limits (raise them for load or end-to-end test runs).

@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -148,6 +154,49 @@ describe("TripForm", () => {
 		).toBeInTheDocument();
 		expect(origin()).toHaveAttribute("aria-invalid", "true");
 		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("clears the errors of a failed submit once a Sample Trip fills the fields", async () => {
+		const { user } = renderForm();
+		await user.click(submit());
+		expect(
+			await screen.findByText("Choose an Origin from the list."),
+		).toBeInTheDocument();
+
+		await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
+
+		await waitFor(() =>
+			expect(origin()).not.toHaveAttribute("aria-invalid", "true"),
+		);
+		expect(destination()).not.toHaveAttribute("aria-invalid", "true");
+		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
+		expect(
+			screen.queryByText("Choose an Origin from the list."),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("Choose a Destination from the list."),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("Enter the Load Weight in pounds."),
+		).not.toBeInTheDocument();
+	});
+
+	it("clears a Gross Weight error once a Sample Trip with a lighter Load fills the form", async () => {
+		const { user } = renderForm();
+		await user.click(sampleTrip(/Denver/));
+		await user.clear(loadWeight());
+		await user.type(loadWeight(), "50000");
+		await user.click(submit());
+		expect(
+			await screen.findByText(/^Load \+ Tare is 85,000 lb/),
+		).toBeInTheDocument();
+
+		await user.click(sampleTrip(/Chicago, IL to Dallas, TX/));
+
+		await waitFor(() =>
+			expect(screen.queryByText(/^Load \+ Tare is/)).not.toBeInTheDocument(),
+		);
+		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
 	});
 
 	it("formats the Load Weight with thousands separators", async () => {

@@ -98,20 +98,30 @@ export function TripForm({
 		);
 	}, [fieldError, setError]);
 
-	const revalidate = () => ({ shouldValidate: form.formState.isSubmitted });
+	// Read while rendering, so the form tracks it and handlers see it change.
+	const { isSubmitted } = form.formState;
+	const revalidate = () => ({ shouldValidate: isSubmitted });
 
 	function fillSampleTrip(trip: SampleTrip) {
-		setValue("origin", trip.origin, revalidate());
-		setValue("destination", trip.destination, revalidate());
-		setValue("load_weight_lb", trip.load_weight_lb, revalidate());
+		setValue("origin", trip.origin);
+		setValue("destination", trip.destination);
+		setValue("load_weight_lb", trip.load_weight_lb);
 		// The Origin's zone is known here: depart at its next full hour, unless
 		// the driver already chose a time.
 		if (!form.getFieldState("departure_time").isDirty) {
 			setValue(
 				"departure_time",
 				nextFullHourIn(new Date(), trip.origin_time_zone),
-				revalidate(),
 			);
+		}
+		// Once all are filled, so no error of the failed submit is left behind.
+		if (isSubmitted) {
+			void form.trigger([
+				"origin",
+				"destination",
+				"load_weight_lb",
+				"departure_time",
+			]);
 		}
 	}
 

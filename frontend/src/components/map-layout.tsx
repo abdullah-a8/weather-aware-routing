@@ -44,6 +44,11 @@ type MapLayoutProps = {
 	panel: ReactNode;
 	map: ReactNode;
 	sheet: SheetPoints;
+	/**
+	 * Holds a phone's sheet at full height while true (a Route's detail),
+	 * then returns it where it was.
+	 */
+	expanded?: boolean;
 };
 
 /**
@@ -59,9 +64,20 @@ type MapLayoutProps = {
  * at full height, so below that a drag always moves the sheet. The forecast
  * bar rides on top of it, set aside at full height.
  */
-export function MapLayout({ label, panel, map, sheet }: MapLayoutProps) {
+export function MapLayout({
+	label,
+	panel,
+	map,
+	sheet,
+	expanded = false,
+}: MapLayoutProps) {
 	const phone = usePhone();
 	const [snap, setSnap] = useState(sheet.initial);
+	const [held, setHeld] = useState({ expanded, before: snap });
+	if (expanded !== held.expanded) {
+		setHeld({ expanded, before: expanded ? snap : held.before });
+		setSnap(expanded ? "full" : held.before);
+	}
 	const lowerSheet = useCallback(() => flushSync(() => setSnap("peek")), []);
 	const points = useMemo(
 		() => [sheet.peek, sheet.half, FULL],

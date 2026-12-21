@@ -53,7 +53,7 @@ async function openScenarioPlan(
 	);
 }
 
-test("on a phone: replay a Scenario, raise the sheet, open a Route's detail, go back to the list and change the layer", async ({
+test("on a phone: replay a Scenario, open a Route's detail at full height, go back to the list and change the layer", async ({
 	page,
 }) => {
 	await page.goto("/");
@@ -75,12 +75,15 @@ test("on a phone: replay a Scenario, raise the sheet, open a Route's detail, go 
 	const i80 = sheet.getByRole("article", { name: /via I-80 W/ });
 	await i80.getByRole("button", { name: /via I-80 W/ }).click();
 	await expect(page).toHaveURL(/\?route=route-1$/);
+	// The detail takes the sheet to full height.
+	await expect(handle(page, AT_FULL)).toBeVisible();
 	await expect(
 		sheet
 			.getByRole("region", { name: "Checkpoint timeline for via I-80 W" })
 			.getByRole("button", { name: /^Mile / }),
 	).toHaveCount(23);
 
+	// Back to the list, and the sheet back to half.
 	await sheet.getByRole("button", { name: "All routes" }).click();
 	await expect(handle(page, AT_HALF)).toBeVisible();
 
@@ -197,6 +200,7 @@ test.describe("on a 390 × 844 phone", () => {
 		}).toPass();
 
 		await label.tap();
+		await expect(handle(page, AT_FULL)).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "All routes" }),
 		).toBeVisible();
@@ -211,9 +215,6 @@ test.describe("on a 390 × 844 phone", () => {
 			.getByRole("article", { name: /via I-70 W/ })
 			.getByRole("button", { name: /via I-70 W/ })
 			.click();
-		// Raised fully, for the timeline.
-		await handle(page, AT_PEEK).click();
-		await handle(page, AT_HALF).click();
 		await expect(handle(page, AT_FULL)).toBeVisible();
 		await page
 			.getByRole("region", { name: "Checkpoint timeline for via I-70 W" })

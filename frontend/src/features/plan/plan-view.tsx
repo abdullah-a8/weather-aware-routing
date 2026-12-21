@@ -79,6 +79,7 @@ export function PlanView({
 			<MapLayout
 				label="Plan"
 				sheet={PLAN_SHEET}
+				expanded={detailRoute !== undefined}
 				panel={
 					<div
 						ref={panelRef}
@@ -130,7 +131,7 @@ export function PlanView({
  * A phone's sheet arrives at a peek, the summary and the recommended
  * Route's card over the map (252 px); half shows all three cards whole on a
  * 390 × 844 phone (60%: 506 px of the 489 they take; on a 740 px phone the
- * third is mostly in view).
+ * third is mostly in view). A Route's detail takes it to full height.
  */
 export const PLAN_SHEET: SheetPoints = {
 	peek: 252,

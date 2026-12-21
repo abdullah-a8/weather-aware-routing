@@ -23,13 +23,14 @@ function MapProbe() {
 	);
 }
 
-function layout() {
+function layout(props: { expanded?: boolean } = {}) {
 	return (
 		<MapLayout
 			label="Plan"
 			sheet={SHEET}
 			panel={<input aria-label="Origin" />}
 			map={<MapProbe />}
+			{...props}
 		/>
 	);
 }
@@ -94,6 +95,23 @@ describe("on a phone", () => {
 		await user.click(screen.getByRole("button", { name: "Pin a Checkpoint" }));
 
 		expect(resting()).toHaveTextContent("peek");
+	});
+
+	it("holds it at full height while expanded, as for a Route's detail, then returns it where it was", async () => {
+		const user = userEvent.setup();
+		const view = render(layout());
+		await user.click(
+			screen.getByRole("button", { name: "Raise the panel halfway" }),
+		);
+
+		view.rerender(layout({ expanded: true }));
+		expect(resting()).toHaveTextContent("full");
+		// Pinning from the detail lowers it meanwhile.
+		await user.click(screen.getByRole("button", { name: "Pin a Checkpoint" }));
+		expect(resting()).toHaveTextContent("peek");
+
+		view.rerender(layout({ expanded: false }));
+		expect(resting()).toHaveTextContent("half");
 	});
 
 	it("is never dismissed by Escape", async () => {

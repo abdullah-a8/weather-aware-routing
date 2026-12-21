@@ -172,9 +172,10 @@ class PlanOut(Schema):
     id: str
     created_at: datetime = Field(description="When the Plan was built.")
     forecast_fetched_at: datetime | None = Field(
-        description="When the oldest forecast this Plan's Checkpoints and Corridor use was"
-        " fetched (UTC). Null for a Scenario Plan (see scenario.forecast_date), when no forecast"
-        " was available, and for Plans saved before fetch times were recorded."
+        description="When the oldest forecast that gave this Plan's Checkpoints or Corridor"
+        " weather was fetched (UTC). Null for a Scenario Plan (see scenario.forecast_date),"
+        " when no forecast was available, and for Plans saved before fetch times were"
+        " recorded."
     )
     trip: TripOut
     scenario: ScenarioLabel | None

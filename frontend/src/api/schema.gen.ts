@@ -388,7 +388,7 @@ export interface components {
             created_at: string;
             /**
              * Forecast Fetched At
-             * @description When the oldest forecast this Plan's Checkpoints and Corridor use was fetched (UTC). Null for a Scenario Plan (see scenario.forecast_date), when no forecast was available, and for Plans saved before fetch times were recorded.
+             * @description When the oldest forecast that gave this Plan's Checkpoints or Corridor weather was fetched (UTC). Null for a Scenario Plan (see scenario.forecast_date), when no forecast was available, and for Plans saved before fetch times were recorded.
              */
             forecast_fetched_at: string | null;
             forecast_status: components["schemas"]["ForecastStatus"];

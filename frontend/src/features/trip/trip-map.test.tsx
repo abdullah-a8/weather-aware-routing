@@ -122,4 +122,15 @@ describe("TripMap", () => {
 		expect(map.getSource(room?.source as string)).toBeUndefined();
 		expect(map.removeImage).toHaveBeenCalledWith(image);
 	});
+
+	it("adds nothing for a place's label over a basemap without labels (the fallback)", () => {
+		map.layers = [{ id: "background", type: "background" }];
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+			new DOMRect(450, 362, 100, 22),
+		);
+		render(<TripMap origin={DENVER} destination={SLC} />);
+
+		expect(map.layerIds()).toEqual(["background"]);
+		expect(map.addImage).not.toHaveBeenCalled();
+	});
 });

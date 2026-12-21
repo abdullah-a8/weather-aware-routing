@@ -1,5 +1,8 @@
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { type RefObject, useEffect, useId } from "react";
 import { useMap } from "@/components/ui/map";
+
+const PREFIX = "label-room-";
 
 /**
  * Keeps the basemap's own labels out from under an HTML marker (a place's
@@ -14,12 +17,12 @@ export function useLabelRoom(
 	marker: RefObject<HTMLElement | null>,
 ) {
 	const { map, isLoaded } = useMap();
-	const id = `label-room-${useId()}`;
+	const id = `${PREFIX}${useId()}`;
 	const [lng, lat] = lngLat;
 
 	useEffect(() => {
 		const element = marker.current;
-		if (!map || !isLoaded || !element) return;
+		if (!map || !isLoaded || !element || !hasBasemapLabels(map)) return;
 		const box = markerBox(element);
 		if (!box) return;
 		// The box relative to the point, as it stands on screen now.
@@ -64,6 +67,18 @@ export function useLabelRoom(
 			if (map.hasImage(id)) map.removeImage(id);
 		};
 	}, [map, isLoaded, id, lng, lat, marker]);
+}
+
+/**
+ * Whether the basemap draws any labels (the fallback draws none): with none
+ * there is nothing to keep clear, so no room is held, at no cost to the map.
+ */
+function hasBasemapLabels(map: MapLibreMap) {
+	return map
+		.getStyle()
+		.layers.some(
+			(layer) => layer.type === "symbol" && !layer.id.startsWith(PREFIX),
+		);
 }
 
 /** The screen box around an element and all it holds (a label may hang outside it). */

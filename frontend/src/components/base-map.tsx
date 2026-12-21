@@ -121,8 +121,10 @@ function BasemapWatch({
 
 	if (basemap !== "fallback") return null;
 	return (
-		<output className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground shadow-(--shadow-float)">
-			Basemap unavailable — showing routes without it
+		// Top-centre of the map left free: beside the floating panel from
+		// tablets up.
+		<output className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background px-3 py-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground shadow-(--shadow-float) md:top-(--panel-inset) md:left-[calc((100%+var(--panel-width)+var(--panel-inset))/2)]">
+			Basemap unavailable
 		</output>
 	);
 }
@@ -143,10 +145,7 @@ class MapErrorBoundary extends Component<
 			<div className="flex size-full flex-col items-center justify-center gap-2 bg-muted p-6 text-center text-muted-foreground">
 				<Icon icon={MapsIcon} size={20} />
 				<p className="font-medium text-foreground">The map can't be shown</p>
-				<p className="max-w-xs">
-					This browser can't draw WebGL maps. You can still plan a trip; turn on
-					hardware acceleration to see it on the map.
-				</p>
+				<p className="max-w-xs">Turn on hardware acceleration to see it.</p>
 			</div>
 		);
 	}

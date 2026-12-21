@@ -6,11 +6,12 @@ import { BaseMap } from "./base-map";
 import { ThemeProvider } from "./theme-provider";
 import { TooltipProvider } from "./ui/tooltip";
 
-/** The props BaseMap last gave the map. */
+/** The props BaseMap last gave the map; `fail` makes it throw like a GPU-less browser. */
 const mapProps = vi.hoisted(() => ({
 	current: {} as {
 		attributionControl?: unknown;
 	},
+	fail: false,
 }));
 
 vi.mock("@/components/ui/map", async () => {
@@ -18,6 +19,7 @@ vi.mock("@/components/ui/map", async () => {
 	return {
 		...mock,
 		Map: (props: typeof mapProps.current & { children?: ReactNode }) => {
+			if (mapProps.fail) throw new Error("WebGL is not supported");
 			mapProps.current = props;
 			return <mock.Map>{props.children}</mock.Map>;
 		},
@@ -35,6 +37,7 @@ function renderMap() {
 }
 
 afterEach(() => {
+	mapProps.fail = false;
 	localStorage.clear();
 	document.documentElement.className = "";
 });
@@ -86,5 +89,18 @@ describe("BaseMap", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
 		);
+	});
+
+	it("says in two short lines why there is no map where WebGL can't draw it", () => {
+		mapProps.fail = true;
+		vi.spyOn(console, "error").mockImplementation(() => {});
+
+		renderMap();
+
+		expect(screen.getByText("The map can't be shown")).toBeVisible();
+		expect(
+			screen.getByText("Turn on hardware acceleration to see it."),
+		).toBeVisible();
+		vi.restoreAllMocks();
 	});
 });

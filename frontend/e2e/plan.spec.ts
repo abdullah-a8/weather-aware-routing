@@ -179,9 +179,13 @@ test("draws the Routes and the heatmap with no basemap, and again after a theme 
 	// and draws on its plain fallback.
 	const map = page.locator(".maplibregl-map");
 	await expect(map).toHaveAttribute("data-basemap", "fallback");
-	await expect(
-		page.getByText("Basemap unavailable — showing routes without it"),
-	).toBeVisible();
+	const notice = page.getByText("Basemap unavailable", { exact: true });
+	await expect(notice).toBeVisible();
+	// Over the free map, right of the panel, not under it.
+	const panel = await page.locator("[data-floating-panel]").boundingBox();
+	const box = await notice.boundingBox();
+	if (!panel || !box) throw new Error("not laid out");
+	expect(box.x).toBeGreaterThanOrEqual(panel.x + panel.width);
 
 	// The app marks the map once the selected Route's line is rendered and
 	// once a heatmap frame is on screen.
@@ -222,7 +226,7 @@ test("a Corridor with no cells leaves the map, the slider and the Checkpoints wo
 	).toBeDisabled();
 	const map = page.locator(".maplibregl-map");
 	await expect(map).toHaveAttribute("data-routes-drawn", "dark");
-	await expect(page.getByText(/can't draw WebGL maps/)).toHaveCount(0);
+	await expect(page.getByText("The map can't be shown")).toHaveCount(0);
 
 	const slider = page.getByRole("slider", { name: "Forecast Hour" });
 	await slider.focus();

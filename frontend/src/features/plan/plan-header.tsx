@@ -25,7 +25,7 @@ import { StatusChips } from "./status-chips";
  */
 export function PlanHeader({ plan }: { plan: Plan }) {
 	return (
-		<header className="flex flex-col gap-3">
+		<header className="flex flex-col gap-2">
 			<div className="flex items-center gap-1">
 				<BrandMark />
 				<TripSummary plan={plan} />

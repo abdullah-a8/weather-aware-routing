@@ -2,7 +2,6 @@ import { OctagonAlertIcon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
 import type { Plan } from "@/api/types";
 import { Icon } from "@/components/icon";
-import { buttonVariants } from "@/components/ui/button";
 
 /**
  * No Safe Route: every Route has No Travel miles. It holds for the whole
@@ -14,7 +13,7 @@ export function PlanNotices({ plan }: { plan: Plan }) {
 	return (
 		<div
 			role="alert"
-			className="flex items-start gap-2.5 rounded-xl bg-destructive/10 p-3 text-destructive dark:bg-destructive/20"
+			className="flex items-start gap-2 rounded-xl bg-destructive/10 p-2.5 text-destructive dark:bg-destructive/20"
 		>
 			<Icon icon={OctagonAlertIcon} size={20} className="shrink-0" />
 			<div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -27,10 +26,7 @@ export function PlanNotices({ plan }: { plan: Plan }) {
 				<Link
 					to="/"
 					search={{ from: plan.id }}
-					className={buttonVariants({
-						variant: "outline",
-						className: "h-9 self-start px-3",
-					})}
+					className="inline-flex h-8 items-center self-start rounded-lg bg-background px-2.5 text-xs font-medium text-foreground shadow-xs outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
 				>
 					Try a later departure
 				</Link>

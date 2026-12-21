@@ -1,0 +1,35 @@
+"""The client address used as the rate-limit key."""
+
+from django.test import RequestFactory
+
+from plans.api.client_ip import client_ip
+
+
+def test_the_first_forwarded_hop_is_the_client() -> None:
+    request = RequestFactory().get(
+        "/", headers={"X-Forwarded-For": "203.0.113.7, 76.76.21.21"}, REMOTE_ADDR="10.0.0.2"
+    )
+
+    assert client_ip(request) == "203.0.113.7"
+
+
+def test_without_a_forwarded_header_the_peer_address_is_used() -> None:
+    assert client_ip(RequestFactory().get("/", REMOTE_ADDR="10.0.0.2")) == "10.0.0.2"
+
+
+def test_a_forwarded_value_that_is_not_an_address_is_ignored() -> None:
+    request = RequestFactory().get(
+        "/", headers={"X-Forwarded-For": "<script>, 1.2.3.4"}, REMOTE_ADDR="10.0.0.2"
+    )
+
+    assert client_ip(request) == "10.0.0.2"
+
+
+def test_ipv6_addresses_are_normalised() -> None:
+    request = RequestFactory().get("/", headers={"X-Forwarded-For": "2001:DB8:0:0::1"})
+
+    assert client_ip(request) == "2001:db8::1"
+
+
+def test_no_usable_address_at_all_is_unknown() -> None:
+    assert client_ip(RequestFactory().get("/", REMOTE_ADDR="")) == "unknown"

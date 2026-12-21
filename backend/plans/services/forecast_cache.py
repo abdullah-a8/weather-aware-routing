@@ -201,7 +201,11 @@ class CachingForecastProvider:
         return [found.get(cell.id) for cell in cells]
 
     def _start_fetch(self, cells: Sequence[GridCell], start: datetime, end: datetime) -> _Fetch:
-        """Fetch and store ``cells`` in a task other requests can share until it is done."""
+        """Fetch and store ``cells`` in a task other requests can share until it is done.
+
+        Its outcome is always retrieved when it ends, so a fetch failing after every request
+        waiting on it was cancelled is not reported as an exception nobody retrieved.
+        """
         in_flight = _fetches_in_flight()
         fetch = asyncio.create_task(self._fetch(cells, start, end, self._now()))
         for cell in cells:
@@ -211,6 +215,8 @@ class CachingForecastProvider:
             for cell in cells:
                 if in_flight.get(cell.id) is fetch:
                     del in_flight[cell.id]
+            if not fetch.cancelled():
+                fetch.exception()
 
         fetch.add_done_callback(finished)
         return fetch
@@ -226,18 +232,23 @@ class CachingForecastProvider:
         """Fetch the ``missing`` cells, sharing any fetch already in progress for some of them.
 
         Shared cells are read back from the database once those fetches finish; any they did
-        not get (failed, stale for a refresh, or a narrower window) are fetched here. Fetches
-        are shielded so a cancelled request never cancels one another request is waiting on.
+        not get (failed, stale for a refresh, or a narrower window) go round again, so they
+        join a fetch another waiting request started meanwhile rather than fetching them a
+        second time. Cells this request fetches itself are final. Fetches are shielded so a
+        cancelled request never cancels one another request is waiting on.
         """
-        in_flight = _fetches_in_flight()
-        shared = {in_flight[c.id] for c in missing if c.id in in_flight}
-        waited = [c for c in missing if c.id in in_flight]
-        own = [c for c in missing if c.id not in in_flight]
-        found = await asyncio.shield(self._start_fetch(own, start, end)) if own else {}
-        if waited:
+        found: dict[str, HourlyForecast] = {}
+        pending = list(missing)
+        while pending:
+            in_flight = _fetches_in_flight()
+            waited = [c for c in pending if c.id in in_flight]
+            own = [c for c in pending if c.id not in in_flight]
+            if own:
+                found |= await asyncio.shield(self._start_fetch(own, start, end))
+            if not waited:
+                break
+            shared = {in_flight[c.id] for c in waited if c.id in in_flight}
             await asyncio.gather(*(asyncio.shield(f) for f in shared), return_exceptions=True)
             found |= await self._cached((c.id for c in waited), *window, fresh_since)
-            rest = [c for c in waited if c.id not in found]
-            if rest:
-                found |= await asyncio.shield(self._start_fetch(rest, start, end))
+            pending = [c for c in waited if c.id not in found]
         return found

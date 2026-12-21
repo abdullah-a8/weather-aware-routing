@@ -1,6 +1,7 @@
 """The caching ForecastProvider: Postgres-backed by 0.25° cell, fresh for an hour (ADR 0006)."""
 
 import asyncio
+import gc
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 
@@ -9,9 +10,11 @@ import respx
 
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
+from domain.ports import ForecastProvider
 from plans.services.forecast_cache import CachingForecastProvider
 from plans.tests.upstream import mock_open_meteo
 from plans.wiring import live_plan_providers
+from providers.errors import ProviderRateLimitedError
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -60,7 +63,7 @@ class Clock:
         return self.now
 
 
-def _cache(inner: RecordingProvider, clock: Clock | None = None) -> CachingForecastProvider:
+def _cache(inner: ForecastProvider, clock: Clock | None = None) -> CachingForecastProvider:
     return CachingForecastProvider(inner, now=clock or Clock(NOW))
 
 
@@ -432,3 +435,76 @@ async def test_a_newer_fetch_replaces_an_older_one() -> None:
     )
 
     assert cached == [_series(40.0)]
+
+
+class WindowProvider:
+    """Answers each location with a series covering exactly the requested window; the first
+    call waits until ``release`` is set, and ``error`` (if set) is raised instead of answering."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.calls: list[tuple[list[LatLng], datetime, datetime]] = []
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+        self._error = error
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> list[HourlyForecast | None]:
+        self.calls.append((list(locations), start_utc, end_utc))
+        self.entered.set()
+        await self.release.wait()
+        if self._error is not None:
+            raise self._error
+        hours = int((end_utc - start_utc) / timedelta(hours=1)) + 1
+        return [_series(p.lat, start=start_utc, hours=hours) for p in locations]
+
+
+async def test_requests_outgrowing_a_shared_fetch_extend_it_once_between_them() -> None:
+    inner = WindowProvider()
+    short = asyncio.create_task(
+        _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+    )
+    await inner.entered.wait()  # a short window is being fetched ...
+    long_end = START + timedelta(hours=48)
+    longs = [
+        asyncio.create_task(
+            _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=long_end)
+        )
+        for _ in range(2)
+    ]
+    await asyncio.sleep(0.05)  # ... and two 48 h requests for the same cell wait on it
+    inner.release.set()
+
+    results = await asyncio.gather(short, *longs)
+
+    assert [(start, end) for _, start, end in inner.calls] == [(START, END), (START, long_end)]
+    assert results[1] == results[2]
+    first_result = results[1][0]
+    assert first_result is not None
+    assert first_result.hours_utc[-1] == long_end
+
+
+async def test_a_fetch_failing_after_its_only_requester_was_cancelled_reports_nothing() -> None:
+    loop = asyncio.get_running_loop()
+    reported: list[dict[str, object]] = []
+    loop.set_exception_handler(lambda _, context: reported.append(context))
+    try:
+        inner = WindowProvider(
+            error=ProviderRateLimitedError("Open-Meteo", "throttled", retry_after_s=60)
+        )
+        request = asyncio.create_task(
+            _cache(inner).hourly_forecasts([RAWLINS], start_utc=START, end_utc=END)
+        )
+        await inner.entered.wait()
+        request.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await request
+        inner.release.set()  # the shielded fetch goes on, and fails upstream
+        for _ in range(20):
+            await asyncio.sleep(0)
+        del request
+        gc.collect()
+    finally:
+        loop.set_exception_handler(None)
+
+    assert [c["message"] for c in reported] == []

@@ -19,7 +19,7 @@ afterEach(() => {
 	process.env.TZ = browserZone;
 });
 
-function renderPicker(initial: string) {
+function renderPicker(initial: string, originZone?: string) {
 	const onChange = vi.fn();
 	function Harness() {
 		const [value, setValue] = useState(initial);
@@ -34,6 +34,7 @@ function renderPicker(initial: string) {
 						setValue(next);
 					}}
 					onBlur={() => {}}
+					originZone={originZone}
 				/>
 			</>
 		);
@@ -54,8 +55,19 @@ describe("DeparturePicker", () => {
 	it("reads the chosen day and time on a collapsed trigger", () => {
 		renderPicker("2026-12-22T08:00");
 
-		expect(trigger()).toHaveTextContent("Tomorrow, 8:00 AM");
+		expect(trigger()).toHaveTextContent("Tue 22 Dec, 8:00 AM");
 		expect(trigger()).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("names the days relative to the Origin's today once its zone is known", async () => {
+		const { user } = renderPicker("2026-12-22T08:00", "America/New_York");
+
+		// 14:30 in New York.
+		expect(trigger()).toHaveTextContent("Tomorrow, 8:00 AM");
+		await user.click(trigger());
+		expect(within(days()).getAllByRole("option")[0]).toHaveAccessibleName(
+			"Today, Mon 21 Dec",
+		);
 	});
 
 	it("lists the window's days and the chosen day's times, the value selected", async () => {
@@ -65,9 +77,9 @@ describe("DeparturePicker", () => {
 
 		const dayOptions = within(days()).getAllByRole("option");
 		expect(dayOptions).toHaveLength(16);
-		expect(dayOptions[0]).toHaveAccessibleName("Today, Mon 21 Dec");
+		expect(dayOptions[0]).toHaveAccessibleName("Mon 21 Dec");
 		expect(dayOptions[15]).toHaveAccessibleName("Tue 5 Jan");
-		expect(selected(days())).toHaveAccessibleName("Tomorrow, Tue 22 Dec");
+		expect(selected(days())).toHaveAccessibleName("Tue 22 Dec");
 		expect(within(times()).getAllByRole("option")).toHaveLength(96);
 		expect(selected(times())).toHaveAccessibleName("8:00 AM");
 	});
@@ -80,7 +92,7 @@ describe("DeparturePicker", () => {
 
 		expect(onChange).toHaveBeenLastCalledWith("2026-12-22T09:30");
 		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-		expect(trigger()).toHaveTextContent("Tomorrow, 9:30 AM");
+		expect(trigger()).toHaveTextContent("Tue 22 Dec, 9:30 AM");
 		expect(trigger()).toHaveFocus();
 	});
 
@@ -99,7 +111,7 @@ describe("DeparturePicker", () => {
 		const { user, onChange } = renderPicker("2026-12-22T05:00");
 
 		await user.click(trigger());
-		await user.click(day("Today, Mon 21 Dec"));
+		await user.click(day("Mon 21 Dec"));
 
 		expect(onChange).toHaveBeenLastCalledWith("2026-12-21T06:30");
 		expect(selected(times())).toHaveAccessibleName("6:30 AM");
@@ -130,12 +142,12 @@ describe("DeparturePicker", () => {
 
 		trigger().focus();
 		await user.keyboard("{ArrowDown}");
-		await waitFor(() => expect(day("Tomorrow, Tue 22 Dec")).toHaveFocus());
+		await waitFor(() => expect(day("Tue 22 Dec")).toHaveFocus());
 
 		await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
 		expect(onChange).toHaveBeenLastCalledWith("2026-12-24T08:00");
 		await user.keyboard("{Home}");
-		expect(day("Today, Mon 21 Dec")).toHaveFocus();
+		expect(day("Mon 21 Dec")).toHaveFocus();
 		await user.keyboard("{Enter}");
 		expect(onChange).toHaveBeenLastCalledWith("2026-12-21T08:00");
 

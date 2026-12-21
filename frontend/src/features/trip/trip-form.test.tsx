@@ -132,7 +132,7 @@ describe("TripForm", () => {
 		browserAt("America/Los_Angeles", [2026, 12, 21, 23, 30]);
 		renderForm();
 
-		expect(departureTime()).toHaveTextContent("Tomorrow, 8:00 AM");
+		expect(departureTime()).toHaveTextContent("Tue 22 Dec, 8:00 AM");
 	});
 
 	it("submits the Departure Time picked, as the Origin's wall clock", async () => {
@@ -367,7 +367,7 @@ describe("TripForm", () => {
 	it("shows the Departure Time and Load errors under their row, each describing its field", async () => {
 		const { user } = renderForm();
 
-		await pickDeparture(user, "Today, Mon 21 Dec", "6:30 AM");
+		await pickDeparture(user, "Mon 21 Dec", "6:30 AM");
 		// Two hours later, with the form still open, 6:30 AM is too long ago.
 		browserAt("America/Denver", [2026, 12, 21, 14, 30]);
 		await user.click(submit());
@@ -388,7 +388,7 @@ describe("TripForm", () => {
 			to: "Salt Lake City",
 			load: "42000",
 		});
-		await pickDeparture(user, "Today, Mon 21 Dec", "6:30 AM");
+		await pickDeparture(user, "Mon 21 Dec", "6:30 AM");
 		browserAt("America/Denver", [2026, 12, 21, 14, 30]);
 		await user.click(submit());
 

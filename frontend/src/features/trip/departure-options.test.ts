@@ -22,13 +22,14 @@ afterAll(() => {
 const NOON = () => new Date(2026, 11, 21, 12, 30);
 
 describe("departureDays", () => {
-	it("lists every day of the window, today and tomorrow by name", () => {
+	it("lists every day of the window by date while the Origin's zone is unknown", () => {
 		const days = departureDays(NOON());
 
 		expect(days).toHaveLength(16);
+		// No Today or Tomorrow: the browser's today may not be the Origin's.
 		expect(days.slice(0, 3)).toEqual([
-			{ date: "2026-12-21", label: "Today", name: "Today, Mon 21 Dec" },
-			{ date: "2026-12-22", label: "Tomorrow", name: "Tomorrow, Tue 22 Dec" },
+			{ date: "2026-12-21", label: "Mon 21 Dec", name: "Mon 21 Dec" },
+			{ date: "2026-12-22", label: "Tue 22 Dec", name: "Tue 22 Dec" },
 			{ date: "2026-12-23", label: "Wed 23 Dec", name: "Wed 23 Dec" },
 		]);
 		expect(days.at(-1)).toEqual({
@@ -38,16 +39,32 @@ describe("departureDays", () => {
 		});
 	});
 
-	it("starts yesterday when an hour ago at UTC-12 is still yesterday here", () => {
+	it("starts the day before when an hour ago at UTC-12 is still that day", () => {
 		// 00:30 in Denver: an hour ago at UTC-12 is 20 Dec 18:30.
 		const days = departureDays(new Date(2026, 11, 21, 0, 30));
 
 		expect(days[0]).toEqual({
 			date: "2026-12-20",
-			label: "Yesterday",
-			name: "Yesterday, Sun 20 Dec",
+			label: "Sun 20 Dec",
+			name: "Sun 20 Dec",
 		});
-		expect(days[1].label).toBe("Today");
+	});
+
+	it("names yesterday, today and tomorrow as they are in the Origin's zone once it is known", () => {
+		// 01:00 on 22 Dec in New York is still 21 Dec, 23:00, in Denver. The
+		// window opens at 21 Dec 17:00, wall clock.
+		const late = new Date(Date.UTC(2026, 11, 22, 6, 0));
+
+		expect(departureDays(late, "America/Denver").slice(0, 3)).toEqual([
+			{ date: "2026-12-21", label: "Today", name: "Today, Mon 21 Dec" },
+			{ date: "2026-12-22", label: "Tomorrow", name: "Tomorrow, Tue 22 Dec" },
+			{ date: "2026-12-23", label: "Wed 23 Dec", name: "Wed 23 Dec" },
+		]);
+		expect(departureDays(late, "America/New_York").slice(0, 3)).toEqual([
+			{ date: "2026-12-21", label: "Yesterday", name: "Yesterday, Mon 21 Dec" },
+			{ date: "2026-12-22", label: "Today", name: "Today, Tue 22 Dec" },
+			{ date: "2026-12-23", label: "Tomorrow", name: "Tomorrow, Wed 23 Dec" },
+		]);
 	});
 
 	it("leaves out a first day whose last 15-minute step is already too early", () => {
@@ -156,10 +173,45 @@ describe("departureTimes", () => {
 		for (const times of [spring, autumn]) {
 			expect(new Set(times.map((time) => time.value)).size).toBe(96);
 		}
-		// 2:30 AM doesn't exist in Denver that day, but may at the Origin;
-		// the API says so if it doesn't.
-		expect(spring[10].label).toBe("2:30 AM");
+		// 2:30 AM doesn't exist in Denver that day, but may at the Origin,
+		// whose zone isn't known.
+		expect(spring[10]).toEqual({
+			value: "2026-03-08T02:30",
+			label: "2:30 AM",
+			disabled: false,
+		});
 		expect(autumn.filter((time) => time.label === "1:30 AM")).toHaveLength(1);
+	});
+
+	it("disables the hour the clocks skip at the Origin once its zone is known", () => {
+		const times = (date: string) =>
+			departureTimes(
+				date,
+				new Date(Date.UTC(2027, 2, 1, 19)),
+				undefined,
+				"America/Denver",
+			);
+		const skipped = (date: string) =>
+			times(date)
+				.filter((time) => time.disabled)
+				.map((time) => time.label);
+
+		expect(skipped("2027-03-14")).toEqual([
+			"2:00 AM",
+			"2:15 AM",
+			"2:30 AM",
+			"2:45 AM",
+		]);
+		expect(skipped("2027-03-13")).toEqual([]);
+		// The autumn hour repeats instead: each wall clock exists.
+		expect(
+			departureTimes(
+				"2026-11-01",
+				new Date(Date.UTC(2026, 9, 25, 18)),
+				undefined,
+				"America/Denver",
+			).filter((time) => time.disabled),
+		).toEqual([]);
 	});
 });
 
@@ -188,22 +240,50 @@ describe("moveToDay", () => {
 		);
 	});
 
+	it("moves a time the clocks skip at the Origin to the first one after it", () => {
+		expect(
+			moveToDay(
+				"2027-03-13T02:30",
+				"2027-03-14",
+				new Date(Date.UTC(2027, 2, 1, 19)),
+				"America/Denver",
+			),
+		).toBe("2027-03-14T03:00");
+	});
+
 	it("starts at 08:00 when there is no time to keep", () => {
 		expect(moveToDay("", "2026-12-24", NOON())).toBe("2026-12-24T08:00");
 	});
 });
 
 describe("departureLabel", () => {
-	it("names today and tomorrow, and other days by date, with a 12-hour time", () => {
-		expect(departureLabel("2026-12-21T15:00", NOON())).toBe("Today, 3:00 PM");
+	it("names the day by date, with a 12-hour time, while the Origin's zone is unknown", () => {
+		expect(departureLabel("2026-12-21T15:00", NOON())).toBe(
+			"Mon 21 Dec, 3:00 PM",
+		);
 		expect(departureLabel("2026-12-22T08:00", NOON())).toBe(
-			"Tomorrow, 8:00 AM",
+			"Tue 22 Dec, 8:00 AM",
 		);
 		expect(departureLabel("2026-12-23T09:00", NOON())).toBe(
 			"Wed 23 Dec, 9:00 AM",
 		);
 		expect(departureLabel("2027-01-02T00:05", NOON())).toBe(
 			"Sat 2 Jan, 12:05 AM",
+		);
+	});
+
+	it("names today and tomorrow as they are at the Origin once its zone is known", () => {
+		// 01:00 on 22 Dec in New York, 23:00 on 21 Dec in Denver.
+		const late = new Date(Date.UTC(2026, 11, 22, 6, 0));
+
+		expect(departureLabel("2026-12-21T23:30", late, "America/Denver")).toBe(
+			"Today, 11:30 PM",
+		);
+		expect(departureLabel("2026-12-22T08:00", late, "America/Denver")).toBe(
+			"Tomorrow, 8:00 AM",
+		);
+		expect(departureLabel("2026-12-22T08:00", late, "America/New_York")).toBe(
+			"Today, 8:00 AM",
 		);
 	});
 

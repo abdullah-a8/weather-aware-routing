@@ -11,6 +11,7 @@ import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { samePlace } from "@/lib/place";
 import { DepartureLoadFields } from "./departure-load-fields";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 import { PlacePicker } from "./place-picker";
@@ -43,6 +44,11 @@ type TripFormProps = {
 	presets?: (sampling: () => ScenarioPlanRequest) => ReactNode;
 	/** A Trip to start from (e.g. the Plan the driver came back from). */
 	prefill?: Partial<TripFormValues> | null;
+	/**
+	 * An Origin whose IANA zone is known (a Plan's): while it is the Origin
+	 * chosen, the Departure Time is read in that zone.
+	 */
+	knownZone?: { origin: Place; zone: string } | null;
 	/** Leads the card's top row (the brand mark). */
 	brand?: ReactNode;
 };
@@ -55,6 +61,7 @@ export function TripForm({
 	fieldError,
 	presets,
 	prefill,
+	knownZone,
 	brand,
 }: TripFormProps) {
 	const form = useForm<TripFormValues, unknown, ValidTrip>({
@@ -73,6 +80,10 @@ export function TripForm({
 		control,
 		name: ["origin", "destination"],
 	});
+	const originZone =
+		knownZone && origin && samePlace(origin, knownZone.origin)
+			? knownZone.zone
+			: null;
 	const placesChanged = useRef(onPlacesChange);
 	placesChanged.current = onPlacesChange;
 	useEffect(() => {
@@ -177,7 +188,7 @@ export function TripForm({
 					</IconButton>
 				</div>
 
-				<DepartureLoadFields control={control} />
+				<DepartureLoadFields control={control} originZone={originZone} />
 			</fieldset>
 
 			{/* Sticky so the primary action never scrolls out of reach. */}

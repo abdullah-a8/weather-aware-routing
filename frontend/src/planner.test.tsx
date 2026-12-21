@@ -324,4 +324,37 @@ describe("Planner", () => {
 			"45,000",
 		);
 	});
+
+	it("names the departure day as it is at the Plan's Origin, by date once the Origin changes", async () => {
+		const browserZone = process.env.TZ;
+		process.env.TZ = "America/New_York";
+		// Noon on 21 Dec in New York, 10:00 in Denver.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(Date.UTC(2026, 11, 21, 17, 0)));
+		try {
+			const { user } = await renderPlanner(
+				() => Response.json({}),
+				undefined,
+				"/?from=pln_wy",
+			);
+			const departs = screen.getByRole("combobox", {
+				name: "Departure Time",
+			});
+			await waitFor(() =>
+				expect(screen.getByRole("combobox", { name: "Origin" })).toHaveValue(
+					"Denver, CO",
+				),
+			);
+			// The Plan's Trip says the Origin is in America/Denver.
+			expect(departs).toHaveTextContent("Tomorrow, 8:00 AM");
+
+			await user.click(
+				screen.getByRole("button", { name: "Swap Origin and Destination" }),
+			);
+			expect(departs).toHaveTextContent("Tue 22 Dec, 8:00 AM");
+		} finally {
+			vi.useRealTimers();
+			process.env.TZ = browserZone;
+		}
+	});
 });

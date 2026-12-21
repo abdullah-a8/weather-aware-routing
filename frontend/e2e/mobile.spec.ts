@@ -120,9 +120,10 @@ test.describe("on a 390 × 844 phone", () => {
 			.getByRole("listbox", { name: "Time" })
 			.getByRole("option", { name: "9:00 AM" })
 			.click();
+		// By date: the Origin's zone isn't known before planning.
 		await expect(
 			page.getByRole("combobox", { name: "Departure Time" }),
-		).toHaveText("Tomorrow, 9:00 AM");
+		).toHaveText(/^\w{3} \d{1,2} \w{3}, 9:00 AM$/);
 	});
 
 	test("the trip settings open whole on screen with the sheet at full height", async ({

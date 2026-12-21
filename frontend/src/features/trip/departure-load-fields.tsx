@@ -17,6 +17,8 @@ import { WeightInput } from "./weight-input";
 
 type DepartureLoadFieldsProps = {
 	control: Control<TripFormValues, unknown, ValidTrip>;
+	/** The Origin's IANA zone, when known. */
+	originZone?: string | null;
 };
 
 /**
@@ -24,7 +26,10 @@ type DepartureLoadFieldsProps = {
  * the Departure Time reads as a day and time, the Load says what it is in its
  * placeholder and unit, and each explains itself in a tooltip. Their errors sit under the row.
  */
-export function DepartureLoadFields({ control }: DepartureLoadFieldsProps) {
+export function DepartureLoadFields({
+	control,
+	originZone,
+}: DepartureLoadFieldsProps) {
 	const departure = useController({ control, name: "departure_time" });
 	const load = useController({ control, name: "load_weight_lb" });
 	const tare = useWatch({ control, name: "tare_weight_lb" });
@@ -45,6 +50,7 @@ export function DepartureLoadFields({ control }: DepartureLoadFieldsProps) {
 					<DeparturePicker
 						id="departure_time"
 						{...departure.field}
+						originZone={originZone}
 						aria-invalid={departure.fieldState.invalid || undefined}
 						aria-describedby="departure_time-help departure_time-error"
 					/>

@@ -1,4 +1,4 @@
-import { formatZonedDay } from "@/lib/time";
+import { formatZonedDay, zonedDayKey } from "@/lib/time";
 import { parseDepartureTime } from "./departure-time";
 import { departureWindow } from "./trip-schema";
 
@@ -7,9 +7,14 @@ import { departureWindow } from "./trip-schema";
  * the Origin's local time ("YYYY-MM-DDTHH:MM"), so days and times here are
  * wall-clock too: calendar arithmetic in UTC, never in the browser's zone, so
  * a clock change in either zone can't skip or repeat a day or a time.
+ *
+ * The Origin's IANA zone is usually unknown here (the API finds it), so days
+ * go by their date: the browser's "today" may not be the Origin's. When it is
+ * known (the form starts from a Plan's Trip), days are named relative to the
+ * Origin's today, and the wall-clock times its clocks skip are disabled.
  */
 
-/** A day of the window: "2026-12-22", "Tomorrow", "Tomorrow, Tue 22 Dec". */
+/** A day of the window: "2026-12-22", "Tue 22 Dec" (or "Tomorrow", "Tomorrow, Tue 22 Dec"). */
 export type DepartureDay = { date: string; label: string; name: string };
 
 /** A time on a day: its value, "3:00 PM", and whether the window allows it. */
@@ -39,21 +44,24 @@ function addDays(date: string, days: number): string {
 		.slice(0, 10);
 }
 
-/** The browser's calendar day of `now`, as "YYYY-MM-DD". */
-function localDate(now: Date): string {
-	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 const RELATIVE = new Map([
 	[-1, "Yesterday"],
 	[0, "Today"],
 	[1, "Tomorrow"],
 ]);
 
-/** "Tomorrow" or "Wed 23 Dec", with its full name for screen readers. */
-function describeDay(date: string, now: Date): DepartureDay {
+/**
+ * "Wed 23 Dec", or in a known zone "Tomorrow", with its full name for screen
+ * readers.
+ */
+function describeDay(
+	date: string,
+	now: Date,
+	zone?: string | null,
+): DepartureDay {
 	const day = formatZonedDay(`${date}T00:00:00Z`, "UTC");
-	const today = localDate(now);
+	if (!zone) return { date, label: day, name: day };
+	const today = zonedDayKey(now, zone);
 	for (const [offset, relative] of RELATIVE) {
 		if (addDays(today, offset) === date)
 			return { date, label: relative, name: `${relative}, ${day}` };
@@ -67,11 +75,55 @@ function formatClock(time: string): string {
 	return `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? "AM" : "PM"}`;
 }
 
-/** The quarter hours of `date` that the window allows. */
-function allowedSteps(date: string, now: Date): string[] {
+const wallClocks = new Map<string, Intl.DateTimeFormat>();
+
+/** The wall clock in `zone` at `instant`, as "YYYY-MM-DDTHH:MM". */
+function wallClockIn(instant: number, zone: string): string {
+	let format = wallClocks.get(zone);
+	if (!format) {
+		format = new Intl.DateTimeFormat("en-CA", {
+			timeZone: zone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			hourCycle: "h23",
+		});
+		wallClocks.set(zone, format);
+	}
+	const part = Object.fromEntries(
+		format.formatToParts(instant).map((p) => [p.type, p.value]),
+	);
+	return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}`;
+}
+
+/**
+ * Whether `zone`'s clocks ever read `value`: not in the hour they skip in
+ * spring. Tries the instants `value` would be at the zone's offset just
+ * before and just after it.
+ */
+function existsIn(value: string, zone: string): boolean {
+	const asUtc = Date.parse(`${value}:00Z`);
+	const offset = (instant: number) =>
+		Date.parse(`${wallClockIn(instant, zone)}:00Z`) - instant;
+	return [asUtc - 86_400_000, asUtc + 86_400_000].some(
+		(probe) => wallClockIn(asUtc - offset(probe), zone) === value,
+	);
+}
+
+/** Whether the window allows `value` and, in a known zone, its clocks read it. */
+function allowed(value: string, now: Date, zone?: string | null): boolean {
 	const { earliest, latest } = departureWindow(now);
-	return STEPS.map((time) => `${date}T${time}`).filter(
-		(value) => value >= earliest && value <= latest,
+	return (
+		value >= earliest && value <= latest && (!zone || existsIn(value, zone))
+	);
+}
+
+/** The quarter hours of `date` that can be picked. */
+function allowedSteps(date: string, now: Date, zone?: string | null): string[] {
+	return STEPS.map((time) => `${date}T${time}`).filter((value) =>
+		allowed(value, now, zone),
 	);
 }
 
@@ -79,18 +131,19 @@ function allowedSteps(date: string, now: Date): string[] {
  * Every day of the window `departureWindow(now)` opens, first to last,
  * leaving out a first day on which no quarter hour is late enough.
  */
-export function departureDays(now: Date): DepartureDay[] {
+export function departureDays(now: Date, zone?: string | null): DepartureDay[] {
 	const { earliest, latest } = departureWindow(now);
 	let date = earliest.slice(0, 10);
 	if (allowedSteps(date, now).length === 0) date = addDays(date, 1);
 	const days: DepartureDay[] = [];
 	for (const last = latest.slice(0, 10); date <= last; date = addDays(date, 1))
-		days.push(describeDay(date, now));
+		days.push(describeDay(date, now, zone));
 	return days;
 }
 
 /**
- * The quarter hours of `date`, those outside the window disabled. `current`,
+ * The quarter hours of `date`, those outside the window (or, in a known zone,
+ * skipped by its clocks) disabled. `current`,
  * the value now in the form, is listed in its place even off the quarter hours
  * (e.g. 09:07), so the list always shows what is chosen.
  */
@@ -98,8 +151,8 @@ export function departureTimes(
 	date: string,
 	now: Date,
 	current?: string,
+	zone?: string | null,
 ): DepartureTimeOption[] {
-	const { earliest, latest } = departureWindow(now);
 	const values = STEPS.map((time) => `${date}T${time}`);
 	if (current?.startsWith(`${date}T`) && !values.includes(current)) {
 		values.push(current);
@@ -108,27 +161,38 @@ export function departureTimes(
 	return values.map((value) => ({
 		value,
 		label: formatClock(value.slice(11)),
-		disabled: value < earliest || value > latest,
+		disabled: !allowed(value, now, zone),
 	}));
 }
 
 /**
- * `value` moved to `date`, keeping its time where the window allows it, else
- * at the nearest quarter hour it does (the first on the window's first day,
- * the last on its last).
+ * `value` moved to `date`, keeping its time where it can be picked, else at
+ * the nearest quarter hour after it that can (before it, on the window's last
+ * day).
  */
-export function moveToDay(value: string, date: string, now: Date): string {
+export function moveToDay(
+	value: string,
+	date: string,
+	now: Date,
+	zone?: string | null,
+): string {
 	const time = parseDepartureTime(value) ? value.slice(11) : FALLBACK_TIME;
 	const moved = `${date}T${time}`;
-	const { earliest, latest } = departureWindow(now);
-	if (moved >= earliest && moved <= latest) return moved;
-	const allowed = allowedSteps(date, now);
-	return (moved < earliest ? allowed[0] : allowed.at(-1)) ?? moved;
+	if (allowed(moved, now, zone)) return moved;
+	const steps = allowedSteps(date, now, zone);
+	return steps.find((step) => step > moved) ?? steps.at(-1) ?? moved;
 }
 
-/** "Today, 3:00 PM", "Wed 23 Dec, 9:00 AM"; empty when `value` isn't a time. */
-export function departureLabel(value: string, now: Date): string {
+/**
+ * "Wed 23 Dec, 9:00 AM", or in a known zone "Today, 3:00 PM"; empty when
+ * `value` isn't a time.
+ */
+export function departureLabel(
+	value: string,
+	now: Date,
+	zone?: string | null,
+): string {
 	if (!parseDepartureTime(value)) return "";
-	const day = describeDay(value.slice(0, 10), now);
+	const day = describeDay(value.slice(0, 10), now, zone);
 	return `${day.label}, ${formatClock(value.slice(11))}`;
 }

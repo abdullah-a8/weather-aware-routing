@@ -25,6 +25,11 @@ type DeparturePickerProps = {
 	value: string;
 	onChange: (value: string) => void;
 	onBlur: () => void;
+	/**
+	 * The Origin's IANA zone when known (a Plan's Trip): days are named
+	 * relative to its today, and times its clocks skip are disabled.
+	 */
+	originZone?: string | null;
 	ref?: Ref<HTMLButtonElement>;
 	disabled?: boolean;
 	"aria-invalid"?: boolean;
@@ -43,6 +48,7 @@ export function DeparturePicker({
 	value,
 	onChange,
 	onBlur,
+	originZone,
 	ref,
 	disabled,
 	className,
@@ -51,7 +57,7 @@ export function DeparturePicker({
 	const [open, setOpen] = useState(false);
 	const daysRef = useRef<HTMLDivElement | null>(null);
 	const now = new Date();
-	const label = departureLabel(value, now);
+	const label = departureLabel(value, now, originZone);
 	const besideCard = useBesideCard();
 
 	return (
@@ -105,8 +111,11 @@ export function DeparturePicker({
 				<DepartureLists
 					value={value}
 					now={now}
+					zone={originZone}
 					daysRef={daysRef}
-					onPickDay={(date) => onChange(moveToDay(value, date, now))}
+					onPickDay={(date) =>
+						onChange(moveToDay(value, date, now, originZone))
+					}
 					onPickTime={(time) => {
 						onChange(time);
 						setOpen(false);
@@ -120,6 +129,7 @@ export function DeparturePicker({
 type DepartureListsProps = {
 	value: string;
 	now: Date;
+	zone?: string | null;
 	daysRef: Ref<HTMLDivElement>;
 	onPickDay: (date: string) => void;
 	onPickTime: (value: string) => void;
@@ -128,13 +138,14 @@ type DepartureListsProps = {
 function DepartureLists({
 	value,
 	now,
+	zone,
 	daysRef,
 	onPickDay,
 	onPickTime,
 }: DepartureListsProps) {
-	const days = departureDays(now);
+	const days = departureDays(now, zone);
 	const date = shownDay(value, days);
-	const times = departureTimes(date, now, value);
+	const times = departureTimes(date, now, value, zone);
 	return (
 		// Shrinks with the room the popup has (a phone's, over the sheet or
 		// the map above it), so only the lists scroll, never the popup.

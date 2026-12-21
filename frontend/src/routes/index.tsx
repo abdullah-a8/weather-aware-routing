@@ -98,6 +98,12 @@ function Planner() {
 						}
 						fieldError={fieldError}
 						prefill={prefill}
+						knownZone={
+							previous.data && {
+								origin: previous.data.trip.origin,
+								zone: previous.data.trip.origin_time_zone,
+							}
+						}
 						presets={(sampling) => (
 							<ScenarioPicker
 								onPick={(scenario) => replay(scenario, sampling())}

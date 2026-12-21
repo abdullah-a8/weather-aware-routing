@@ -68,6 +68,31 @@ async def test_recording_refuses_to_store_a_scenario_with_gaps() -> None:
         )
 
 
+class _Counting:
+    """Answers every location; notes the size of each request."""
+
+    def __init__(self) -> None:
+        self.sizes: list[int] = []
+
+    async def hourly_forecasts(
+        self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
+    ) -> Sequence[HourlyForecast | None]:
+        self.sizes.append(len(locations))
+        return [SERIES] * len(locations)
+
+
+async def test_recording_asks_for_many_locations_a_batch_at_a_time() -> None:
+    inner = _Counting()
+    locations = [LatLng(40.0, -100.0 - i / 4) for i in range(250)]
+
+    series = await CompleteForecasts(inner, batch_size=100).hourly_forecasts(
+        locations, start_utc=WHEN, end_utc=WHEN
+    )
+
+    assert inner.sizes == [100, 100, 50]
+    assert list(series) == [SERIES] * 250
+
+
 def test_an_unknown_scenario_is_refused() -> None:
     with pytest.raises(SystemExit, match="unknown scenarios: sunny-day"):
         main(["sunny-day"])

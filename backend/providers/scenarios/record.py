@@ -16,6 +16,7 @@ import os
 import sys
 from collections.abc import Sequence
 from datetime import datetime
+from itertools import batched
 
 import httpx
 
@@ -33,23 +34,37 @@ from providers.scenarios.registry import scenario_path
 
 logger = logging.getLogger("providers.scenarios.record")
 RATE_LIMIT_PAUSE_S = 65.0
+# Historical forecasts of several days count as more than one call per location.
+BATCH_SIZE = 100
 _ATTEMPTS = 3
 
 
 class CompleteForecasts:
-    """Fails the recording rather than storing gaps, and waits out Open-Meteo's per-minute
-    limit instead of giving up."""
+    """Fails the recording rather than storing gaps, asks for ``batch_size`` locations at a
+    time, and waits out Open-Meteo's per-minute limit instead of giving up."""
 
-    def __init__(self, inner: ForecastProvider) -> None:
+    def __init__(self, inner: ForecastProvider, *, batch_size: int = BATCH_SIZE) -> None:
         self._inner = inner
+        self._batch_size = batch_size
 
     async def hourly_forecasts(
         self, locations: Sequence[LatLng], *, start_utc: datetime, end_utc: datetime
     ) -> Sequence[HourlyForecast | None]:
+        series: list[HourlyForecast | None] = []
+        for batch in batched(locations, self._batch_size, strict=False):
+            series.extend(await self._batch(batch, start_utc, end_utc))
+        missing = sum(s is None for s in series)
+        if missing:
+            raise RuntimeError(f"{missing} of {len(series)} forecast cells failed")
+        return series
+
+    async def _batch(
+        self, locations: Sequence[LatLng], start_utc: datetime, end_utc: datetime
+    ) -> Sequence[HourlyForecast | None]:
         attempt = 1
         while True:
             try:
-                series = await self._inner.hourly_forecasts(
+                return await self._inner.hourly_forecasts(
                     locations, start_utc=start_utc, end_utc=end_utc
                 )
             except ProviderRateLimitedError:
@@ -58,11 +73,6 @@ class CompleteForecasts:
                 attempt += 1
                 logger.warning("Open-Meteo is throttling; waiting %.0f s", RATE_LIMIT_PAUSE_S)
                 await asyncio.sleep(RATE_LIMIT_PAUSE_S)
-                continue
-            missing = sum(s is None for s in series)
-            if missing:
-                raise RuntimeError(f"{missing} of {len(series)} forecast cells failed")
-            return series
 
 
 async def _record(slug: str, api_key: str) -> None:

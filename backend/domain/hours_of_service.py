@@ -11,6 +11,8 @@ BREAK_S = 30 * 60.0
 DRIVE_LIMIT_S = 11 * 3600.0
 DUTY_WINDOW_S = 14 * 3600.0
 REST_S = 10 * 3600.0
+# Drive times reach us through float interpolation; closer than this to a stop counts as at it.
+AT_STOP_TOLERANCE_S = 1e-3
 
 
 class RestStopKind(StrEnum):
@@ -49,7 +51,8 @@ class DriveSchedule:
 
         A point exactly where a Rest Stop happens gets the arrival moment, before the stop.
         """
-        return drive_s + sum(s.duration_s for s in self.rest_stops if s.drive_s < drive_s)
+        reached = drive_s - AT_STOP_TOLERANCE_S
+        return drive_s + sum(s.duration_s for s in self.rest_stops if s.drive_s < reached)
 
 
 def schedule_drive(total_drive_s: float, *, hours_of_service: bool) -> DriveSchedule:

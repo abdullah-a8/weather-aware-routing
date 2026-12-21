@@ -65,6 +65,14 @@ def test_a_point_exactly_at_a_rest_stop_gets_the_arrival_moment() -> None:
     assert schedule.elapsed_s(11 * H) == 11.5 * H
 
 
+def test_a_point_a_float_hair_past_a_rest_stop_still_gets_the_arrival_moment() -> None:
+    # Interpolated drive times carry float noise; a microsecond is not a real position.
+    schedule = schedule_drive(20 * H, hours_of_service=True)
+
+    assert schedule.elapsed_s(8 * H + 1e-6) == pytest.approx(8 * H)
+    assert schedule.elapsed_s(8 * H + 0.01) == pytest.approx(8.5 * H + 0.01)
+
+
 def test_with_hours_of_service_off_there_are_no_stops() -> None:
     schedule = schedule_drive(20 * H, hours_of_service=False)
 

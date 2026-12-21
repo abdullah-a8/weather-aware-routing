@@ -13,6 +13,7 @@ import { useMap } from "@/components/ui/map";
 import { riskColorExpression, type Theme } from "@/lib/risk";
 import { togglePin, usePlanViewStore } from "../plan-view-store";
 import { checkpointLocator, riskStretchFeatures } from "../route-geometry";
+import { signalWhenDrawn } from "./drawn-signal";
 import {
 	firstLabelLayer,
 	LAYERS,
@@ -52,7 +53,15 @@ export function RouteLayers({
 		const detach = attachEvents(map, store, (id) =>
 			latest.current.onSelectRoute(id),
 		);
+		const unsignal = signalWhenDrawn(
+			map,
+			"routesDrawn",
+			resolvedTheme,
+			() =>
+				map.queryRenderedFeatures({ layers: [LAYERS.selectedLine] }).length > 0,
+		);
 		return () => {
+			unsignal();
 			detach();
 			removeLayers(map);
 		};

@@ -148,6 +148,32 @@ test("the heatmap layer, Forecast Hour slider and playback respond", async ({
 	await expect(hourLabel(page)).toHaveText(paused);
 });
 
+test("draws the Routes and the heatmap with no basemap, and again after a theme switch", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+
+	// Every host but the app is blocked, OpenFreeMap included: the map says so
+	// and draws on its plain fallback.
+	const map = page.locator(".maplibregl-map");
+	await expect(map).toHaveAttribute("data-basemap", "fallback");
+	await expect(
+		page.getByText("Basemap unavailable — showing routes without it"),
+	).toBeVisible();
+
+	// The app marks the map once the selected Route's line is rendered and
+	// once a heatmap frame is on screen.
+	await expect(map).toHaveAttribute("data-routes-drawn", "dark");
+	await expect(map).toHaveAttribute("data-heatmap-drawn", "dark");
+
+	await page.getByRole("button", { name: "Switch to light theme" }).click();
+	await expect(map).toHaveAttribute("data-routes-drawn", "light");
+	await expect(map).toHaveAttribute("data-heatmap-drawn", "light");
+	await expect(map).toHaveAttribute("data-basemap", "fallback");
+});
+
 test("an unknown Plan link says it was not found", async ({ page }) => {
 	await page.goto("/plan/no-such-plan");
 

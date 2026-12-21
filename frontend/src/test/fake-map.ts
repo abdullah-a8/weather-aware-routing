@@ -35,6 +35,7 @@ export class FakeMap {
 		clientHeight: 800,
 		clientWidth: 1000,
 		querySelector: () => null,
+		dataset: {} as Record<string, string | undefined>,
 	};
 	zoom = 5;
 	easeTo = vi.fn();
@@ -103,6 +104,7 @@ export class FakeMap {
 	getCanvas = () => this.canvas;
 	getContainer = () => this.container;
 	getZoom = () => this.zoom;
+	triggerRepaint = vi.fn();
 	setMissingStyleImageResolver = vi.fn();
 	hasImage = () => false;
 	addImage = vi.fn();

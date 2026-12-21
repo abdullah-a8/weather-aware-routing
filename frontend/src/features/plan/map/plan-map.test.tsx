@@ -226,6 +226,24 @@ describe("RouteLayers", () => {
 		expect(map.canvas.style.cursor).toBe("");
 	});
 
+	it("marks the map once the selected Route is on screen, for end-to-end tests", () => {
+		const view = render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+		const { dataset } = map.container;
+		act(() => map.fire("idle", undefined));
+		expect(dataset.routesDrawn).toBeUndefined();
+
+		map.rendered = [{ layer: { id: LAYERS.selectedLine } }];
+		act(() => map.fire("idle", undefined));
+		expect(dataset.routesDrawn).toBe("dark");
+
+		view.unmount();
+		expect(dataset.routesDrawn).toBeUndefined();
+	});
+
 	it("removes its layers and sources when it goes away", () => {
 		const view = render(
 			withStore(
@@ -331,6 +349,16 @@ describe("CorridorHeatmap", () => {
 		);
 		expect(map.paint.get(LAYERS.heatmap)).toEqual({ "raster-opacity": 0.9 });
 		expect(map.getSource(SOURCES.heatmap)?.pause).toHaveBeenCalled();
+	});
+
+	it("marks the map once a frame is on screen, for end-to-end tests", async () => {
+		const view = render(withStore(<CorridorHeatmap corridor={corridor} />));
+		await waitFor(() => expect(map.getLayer(LAYERS.heatmap)).toBeTruthy());
+		act(() => map.fire("idle", undefined));
+		expect(map.container.dataset.heatmapDrawn).toBe("dark");
+
+		view.unmount();
+		expect(map.container.dataset.heatmapDrawn).toBeUndefined();
 	});
 
 	it("repaints for a new hour and hides when switched off", async () => {

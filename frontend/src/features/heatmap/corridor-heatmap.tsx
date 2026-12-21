@@ -2,6 +2,7 @@ import type { CanvasSource, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useState } from "react";
 import type { Corridor } from "@/api/types";
 import { useMap } from "@/components/ui/map";
+import { signalWhenDrawn } from "@/features/plan/map/drawn-signal";
 import {
 	firstLabelLayer,
 	LAYERS,
@@ -156,7 +157,11 @@ function mountHeatmap(
 	// The first frame is painted now; MapLibre makes its texture on first render.
 	draw();
 	const unsubscribe = store.subscribe(schedule);
+	const unsignal = signalWhenDrawn(map, "heatmapDrawn", theme, () =>
+		Boolean(map.getLayer(LAYERS.heatmap)),
+	);
 	return () => {
+		unsignal();
 		unsubscribe();
 		cancelAnimationFrame(frame);
 		cancelIdle(idle);

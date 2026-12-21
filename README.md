@@ -229,7 +229,32 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 
 ## Deployment
 
-> **Stub.** Deployment: Vercel (frontend, `/api` rewrite) + Railway (Django + Postgres) — see [ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md). No public URLs yet.
+> **Pending: not deployed yet, so there are no public URLs.** The plan is the frontend on Vercel and Django with Postgres on Railway ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). What deploying needs:
+
+**Railway (API and Postgres).** A Postgres service, and a service built from `backend/Dockerfile` (root directory `backend/`). The container runs migrations on start and listens on Railway's `PORT`. Set:
+
+| Variable | Value |
+|---|---|
+| `DJANGO_SECRET_KEY` | a long random string |
+| `DJANGO_ALLOWED_HOSTS` | the service's Railway domain and `healthcheck.railway.app` (Railway's health checker sends that Host) |
+| `DATABASE_URL` | a reference to the Postgres service's `DATABASE_URL` |
+| `HERE_API_KEY` | the HERE key |
+| optional | `PLAN_RATE_LIMIT_PER_MINUTE`, `PLAN_RATE_LIMIT_PER_DAY`, `PLACE_RATE_LIMIT_PER_MINUTE`, `PLAN_FORECAST_LOCATION_BUDGET`, `WEB_CONCURRENCY`, `LOG_LEVEL` |
+
+Health check path: `/api/health` (200 once the database answers).
+
+**Vercel (frontend).** Root directory `frontend/`, Vite preset (`pnpm build`, output `dist`). Add `frontend/vercel.json` once the Railway domain exists, with the `/api` rewrite first and the SPA fallback after it, so a reload of `/plan/<id>` serves the app instead of a 404:
+
+```json
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://<railway-domain>/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+Rate limits key on the first `X-Forwarded-For` hop, which Vercel sets to the visitor's address. A client calling the Railway domain directly can set that header itself, so the limits hold only for traffic through Vercel.
 
 ## Known limitations
 

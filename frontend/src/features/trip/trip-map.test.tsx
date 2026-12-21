@@ -62,6 +62,35 @@ describe("TripMap", () => {
 		);
 	});
 
+	it("on a phone, leaves room at each side for half the wider place label, as labels centre on their point", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		// "Salt Lake City, UT" is 126 px wide; glyphs are 16 px.
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+			function (this: HTMLElement) {
+				if (this.dataset.testid === "marker-label")
+					return this.textContent === "Salt Lake City, UT"
+						? new DOMRect(437, 362, 126, 22)
+						: new DOMRect(465, 362, 70, 22);
+				if (this.closest("[data-testid=marker-label]"))
+					return new DOMRect(0, 0, 0, 0);
+				return new DOMRect(492, 392, 16, 16);
+			},
+		);
+		map.sheetOver({ height: 720, offset: 408 });
+		render(<TripMap origin={DENVER} destination={SLC} />);
+
+		// Half of 126, and 8 px to spare.
+		expect(map.fitBounds).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				padding: { top: 56, right: 71, bottom: 324, left: 71 },
+			}),
+		);
+	});
+
 	it("before any place is chosen, shows the lower 48 as large as the map beside the panel allows", () => {
 		map.floatOver({ panelRight: 364 });
 		render(<TripMap origin={null} destination={null} />);

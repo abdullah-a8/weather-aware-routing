@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { BaseMap, CONTINENTAL_US } from "@/components/base-map";
-import { useLabelRoom } from "@/components/label-room";
+import { markerBox, useLabelRoom } from "@/components/label-room";
 import { mapCovers } from "@/components/map-sheet";
 import {
 	MapMarker,
@@ -21,24 +21,51 @@ type TripMapProps = {
 
 /** The planner's map: the chosen Origin and Destination, framed to fit. */
 export function TripMap({ origin, destination }: TripMapProps) {
+	// Each place's marker, glyph and label, for the room the framing leaves.
+	const markers = useRef(new Map<string, HTMLElement>());
 	return (
 		<BaseMap>
-			{origin && <PlaceMarker place={origin} kind="origin" />}
-			{destination && <PlaceMarker place={destination} kind="destination" />}
-			<FitToPlaces origin={origin} destination={destination} />
+			{origin && (
+				<PlaceMarker place={origin} kind="origin" markers={markers.current} />
+			)}
+			{destination && (
+				<PlaceMarker
+					place={destination}
+					kind="destination"
+					markers={markers.current}
+				/>
+			)}
+			<FitToPlaces
+				origin={origin}
+				destination={destination}
+				markers={markers.current}
+			/>
 		</BaseMap>
 	);
 }
 
+type Markers = Map<string, HTMLElement>;
+
 export function PlaceMarker({
 	place,
 	kind,
+	markers,
 }: {
 	place: MapPlace;
 	kind: "origin" | "destination";
+	/** Where the marker registers itself while shown. */
+	markers?: Markers;
 }) {
 	const marker = useRef<HTMLDivElement>(null);
 	useLabelRoom([place.lng, place.lat], marker);
+	useEffect(() => {
+		const element = marker.current;
+		if (!markers || !element) return;
+		markers.set(kind, element);
+		return () => {
+			markers.delete(kind);
+		};
+	}, [markers, kind]);
 	return (
 		<MapMarker longitude={place.lng} latitude={place.lat}>
 			<MarkerContent>
@@ -64,19 +91,37 @@ export function PlaceMarker({
  * On phones the sheet covers the lower part of the map, as far as it
  * reaches at its snap point; from tablets up the panel floats over its
  * left. Places need room for their labels and the map controls; the lower
- * 48 alone can come closer to the edges.
+ * 48 alone can come closer to the edges. A phone's narrow map leaves each
+ * side half the widest marker (labels centre on their point) and a little
+ * more, at least 48 px.
  */
-function framePadding(container: HTMLElement, places: boolean) {
+function framePadding(
+	container: HTMLElement,
+	places: boolean,
+	markers: Markers,
+) {
 	const covers = mapCovers(container);
 	if (isPhone()) {
-		return { top: 56, right: 48, left: 48, bottom: covers.bottom + 12 };
+		const widest = Math.max(
+			0,
+			...[...markers.values()].map((m) => {
+				const box = markerBox(m);
+				return box ? box.right - box.left : 0;
+			}),
+		);
+		const side = Math.max(48, Math.ceil(widest / 2) + 8);
+		return { top: 56, right: side, left: side, bottom: covers.bottom + 12 };
 	}
 	return places
 		? { top: 80, right: 104, bottom: 80, left: covers.left + 80 }
 		: { top: 24, right: 56, bottom: 24, left: covers.left + 24 };
 }
 
-function FitToPlaces({ origin, destination }: TripMapProps) {
+function FitToPlaces({
+	origin,
+	destination,
+	markers,
+}: TripMapProps & { markers: Markers }) {
 	const { map, isLoaded } = useMap();
 	// Re-frame only when the places change, not when a theme swap reloads the style.
 	const framedKey = useRef<string | null>(null);
@@ -93,7 +138,11 @@ function FitToPlaces({ origin, destination }: TripMapProps) {
 		const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
 			.matches;
 		const duration = animate ? 900 : 0;
-		const padding = framePadding(map.getContainer(), places.length > 0);
+		const padding = framePadding(
+			map.getContainer(),
+			places.length > 0,
+			markers,
+		);
 
 		if (places.length === 2) {
 			const lngs = places.map((p) => p.lng);
@@ -119,7 +168,7 @@ function FitToPlaces({ origin, destination }: TripMapProps) {
 				duration: firstFrame ? 0 : duration,
 			});
 		}
-	}, [map, isLoaded, origin, destination]);
+	}, [map, isLoaded, origin, destination, markers]);
 
 	return null;
 }

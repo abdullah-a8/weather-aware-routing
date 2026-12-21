@@ -82,7 +82,7 @@ function hasBasemapLabels(map: MapLibreMap) {
 }
 
 /** The screen box around an element and all it holds (a label may hang outside it). */
-function markerBox(element: HTMLElement) {
+export function markerBox(element: HTMLElement) {
 	let box: { left: number; top: number; right: number; bottom: number } | null =
 		null;
 	for (const part of [element, ...element.querySelectorAll("*")]) {

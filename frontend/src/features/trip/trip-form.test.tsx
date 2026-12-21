@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { TripForm } from "./trip-form";
 
 function renderForm(props: Partial<ComponentProps<typeof TripForm>> = {}) {
@@ -18,7 +19,9 @@ function renderForm(props: Partial<ComponentProps<typeof TripForm>> = {}) {
 	});
 	render(
 		<QueryClientProvider client={client}>
-			<TripForm onSubmit={onSubmit} {...props} />
+			<TooltipProvider delay={0}>
+				<TripForm onSubmit={onSubmit} {...props} />
+			</TooltipProvider>
 		</QueryClientProvider>,
 	);
 	return { onSubmit, user: userEvent.setup() };
@@ -302,6 +305,20 @@ describe("TripForm", () => {
 
 		expect(origin()).toHaveValue("Billings, MT");
 		expect(destination()).toHaveValue("Seattle, WA");
+	});
+
+	it("names the swap in a tooltip, not a native title", async () => {
+		const { user } = renderForm();
+		const swap = screen.getByRole("button", {
+			name: "Swap Origin and Destination",
+		});
+
+		await user.hover(swap);
+
+		expect(
+			await screen.findByText("Swap Origin and Destination"),
+		).toBeVisible();
+		expect(swap).not.toHaveAttribute("title");
 	});
 
 	it("sends the Sampling Interval, Tare Weight and Hours of Service choices", async () => {

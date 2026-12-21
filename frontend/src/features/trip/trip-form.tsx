@@ -8,6 +8,7 @@ import type {
 	ScenarioPlanRequest,
 } from "@/api/types";
 import { Icon } from "@/components/icon";
+import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import {
 	Field,
@@ -173,17 +174,14 @@ export function TripForm({
 							glyph={<DestinationGlyph />}
 						/>
 					</div>
-					<Button
+					<IconButton
 						type="button"
-						variant="ghost"
-						size="icon"
+						label="Swap Origin and Destination"
 						onClick={swapPlaces}
-						aria-label="Swap Origin and Destination"
-						title="Swap Origin and Destination"
 						className="mt-6 text-muted-foreground"
 					>
 						<Icon icon={ArrowUpDownIcon} />
-					</Button>
+					</IconButton>
 				</div>
 
 				<DepartureField control={control} />

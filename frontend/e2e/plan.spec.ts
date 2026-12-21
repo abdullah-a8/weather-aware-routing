@@ -217,6 +217,28 @@ test("a Corridor with no cells leaves the map, the slider and the Checkpoints wo
 	await expect(page.locator(".maplibregl-popup")).toContainText("ETA");
 });
 
+test("the map's icon-only buttons name their action in a tooltip", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+	// The last tooltip may still be fading out as the next one opens.
+	const tooltip = (name: string) =>
+		page.locator('[data-slot="tooltip-content"]', { hasText: name });
+
+	for (const name of ["Zoom in", "Zoom out", "Reset bearing to north"]) {
+		await page.getByRole("button", { name, exact: true }).hover();
+		await expect(tooltip(name)).toBeVisible();
+	}
+
+	await timeline(page, "via I-70 W")
+		.getByRole("button", { name: /^Mile 25, / })
+		.click();
+	await page.getByRole("button", { name: "Close popup" }).hover();
+	await expect(tooltip("Close popup")).toBeVisible();
+});
+
 test("an unknown Plan link says it was not found", async ({ page }) => {
 	await page.goto("/plan/no-such-plan");
 

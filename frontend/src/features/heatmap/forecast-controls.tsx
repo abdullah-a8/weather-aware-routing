@@ -2,7 +2,13 @@ import { Slider } from "@base-ui/react/slider";
 import { PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import { useEffect } from "react";
 import { Icon } from "@/components/icon";
+import { IconButton } from "@/components/icon-button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
 	type PlanViewState,
 	usePlanView,
@@ -17,12 +23,17 @@ export const LAST_HOUR = 48;
 const HOURS_PER_SECOND = 3;
 const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48];
 
-const LAYER_CHOICES: { value: PlanViewState["layer"]; label: string }[] = [
-	{ value: "risk", label: "Risk" },
+const LAYER_CHOICES: {
+	value: PlanViewState["layer"];
+	label: string;
+	/** Only where the short label leaves something out. */
+	hint?: string;
+}[] = [
+	{ value: "risk", label: "Risk", hint: HEATMAP_SCALES.risk.label },
 	{ value: "wind", label: "Wind" },
 	{ value: "rain", label: "Rain" },
 	{ value: "snow", label: "Snow" },
-	{ value: "off", label: "Off" },
+	{ value: "off", label: "Off", hint: "Hide the heatmap" },
 ];
 
 type ForecastControlsProps = {
@@ -79,8 +90,9 @@ export function ForecastControls({
 			{/* On a narrow map the layer choice wraps to a row of its own, so the
 			    Forecast Hour label is never cut short. */}
 			<div className="flex flex-wrap items-center gap-2">
-				<button
-					type="button"
+				<IconButton
+					variant="default"
+					label={playing ? "Pause" : "Play the next 48 hours"}
 					onClick={() => {
 						const { hour } = store.get();
 						store.set(
@@ -90,15 +102,14 @@ export function ForecastControls({
 								: { playing: true, hour: hour >= LAST_HOUR ? 0 : hour },
 						);
 					}}
-					aria-label={playing ? "Pause" : "Play the next 48 hours"}
-					className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-95"
+					className="rounded-full bg-foreground text-background transition-transform hover:scale-105 hover:bg-foreground focus-visible:ring-ring/60 active:scale-95"
 				>
 					{playing ? (
 						<Icon icon={PauseIcon} fill="currentColor" />
 					) : (
 						<Icon icon={PlayIcon} className="ml-0.5" fill="currentColor" />
 					)}
-				</button>
+				</IconButton>
 				<output
 					aria-live="off"
 					className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums"
@@ -119,18 +130,7 @@ export function ForecastControls({
 					className="hidden shrink-0 lg:flex"
 				>
 					{LAYER_CHOICES.map((choice) => (
-						<ToggleGroupItem
-							key={choice.value}
-							value={choice.value}
-							title={
-								choice.value === "off"
-									? "Hide the heatmap"
-									: HEATMAP_SCALES[choice.value].label
-							}
-							className="h-7 px-2 text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
-						>
-							{choice.label}
-						</ToggleGroupItem>
+						<LayerChoice key={choice.value} {...choice} />
 					))}
 				</ToggleGroup>
 				<MobileLayerSelect
@@ -161,6 +161,24 @@ export function ForecastControls({
 			</div>
 			{note && <p className="text-xs text-muted-foreground">{note}</p>}
 		</fieldset>
+	);
+}
+
+function LayerChoice({ value, label, hint }: (typeof LAYER_CHOICES)[number]) {
+	const item = (
+		<ToggleGroupItem
+			value={value}
+			className="h-7 px-2 text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
+		>
+			{label}
+		</ToggleGroupItem>
+	);
+	if (!hint) return item;
+	return (
+		<Tooltip>
+			<TooltipTrigger render={item} />
+			<TooltipContent>{hint}</TooltipContent>
+		</Tooltip>
 	);
 }
 

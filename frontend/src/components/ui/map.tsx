@@ -30,6 +30,7 @@ import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/icon";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 type MapLibreModule = typeof MapLibreGL;
 
@@ -680,16 +681,36 @@ function DefaultMarkerIcon() {
 	);
 }
 
+/** An icon-only control, named again in a tooltip on hover or focus. */
+function NamedInTooltip({
+	label,
+	side,
+	children,
+}: {
+	label: string;
+	side?: "top" | "left";
+	children: React.ReactElement;
+}) {
+	return (
+		<Tooltip>
+			<TooltipTrigger render={children} />
+			<TooltipContent side={side}>{label}</TooltipContent>
+		</Tooltip>
+	);
+}
+
 function PopupCloseButton({ onClick }: { onClick: () => void }) {
 	return (
-		<button
-			type="button"
-			onClick={onClick}
-			aria-label="Close popup"
-			className="focus-visible:ring-ring hover:bg-muted text-foreground absolute top-1 right-1 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
-		>
-			<Icon icon={Cancel01Icon} />
-		</button>
+		<NamedInTooltip label="Close popup">
+			<button
+				type="button"
+				onClick={onClick}
+				aria-label="Close popup"
+				className="focus-visible:ring-ring hover:bg-muted text-foreground absolute top-1 right-1 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+			>
+				<Icon icon={Cancel01Icon} />
+			</button>
+		</NamedInTooltip>
 	);
 }
 
@@ -911,22 +932,25 @@ function ControlButton({
 	children: React.ReactNode;
 	disabled?: boolean;
 }) {
+	// The controls stand at the map's right edge: their names open leftward.
 	return (
-		<button
-			onClick={onClick}
-			aria-label={label}
-			type="button"
-			className={cn(
-				"flex size-8 items-center justify-center transition-colors",
-				"first:rounded-t-md last:rounded-b-md",
-				"hover:bg-accent dark:hover:bg-accent/40",
-				"focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-				"disabled:pointer-events-none disabled:opacity-50",
-			)}
-			disabled={disabled}
-		>
-			{children}
-		</button>
+		<NamedInTooltip label={label} side="left">
+			<button
+				onClick={onClick}
+				aria-label={label}
+				type="button"
+				className={cn(
+					"flex size-8 items-center justify-center transition-colors",
+					"first:rounded-t-md last:rounded-b-md",
+					"hover:bg-accent dark:hover:bg-accent/40",
+					"focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+					"disabled:pointer-events-none disabled:opacity-50",
+				)}
+				disabled={disabled}
+			>
+				{children}
+			</button>
+		</NamedInTooltip>
 	);
 }
 

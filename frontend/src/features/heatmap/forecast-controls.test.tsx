@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import {
 	createPlanViewStore,
 	PlanViewProvider,
@@ -41,4 +42,47 @@ it("pausing between hours snaps the map and the slider to the hour the label sho
 		"aria-valuenow",
 		"13",
 	);
+});
+
+function renderControls(playing: boolean) {
+	render(
+		<TooltipProvider delay={0}>
+			<PlanViewProvider store={createPlanViewStore({ hour: 0, playing })}>
+				<ForecastControls
+					departureUtc="2026-03-12T14:00:00Z"
+					originZone="America/Denver"
+					weather="ready"
+				/>
+			</PlanViewProvider>
+		</TooltipProvider>,
+	);
+}
+
+it.each([
+	[false, "Play the next 48 hours"],
+	[true, "Pause"],
+])("names playback in a tooltip (playing: %s)", async (playing, label) => {
+	renderControls(playing);
+
+	await userEvent.hover(screen.getByRole("button", { name: label }));
+
+	expect(await screen.findByText(label)).toBeVisible();
+});
+
+it("explains the Risk layer and Off in tooltips instead of native titles", async () => {
+	renderControls(false);
+	const layers = screen.getByRole("group", { name: "Heatmap layer" });
+	const risk = within(layers).getByRole("button", { name: "Risk" });
+	const off = within(layers).getByRole("button", { name: "Off" });
+	expect(risk).not.toHaveAttribute("title");
+	expect(off).not.toHaveAttribute("title");
+
+	await userEvent.hover(risk);
+	// The phone's native select spells the layers out as its options.
+	expect(
+		await screen.findByText("Risk for this load", { ignore: "option" }),
+	).toBeVisible();
+
+	await userEvent.hover(off);
+	expect(await screen.findByText("Hide the heatmap")).toBeVisible();
 });

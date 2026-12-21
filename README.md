@@ -71,6 +71,7 @@ Backend settings come from the environment, or from `backend/.env` for local dev
 | `PLAN_RATE_LIMIT_PER_MINUTE` | `10` | Plans per client IP per minute |
 | `PLAN_RATE_LIMIT_PER_DAY` | `100` | Plans per client IP per day |
 | `PLACE_RATE_LIMIT_PER_MINUTE` | `60` | Place searches per client IP per minute |
+| `PLAN_FORECAST_LOCATION_BUDGET` | `500` | Most distinct forecast locations one Plan asks Open-Meteo for (its free tier allows 600 a minute) |
 | `DJANGO_HSTS_SECONDS` | `0` with debug, else one year | HSTS max-age |
 | `LOG_LEVEL` | `INFO` | Root log level |
 | `PORT`, `WEB_CONCURRENCY` | `8000`, `2` | Port and uvicorn workers in the Docker image |
@@ -138,7 +139,7 @@ Miles are compared rounded to 0.1 mi and Average Risk to 0.01, so float noise ne
 - **Road miles.** Distances and Checkpoint spacing use HERE's road miles, not the polyline's straight-line length.
 - **Time zones.** The Departure Time is wall-clock time at the Origin and is stored in UTC. Each ETA is shown in its Checkpoint's own zone with the zone's abbreviation (e.g. MDT), using an offline zone lookup. A time the clocks skip in spring is rejected; a repeated autumn time means its first occurrence.
 - **Forecast horizon.** Departures can be at most an hour in the past and at most 14 days ahead. Open-Meteo forecasts reach 16 days; ETAs past that are Unknown.
-- **Forecast grid and cache.** Forecasts are fetched per fixed 0.25° grid cell (about 17 miles) and cached in Postgres per cell for an hour. Checkpoints in one cell share a forecast. The Corridor heatmap uses a coarser 0.5° grid within about 30 miles of the Routes. "Re-run with latest weather" always fetches anew ([ADR 0006](docs/adr/0006-snap-forecasts-to-a-fixed-grid.md)).
+- **Forecast grid and cache.** Forecasts are fetched per fixed 0.25° grid cell (about 17 miles) and cached in Postgres per cell for an hour. Checkpoints in one cell share a forecast. The Corridor heatmap uses a coarser 0.5° grid within about 30 miles of the Routes. One Plan asks for at most 500 distinct locations: Checkpoint cells always come first, and a Corridor that would go over is thinned to the finest coarser grid (1°, 1.5° or 2°) that fits, keeping the node nearest every point of the Routes; the Corridor payload's `step_deg` says which grid was used. If the Checkpoints alone go over, they are all still fetched, in batches one after another. "Re-run with latest weather" always fetches anew ([ADR 0006](docs/adr/0006-snap-forecasts-to-a-fixed-grid.md)).
 - **Plans are immutable.** A Plan is a snapshot of the forecasts at one moment, labelled "Forecast from <time>". Re-running creates a new Plan from the same Trip, even after its Departure Time has passed.
 
 ## API

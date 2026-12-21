@@ -1,7 +1,7 @@
 """Fixed global grids: forecast cells for Checkpoints (ADR 0006) and the Corridor's grid points."""
 
 import math
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -9,6 +9,7 @@ from domain.geo import EARTH_RADIUS_MI, LatLng, haversine_mi
 
 FORECAST_STEP_DEG = 0.25
 CORRIDOR_STEP_DEG = 0.5
+CORRIDOR_MAX_STEP_DEG = 2.0  # the coarsest a Corridor is thinned to (about 140 mi)
 CORRIDOR_RADIUS_MI = 30.0
 # Routes are probed this often for nearby grid points; a probe on the route stands for at most
 # 1 mi of road either side.
@@ -80,7 +81,9 @@ def corridor_cells(
     radius_mi: float = CORRIDOR_RADIUS_MI,
     step_deg: float = CORRIDOR_STEP_DEG,
 ) -> tuple[GridCell, ...]:
-    """Grid cells whose node lies within ``radius_mi`` of any of the polylines, sorted.
+    """Grid cells whose node lies within ``radius_mi`` of any of the polylines, plus the node
+    nearest each point along them (so a grid coarser than the band leaves no stretch without
+    one), sorted.
 
     Each polyline is probed every couple of miles rather than vertex by vertex, so the cost
     grows with route length, not with how finely the routing API drew the line.
@@ -88,7 +91,23 @@ def corridor_cells(
     cells: set[GridCell] = set()
     for polyline in polylines:
         for probe in _probes(polyline, _PROBE_SPACING_MI):
+            cells.add(snap(probe, step_deg))
             for cell in _nodes_near(probe, radius_mi, step_deg):
                 if cell not in cells and haversine_mi(probe, cell.centre) <= radius_mi:
                     cells.add(cell)
     return tuple(sorted(cells))
+
+
+def thinned_corridor_cells(
+    polylines: Iterable[Sequence[LatLng]], *, fits: Callable[[Sequence[GridCell]], bool]
+) -> tuple[GridCell, ...]:
+    """The Corridor on the finest grid, in multiples of 0.5° up to 2°, whose cells ``fits``
+    accepts; on the 2° grid if none is accepted. All cells share one ``step_deg``."""
+    lines = [tuple(polyline) for polyline in polylines]
+    steps = round(CORRIDOR_MAX_STEP_DEG / CORRIDOR_STEP_DEG)
+    cells: tuple[GridCell, ...] = ()
+    for multiple in range(1, steps + 1):
+        cells = corridor_cells(lines, step_deg=multiple * CORRIDOR_STEP_DEG)
+        if fits(cells):
+            break
+    return cells

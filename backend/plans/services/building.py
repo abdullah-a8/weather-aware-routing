@@ -4,7 +4,9 @@ Trip -> Origin time zone -> Departure Time in UTC -> Routes -> Checkpoint and Co
 -> one batched forecast request for all of them -> evaluation and Corridor frames -> a saved,
 immutable Plan. Checkpoint and Corridor forecasts share one window (Departure Time to the
 later of the last arrival and Forecast Hour 48) so they go out as one deduplicated batch; the
-forecast provider fetches its chunks concurrently.
+forecast provider fetches its chunks concurrently. The batch stays within a location budget
+below Open-Meteo's 600 a minute by thinning the Corridor; Checkpoints beyond it on their own
+are all fetched, in budget-sized batches one after another.
 """
 
 import asyncio
@@ -12,12 +14,21 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import batched
+
+from django.conf import settings
 
 from domain.corridor import FORECAST_HOURS
 from domain.evaluation import Evaluation, TripParameters, evaluate_routes, schedule_route
 from domain.forecast import HourlyForecast
 from domain.geo import LatLng
-from domain.grid import FORECAST_STEP_DEG, GridCell, corridor_cells, snap
+from domain.grid import (
+    CORRIDOR_STEP_DEG,
+    FORECAST_STEP_DEG,
+    GridCell,
+    snap,
+    thinned_corridor_cells,
+)
 from domain.ports import ForecastProvider, RouteProvider
 from domain.route import Route
 from plans.models import Plan
@@ -65,18 +76,37 @@ def _forecast_status(evaluation: Evaluation) -> ForecastStatus:
     return ForecastStatus.UNAVAILABLE if all(unknown) else ForecastStatus.PARTIAL
 
 
+async def _fetch_batches(
+    provider: ForecastProvider,
+    cells: Sequence[GridCell],
+    start: datetime,
+    end: datetime,
+    batch_size: int,
+) -> list[HourlyForecast | None]:
+    """One request if ``cells`` fit in a batch, else batch after batch, never at once."""
+    series: list[HourlyForecast | None] = []
+    for batch in batched(cells, batch_size, strict=False):
+        series.extend(
+            await provider.hourly_forecasts([c.centre for c in batch], start_utc=start, end_utc=end)
+        )
+    return series
+
+
 async def _fetch_forecasts(
-    provider: ForecastProvider, points: Sequence[LatLng], start: datetime, end: datetime
+    provider: ForecastProvider,
+    points: Sequence[LatLng],
+    start: datetime,
+    end: datetime,
+    budget: int,
 ) -> _Forecasts:
-    """Forecasts of every distinct 0.25° cell among ``points``; an outage leaves them Unknown.
+    """Forecasts of every distinct 0.25° cell among ``points``, fetched ``budget`` cells at a
+    time; an outage leaves them Unknown.
 
     Throttling (``ProviderRateLimitedError``) is not an outage: it propagates.
     """
     cells = sorted({snap(p, FORECAST_STEP_DEG) for p in points})
     try:
-        series = await provider.hourly_forecasts(
-            [c.centre for c in cells], start_utc=start, end_utc=end
-        )
+        series = await _fetch_batches(provider, cells, start, end, budget)
     except ProviderUnavailableError as error:
         logger.warning("forecasts unavailable, Checkpoints will be Unknown: %s", error)
         series = [None] * len(cells)
@@ -150,6 +180,7 @@ class _Build:
     scenario: ScenarioLabel | None
     now: datetime
     routes: tuple[Route, ...]
+    location_budget: int
 
     @property
     def parameters(self) -> TripParameters:
@@ -163,28 +194,41 @@ class _Build:
 
 @dataclass(frozen=True, slots=True)
 class _Needs:
-    """The Corridor cells, and every place and the window to fetch forecasts for."""
+    """The Corridor cells and their grid step, and every place and the window to fetch
+    forecasts for."""
 
     corridor: tuple[GridCell, ...]
+    corridor_step_deg: float
     points: tuple[LatLng, ...]
     end: datetime
 
 
+def _budgeted_corridor(build: _Build, checkpoints: Sequence[LatLng]) -> tuple[GridCell, ...]:
+    """The Corridor, thinned until its cells add no more forecast locations than the budget
+    leaves after the Checkpoint cells (which always come first)."""
+    taken = {snap(p, FORECAST_STEP_DEG) for p in checkpoints}
+    left = build.location_budget - len(taken)
+
+    def fits(cells: Sequence[GridCell]) -> bool:
+        return len({snap(c.centre, FORECAST_STEP_DEG) for c in cells} - taken) <= left
+
+    return thinned_corridor_cells((r.polyline for r in build.routes), fits=fits)
+
+
 def _forecast_needs(build: _Build) -> _Needs:
     scheduled = [schedule_route(route, build.parameters) for route in build.routes]
-    corridor = corridor_cells(r.polyline for r in build.routes)
+    checkpoints = [c.location for s in scheduled for c in s.checkpoints]
+    corridor = _budgeted_corridor(build, checkpoints)
     return _Needs(
         corridor=corridor,
-        points=(
-            *(c.location for s in scheduled for c in s.checkpoints),
-            *(cell.centre for cell in corridor),
-        ),
+        corridor_step_deg=corridor[0].step_deg if corridor else CORRIDOR_STEP_DEG,
+        points=(*checkpoints, *(cell.centre for cell in corridor)),
         end=max([build.departure + _CORRIDOR_SPAN, *(s.arrival_utc for s in scheduled)]),
     )
 
 
 def _snapshots(
-    build: _Build, plan_id: str, corridor: Sequence[GridCell], forecasts: _Forecasts
+    build: _Build, plan_id: str, needs: _Needs, forecasts: _Forecasts
 ) -> tuple[str, str]:
     """The Plan and Corridor payloads as JSON, evaluated against ``forecasts``."""
     evaluation = evaluate_routes(build.routes, build.parameters, forecasts.at)
@@ -200,7 +244,8 @@ def _snapshots(
     )
     corridor_payload = corridor_out(
         plan_id,
-        [(cell, forecasts.at(cell.centre)) for cell in corridor],
+        [(cell, forecasts.at(cell.centre)) for cell in needs.corridor],
+        step_deg=needs.corridor_step_deg,
         departure_utc=build.departure,
         load_weight_lb=build.trip.load_weight_lb,
     )
@@ -232,13 +277,16 @@ async def create_plan(
     validate_trip(trip, origin_time_zone=zone, now=now if new_trip else None)
     departure = departure_utc(trip.departure_time, zone)
     routes = await _routes(trip, providers.routes, departure)
-    build = _Build(trip, departure, zone, scenario, now, routes)
+    location_budget: int = settings.PLAN_FORECAST_LOCATION_BUDGET
+    build = _Build(trip, departure, zone, scenario, now, routes, location_budget)
     needs = await asyncio.to_thread(_forecast_needs, build)
-    forecasts = await _fetch_forecasts(providers.forecasts, needs.points, departure, needs.end)
+    forecasts = await _fetch_forecasts(
+        providers.forecasts, needs.points, departure, needs.end, location_budget
+    )
 
     row = _plan_row(trip, departure, zone, scenario, now)
     row.plan_json, row.corridor_json = await asyncio.to_thread(
-        _snapshots, build, row.id, needs.corridor, forecasts
+        _snapshots, build, row.id, needs, forecasts
     )
     await row.asave(force_insert=True)
     return row

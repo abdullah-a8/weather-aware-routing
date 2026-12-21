@@ -6,7 +6,15 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from domain.geo import LatLng, haversine_mi
-from domain.grid import CORRIDOR_STEP_DEG, FORECAST_STEP_DEG, GridCell, corridor_cells, snap
+from domain.grid import (
+    CORRIDOR_MAX_STEP_DEG,
+    CORRIDOR_STEP_DEG,
+    FORECAST_STEP_DEG,
+    GridCell,
+    corridor_cells,
+    snap,
+    thinned_corridor_cells,
+)
 
 
 @pytest.mark.parametrize(
@@ -108,6 +116,28 @@ def test_three_long_routes_with_dense_polylines_grid_quickly() -> None:
 
     assert len(cells) > 100
     assert elapsed < 1.0
+
+
+def test_a_coarse_corridor_still_has_a_node_beside_every_stretch_of_route() -> None:
+    # Along 40.5°N the 1° nodes at 40°N and 41°N are ~35 mi away, beyond the 30 mi band.
+    route = (LatLng(40.5, -100.2), LatLng(40.5, -95.2))
+
+    cells = corridor_cells([route], step_deg=1.0)
+
+    assert {c.centre for c in cells} >= {LatLng(41.0, -100.0), LatLng(41.0, -95.0)}
+    assert all(c.step_deg == 1.0 for c in cells)
+
+
+def test_the_corridor_thins_to_the_finest_half_degree_multiple_that_fits() -> None:
+    route = (LatLng(40.0, -100.0), LatLng(40.0, -90.0))
+    half = corridor_cells([route])
+    whole = corridor_cells([route], step_deg=1.0)
+
+    assert thinned_corridor_cells([route], fits=lambda cells: True) == half
+    assert thinned_corridor_cells([route], fits=lambda cells: len(cells) < len(half)) == whole
+    coarsest = thinned_corridor_cells([route], fits=lambda cells: False)
+    assert coarsest
+    assert {c.step_deg for c in coarsest} == {CORRIDOR_MAX_STEP_DEG}
 
 
 def test_cells_come_back_in_a_stable_order() -> None:

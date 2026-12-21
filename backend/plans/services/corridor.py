@@ -5,7 +5,7 @@ from datetime import datetime
 
 from domain.corridor import FORECAST_HOURS, CorridorFrame, corridor_frames
 from domain.forecast import HourlyForecast
-from domain.grid import CORRIDOR_STEP_DEG, GridCell
+from domain.grid import GridCell
 from plans.schemas.corridor import CorridorCellOut, CorridorOut
 from plans.services.rounding import rain_value, snow_value, wind_value
 
@@ -46,13 +46,14 @@ def corridor_out(
     plan_id: str,
     cells: Sequence[tuple[GridCell, HourlyForecast | None]],
     *,
+    step_deg: float,
     departure_utc: datetime,
     load_weight_lb: int,
 ) -> CorridorOut:
     return CorridorOut(
         plan_id=plan_id,
         departure_utc=departure_utc,
-        step_deg=CORRIDOR_STEP_DEG,
+        step_deg=step_deg,
         forecast_hours=list(FORECAST_HOURS),
         cells=[_cell(c, f, departure_utc, load_weight_lb) for c, f in cells],
     )

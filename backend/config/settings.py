@@ -127,6 +127,8 @@ PLACE_RATE_LIMIT_PER_MINUTE: int = env.int("PLACE_RATE_LIMIT_PER_MINUTE", defaul
 # Providers
 # The app starts and tests run without a key; live routing and place search then answer 503.
 HERE_API_KEY: str = env.str("HERE_API_KEY", default="")
+# Most distinct forecast locations one Plan asks Open-Meteo for, safely under its 600 a minute.
+PLAN_FORECAST_LOCATION_BUDGET: int = env.int("PLAN_FORECAST_LOCATION_BUDGET", default=500)
 
 
 # Logging: one plain console stream (Railway collects stdout).

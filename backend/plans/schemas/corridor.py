@@ -27,6 +27,9 @@ class CorridorCellOut(Schema):
 class CorridorOut(Schema):
     plan_id: str
     departure_utc: datetime
-    step_deg: float = Field(description="Grid spacing of the points, in degrees.")
+    step_deg: float = Field(
+        description="Grid spacing of the points, in degrees: 0.5, or a coarser multiple of 0.5"
+        " when a long Plan's Corridor was thinned to stay within its forecast location budget."
+    )
     forecast_hours: list[int] = Field(description="Hours after the Departure Time: 0...48.")
     cells: list[CorridorCellOut]

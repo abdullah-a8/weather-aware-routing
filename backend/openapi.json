@@ -287,7 +287,7 @@
             "type": "string"
           },
           "step_deg": {
-            "description": "Grid spacing of the points, in degrees.",
+            "description": "Grid spacing of the points, in degrees: 0.5, or a coarser multiple of 0.5 when a long Plan's Corridor was thinned to stay within its forecast location budget.",
             "title": "Step Deg",
             "type": "number"
           }

@@ -167,6 +167,25 @@ describe("Plan view", () => {
 		expect(popup).toHaveTextContent("Gust75 mph");
 	});
 
+	it("unpins a Checkpoint when its row is activated again or Escape is pressed", async () => {
+		const { user } = renderPlan(`/plan/${WYOMING.id}`);
+		const row = await screen.findByRole("button", {
+			name: /^Mile 25, Moderate,/,
+		});
+
+		await user.click(row);
+		expect(row).toHaveAttribute("aria-pressed", "true");
+		await user.click(row);
+		expect(row).toHaveAttribute("aria-pressed", "false");
+		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
+
+		await user.click(row);
+		expect(screen.getByTestId("map-popup")).toBeInTheDocument();
+		await user.keyboard("{Escape}");
+		expect(row).toHaveAttribute("aria-pressed", "false");
+		expect(screen.queryByTestId("map-popup")).not.toBeInTheDocument();
+	});
+
 	it("opens on the Route named in the link", async () => {
 		renderPlan(`/plan/${WYOMING.id}?route=route-3`);
 

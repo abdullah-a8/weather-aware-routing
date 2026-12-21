@@ -64,6 +64,11 @@ export function createPlanViewStore(
 	};
 }
 
+/** Pins a Checkpoint, or unpins it if it is the one already pinned. */
+export function togglePin(store: PlanViewStore, index: number): void {
+	store.set({ pinned: store.get().pinned === index ? null : index });
+}
+
 const StoreContext = createContext<PlanViewStore | null>(null);
 
 export function PlanViewProvider({

@@ -158,6 +158,48 @@ describe("RouteLayers", () => {
 		expect(store.get().pinned).toBeNull();
 	});
 
+	it("unpins a pinned Checkpoint clicked again", () => {
+		render(
+			withStore(
+				<RouteLayers plan={PLAN} selected={I70} onSelectRoute={() => {}} />,
+			),
+		);
+		act(() => map.fire("click", LAYERS.checkpoints, { features: [{ id: 3 }] }));
+		expect(store.get().pinned).toBe(3);
+		act(() => map.fire("click", LAYERS.checkpoints, { features: [{ id: 3 }] }));
+		expect(store.get().pinned).toBeNull();
+	});
+
+	it("keeps the pinned Checkpoint through a theme switch, and drops it for another Route", () => {
+		const layers = (selected: typeof I70) =>
+			withStore(
+				<RouteLayers
+					plan={PLAN}
+					selected={selected}
+					onSelectRoute={() => {}}
+				/>,
+			);
+		const view = render(layers(I70));
+		act(() => store.set({ pinned: 3 }));
+
+		// A theme switch reloads the style: the map is briefly not loaded.
+		context.value = { ...context.value, isLoaded: false };
+		view.rerender(layers(I70));
+		context.value = {
+			...context.value,
+			isLoaded: true,
+			resolvedTheme: "light",
+		};
+		view.rerender(layers(I70));
+		expect(store.get().pinned).toBe(3);
+		expect(map.featureState.get(`${SOURCES.checkpoints}:3`)).toMatchObject({
+			pinned: true,
+		});
+
+		view.rerender(layers(I80));
+		expect(store.get().pinned).toBeNull();
+	});
+
 	it("selects an unselected Route clicked on the map", () => {
 		const onSelectRoute = vi.fn();
 		render(

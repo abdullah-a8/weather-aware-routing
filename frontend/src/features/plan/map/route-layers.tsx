@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Plan, Route } from "@/api/types";
 import { useMap } from "@/components/ui/map";
 import { riskColorExpression, type Theme } from "@/lib/risk";
-import { usePlanViewStore } from "../plan-view-store";
+import { togglePin, usePlanViewStore } from "../plan-view-store";
 import { checkpointLocator, riskStretchFeatures } from "../route-geometry";
 import {
 	firstLabelLayer,
@@ -58,12 +58,16 @@ export function RouteLayers({
 		};
 	}, [map, isLoaded, resolvedTheme, store]);
 
-	// A new selection swaps the data in place.
+	// A new selection swaps the data in place and drops the old Route's
+	// Checkpoint; a style reload (theme) keeps it.
+	const shown = useRef(data);
 	useEffect(() => {
 		if (!map || !isLoaded) return;
 		source(map, SOURCES.routes)?.setData(data.routes);
 		source(map, SOURCES.selected)?.setData(data.stretches);
 		source(map, SOURCES.checkpoints)?.setData(data.checkpoints);
+		if (shown.current === data) return;
+		shown.current = data;
 		store.set({ hovered: null, hoverFrom: null, pinned: null });
 	}, [map, isLoaded, data, store]);
 
@@ -322,7 +326,7 @@ function attachEvents(
 	};
 	const onCheckpointClick = (e: MapLayerMouseEvent) => {
 		const id = e.features?.[0]?.id;
-		if (typeof id === "number") store.set({ pinned: id });
+		if (typeof id === "number") togglePin(store, id);
 	};
 	const onMapClick = (e: MapLayerMouseEvent) => {
 		const hit = map.queryRenderedFeatures(e.point, {

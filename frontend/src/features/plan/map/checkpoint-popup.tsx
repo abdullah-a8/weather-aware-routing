@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { Route } from "@/api/types";
 import { MapPopup } from "@/components/ui/map";
 import { CheckpointHeading, CheckpointWeather } from "../checkpoint-facts";
@@ -5,7 +6,8 @@ import { usePlanView, usePlanViewStore } from "../plan-view-store";
 
 /**
  * The facts of one Checkpoint over the map: the pinned one (clicked here or
- * in the timeline), else the one under the pointer on the map.
+ * in the timeline), else the one under the pointer on the map. Escape, or
+ * activating the pinned Checkpoint again, unpins it.
  */
 export function CheckpointPopup({ route }: { route: Route }) {
 	const store = usePlanViewStore();
@@ -13,6 +15,15 @@ export function CheckpointPopup({ route }: { route: Route }) {
 	const mapHovered = usePlanView((s) =>
 		s.hoverFrom === "map" ? s.hovered : null,
 	);
+	useEffect(() => {
+		if (pinned === null) return;
+		const unpinOnEscape = (event: KeyboardEvent) => {
+			if (event.key === "Escape") store.set({ pinned: null });
+		};
+		document.addEventListener("keydown", unpinOnEscape);
+		return () => document.removeEventListener("keydown", unpinOnEscape);
+	}, [pinned, store]);
+
 	const index = pinned ?? mapHovered;
 	const checkpoint = index === null ? undefined : route.checkpoints[index];
 	if (!checkpoint) return null;

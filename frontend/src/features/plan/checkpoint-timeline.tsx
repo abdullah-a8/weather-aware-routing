@@ -6,7 +6,7 @@ import { riskCssVar, riskLabel } from "@/lib/risk";
 import { formatZonedTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { CheckpointHeading, CheckpointWeather } from "./checkpoint-facts";
-import { usePlanView, usePlanViewStore } from "./plan-view-store";
+import { togglePin, usePlanView, usePlanViewStore } from "./plan-view-store";
 import { RiskDot } from "./risk-chip";
 import {
 	buildTimeline,
@@ -108,7 +108,7 @@ const CheckpointRow = memo(function CheckpointRow({
 					onPointerLeave={leave}
 					onFocus={() => store.set({ hovered: index, hoverFrom: "list" })}
 					onBlur={leave}
-					onClick={() => store.set({ pinned: index })}
+					onClick={() => togglePin(store, index)}
 					className="text-left outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
 				>
 					<CheckpointHeading checkpoint={checkpoint} compact />

@@ -18,7 +18,7 @@ Domain words in this README (Checkpoint, Coverage, Risk Miles...) are defined in
 The `wyoming-high-wind` Scenario: Denver to Salt Lake City with 45,000 lb during a March wind storm.
 
 ![Plan view, dark theme: I-80 W selected, its Checkpoints coloured by Risk Level, with the Risk heatmap six hours after departure](docs/screenshots/plan-dark-risk.webp)
-*I-80 W selected: High, Severe and No Travel Checkpoints across southern Wyoming under the Risk heatmap at +6 h. The Recommendation, I-70 W, explains itself on the left.*
+*I-80 W selected: Severe and No Travel Checkpoints across southern Wyoming under the Risk heatmap at +6 h; none is High, because with 45,000 lb the Load Rules raise High wind to Severe. The Recommendation, I-70 W, explains itself on the left.*
 
 ![Plan view, light theme: the recommended I-70 W with the Wind heatmap six hours after departure](docs/screenshots/plan-light-wind.webp)
 *The recommended I-70 W in the light theme, with the Wind heatmap at +6 h and the Checkpoint timeline below its Route Summary.*
@@ -209,7 +209,7 @@ cd backend && set -a && . ./.env && set +a && uv run python -m providers.scenari
 | API contract | `uv run python manage.py export_openapi_schema --api config.api.api --indent 2 --sorted --output openapi.json` | `pnpm gen:api` |
 
 - **Domain unit tests** pin every threshold edge, the Load Rules, Hours of Service (including the 20-hour worked example), sampling and the Recommendation with literal expected values from the spec.
-- **Property tests** (Hypothesis) check invariants: Coverages sum to the Route's length, more load or worse weather never lowers a level, and the Recommendation does not depend on the order the Routes are listed in.
+- **Property tests** (Hypothesis) check invariants: Coverages sum to the Route's length, more load or worse weather never lowers a level, and the Recommendation does not depend on the order the Routes are listed in, except complete ties, which keep the given order.
 - **Provider tests** run against recorded real HERE and Open-Meteo responses with respx. **Plan and API tests** run against Postgres.
 - **Frontend tests** (Vitest + Testing Library) render the Plan view from the Scenario Plans recorded from the API, and drive the map layers against a recording fake map.
 - **End-to-end tests** (Playwright, Chromium, desktop and a Pixel 7 viewport) start Django on port 8100, on its own `weather_routing_e2e` database (created if missing, so test Plans and rate-limit counts never land in the development database), and the production build on 3100, then exercise the planner, form validation, Sample Trips, a Scenario replay, Route selection and its link, the Checkpoint timeline, the heatmap layer, slider and playback, reload, Not Found and the theme. Every Plan is a Scenario replay. Every external host is blocked: a request to anything other than the local servers fails the test, except the OpenFreeMap basemap, which is allowed to fail (the map then falls back to a plain local style). One test asserts that the Routes and the heatmap are really drawn, before and after a theme switch. Locally, running servers on those ports are reused. Before the first run: `pnpm exec playwright install chromium`.

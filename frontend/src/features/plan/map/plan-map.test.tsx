@@ -497,7 +497,13 @@ describe("RouteLabels", () => {
 			new DOMRect(440, 389, 120, 22),
 		);
 		render(
-			<RouteLabels plan={PLAN} selectedId={I70.id} onSelectRoute={() => {}} />,
+			withStore(
+				<RouteLabels
+					plan={PLAN}
+					selectedId={I70.id}
+					onSelectRoute={() => {}}
+				/>,
+			),
 		);
 		expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(2);
 

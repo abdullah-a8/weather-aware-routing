@@ -155,6 +155,23 @@ describe("Route detail", () => {
 		expect(label("via US-40 W")).toHaveTextContent("US-40 W · 10 h 11 min");
 	});
 
+	it("fades the selected Route's own label while one of its cards is pinned, so it never covers the card", async () => {
+		const { user } = await openWyoming();
+		await user.click(cardButton(/via I-70 W/));
+		const label = (name: string) =>
+			screen.getByRole("button", { name: `${name}: select this Route` });
+		const row = screen.getByRole("button", { name: /^Mile 25, Moderate,/ });
+
+		await user.click(row);
+		expect(label("via I-70 W, recommended")).toHaveAttribute("inert");
+		expect(label("via I-70 W, recommended")).toHaveClass("opacity-0");
+		expect(label("via I-80 W")).not.toHaveAttribute("inert");
+
+		await user.click(row);
+		expect(label("via I-70 W, recommended")).not.toHaveAttribute("inert");
+		expect(label("via I-70 W, recommended")).not.toHaveClass("opacity-0");
+	});
+
 	it("opens at the top of the column", async () => {
 		const { user } = await openWyoming();
 		const column = screen

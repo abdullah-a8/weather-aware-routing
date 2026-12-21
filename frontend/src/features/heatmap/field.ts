@@ -222,8 +222,9 @@ const COLUMNS = {
 } as const satisfies Record<HeatmapLayer, keyof CorridorCell>;
 
 /**
- * Each cell's value of a layer at a Forecast Hour, blending the two whole
- * hours around a moment between them. Unknown (either hour missing) is NaN.
+ * Each cell's value of a layer at a Forecast Hour. A whole hour reads that
+ * hour alone; a moment between two hours blends them, or takes the one that
+ * has a value if the other is missing. Unknown (no value to use) is NaN.
  */
 export function cellValuesAt(
 	cells: readonly CorridorCell[],
@@ -235,16 +236,14 @@ export function cellValuesAt(
 	const lastHour = (cells[0]?.[column].length ?? 1) - 1;
 	const clamped = clamp(hour, 0, lastHour);
 	const h0 = Math.floor(clamped);
-	const h1 = Math.min(h0 + 1, lastHour);
 	const t = clamped - h0;
+	const h1 = t === 0 ? h0 : Math.min(h0 + 1, lastHour);
 	for (let i = 0; i < cells.length; i += 1) {
 		const series = cells[i][column];
-		const a = series[h0];
-		const b = series[h1];
-		out[i] =
-			a === null || b === null || a === undefined || b === undefined
-				? Number.NaN
-				: a + (b - a) * t;
+		const a = series[h0] ?? null;
+		const b = series[h1] ?? null;
+		if (a === null) out[i] = b ?? Number.NaN;
+		else out[i] = b === null ? a : a + (b - a) * t;
 	}
 	return out;
 }

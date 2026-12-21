@@ -53,8 +53,25 @@ describe("cellValuesAt", () => {
 		expect([...cellValuesAt(cells, "wind", 1.25)]).toEqual([35]);
 	});
 
-	it("treats a value missing at either hour as Unknown (NaN)", () => {
-		const cells = [cell(40, -105, [10, null, 50])];
+	it("reads a whole Forecast Hour alone, whatever the next hour holds", () => {
+		const cells = [cell(40, -105, [40, null])];
+		expect([...cellValuesAt(cells, "wind", 0)]).toEqual([40]);
+		expect([...cellValuesAt(cells, "risk", 0)]).toEqual([0]);
+		expect([...cellValuesAt(cells, "rain", 0)]).toEqual([0]);
+		expect([...cellValuesAt(cells, "snow", 0)]).toEqual([0]);
+	});
+
+	it("uses the hour that has a value when the other one is missing", () => {
+		expect([
+			...cellValuesAt([cell(40, -105, [10, null])], "wind", 0.5),
+		]).toEqual([10]);
+		expect([
+			...cellValuesAt([cell(40, -105, [null, 30])], "wind", 0.5),
+		]).toEqual([30]);
+	});
+
+	it("is Unknown (NaN) only when both hours are missing", () => {
+		const cells = [cell(40, -105, [null, null])];
 		expect(Number.isNaN(cellValuesAt(cells, "wind", 0.5)[0])).toBe(true);
 	});
 });

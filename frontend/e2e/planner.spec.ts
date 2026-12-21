@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { createScenarioPlan, expect, test } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
@@ -76,6 +77,40 @@ test("an earlier Plan's Trip departs tomorrow at 8:00 AM, changed from the keybo
 	await expect(departs).toBeFocused();
 	await expect(days).toBeHidden();
 });
+
+test("the map is drawn under every part of the screen the trip card leaves", async ({
+	page,
+}) => {
+	// Paint the map's own box magenta: any magenta on screen is a gap in the
+	// map canvas. Headless Chrome at 1x (software GL) culled the canvas under
+	// the card's sticky footer mirrored top to bottom, a blank band below it.
+	await page.addStyleTag({
+		content: ".maplibregl-map { background: #f0f !important; }",
+	});
+	await expect(page.locator(".maplibregl-map")).toHaveAttribute("data-basemap");
+
+	await expect.poll(() => magentaPixels(page)).toBe(0);
+});
+
+/** How many pixels of a screenshot are pure magenta. */
+async function magentaPixels(page: Page): Promise<number> {
+	const png = (await page.screenshot()).toString("base64");
+	return page.evaluate(async (png) => {
+		const image = new Image();
+		image.src = `data:image/png;base64,${png}`;
+		await image.decode();
+		const canvas = new OffscreenCanvas(image.width, image.height);
+		const context = canvas.getContext("2d");
+		if (!context) throw new Error("No 2D context");
+		context.drawImage(image, 0, 0);
+		const { data } = context.getImageData(0, 0, image.width, image.height);
+		let count = 0;
+		for (let i = 0; i < data.length; i += 4) {
+			if (data[i] > 240 && data[i + 1] < 16 && data[i + 2] > 240) count++;
+		}
+		return count;
+	}, png);
+}
 
 test.describe("on a light system", () => {
 	test.use({ colorScheme: "light" });

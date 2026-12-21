@@ -146,10 +146,15 @@ export function MapLayout({
 							initialFocus={false}
 							data-floating-panel
 							data-sheet={sheetState}
-							// From tablets up the column never moves.
+							// From tablets up the column never moves. It clips to its own
+							// corners there: Chrome (software GL, 1x screens) otherwise
+							// takes the trip card's opaque sticky footer for a rectangle
+							// covering the map canvas and culls the canvas under its
+							// mirror image, leaving a blank band below the card. A phone's
+							// forecast bar rides outside the sheet, so phones don't clip.
 							data-base-ui-swipe-ignore={phone ? undefined : ""}
 							onFocus={raiseForFocus}
-							className="pointer-events-auto absolute inset-x-0 bottom-0 flex h-[90%] flex-col rounded-t-2xl bg-background shadow-(--shadow-float) outline-none [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] transition-transform duration-200 ease-out data-swiping:duration-0 md:inset-x-auto md:top-(--panel-inset) md:bottom-auto md:left-(--panel-inset) md:h-auto md:max-h-[calc(100%-2*var(--panel-inset))] md:w-(--panel-width) md:rounded-2xl md:[transform:none] md:transition-none md:max-lg:group-has-[[data-forecast-bar]]/main:max-h-[calc(100%-3*var(--panel-inset)-var(--forecast-bar-height))]"
+							className="pointer-events-auto absolute inset-x-0 bottom-0 flex h-[90%] flex-col rounded-t-2xl bg-background shadow-(--shadow-float) outline-none [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] transition-transform duration-200 ease-out data-swiping:duration-0 md:inset-x-auto md:top-(--panel-inset) md:bottom-auto md:left-(--panel-inset) md:h-auto md:max-h-[calc(100%-2*var(--panel-inset))] md:w-(--panel-width) md:overflow-clip md:rounded-2xl md:[transform:none] md:transition-none md:max-lg:group-has-[[data-forecast-bar]]/main:max-h-[calc(100%-3*var(--panel-inset)-var(--forecast-bar-height))]"
 						>
 							{phone && <SheetHandle snap={snap} onSnap={setSnap} />}
 							<Drawer.Content

@@ -93,7 +93,7 @@ export function DeparturePicker({
 				initialFocus={() =>
 					daysRef.current?.querySelector<HTMLElement>("[tabindex='0']") ?? true
 				}
-				className="flex w-auto flex-col gap-2 p-2"
+				className="flex w-auto flex-col gap-2 overflow-hidden p-2"
 			>
 				<div className="flex flex-col gap-0.5 px-2.5 pt-2">
 					<PopoverTitle>Departure time</PopoverTitle>
@@ -135,7 +135,9 @@ function DepartureLists({
 	const date = shownDay(value, days);
 	const times = departureTimes(date, now, value);
 	return (
-		<div className="grid grid-cols-[8rem_6.5rem] gap-1">
+		// Shrinks with the room the popup has (a phone's, above the sheet), so
+		// only the lists scroll, never the popup around them.
+		<div className="grid min-h-0 flex-1 grid-cols-[8rem_6.5rem] grid-rows-[minmax(0,1fr)] gap-1">
 			<OptionList
 				ref={daysRef}
 				label="Day"
@@ -146,14 +148,14 @@ function DepartureLists({
 				}))}
 				selected={value.slice(0, 10)}
 				onPick={onPickDay}
-				className="h-64"
+				className="h-full max-h-64"
 			/>
 			<OptionList
 				label="Time"
 				options={times}
 				selected={value}
 				onPick={onPickTime}
-				className="h-64"
+				className="h-full max-h-64"
 			/>
 		</div>
 	);

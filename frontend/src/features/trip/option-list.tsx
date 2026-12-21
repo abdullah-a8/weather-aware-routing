@@ -130,13 +130,21 @@ function optionElement(list: HTMLElement | null, value: string) {
 
 /**
  * Scrolls `list` (only it, never the page or the panel behind) to show
- * `option`: in its middle, or just into view.
+ * `option`: in its middle, on whole rows so two lists side by side stay level
+ * row for row, or just into view.
  */
 function reveal(list: HTMLElement, option: HTMLElement, centre: boolean) {
 	const top = option.offsetTop;
 	const bottom = top + option.offsetHeight;
 	if (centre) {
-		list.scrollTop = top - (list.clientHeight - option.offsetHeight) / 2;
+		const first = list.firstElementChild as HTMLElement;
+		const pitch =
+			(first.nextElementSibling as HTMLElement | null)?.offsetTop ??
+			first.offsetTop;
+		const rowPitch = pitch - first.offsetTop;
+		if (!rowPitch) return;
+		const rowsAbove = Math.floor((list.clientHeight / rowPitch - 1) / 2);
+		list.scrollTop = top - first.offsetTop - rowsAbove * rowPitch;
 	} else if (top < list.scrollTop) {
 		list.scrollTop = top;
 	} else if (bottom > list.scrollTop + list.clientHeight) {

@@ -41,6 +41,31 @@ test("on a phone: replay a Scenario, pick a Route, lower the sheet and change th
 test.describe("on a 390 × 844 phone", () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
+	test("the Departure Time popover fits above the sheet, only its lists scrolling", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		await page.getByRole("combobox", { name: "Departure Time" }).click();
+
+		const popup = page.locator("[data-slot=popover-content]");
+		await expect(page.getByRole("listbox", { name: "Time" })).toBeVisible();
+		const box = await popup.boundingBox();
+		expect(box?.x).toBeGreaterThanOrEqual(0);
+		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+		expect(box?.y).toBeGreaterThanOrEqual(0);
+		expect(
+			await popup.evaluate((node) => node.scrollHeight <= node.clientHeight),
+		).toBe(true);
+
+		await page
+			.getByRole("listbox", { name: "Time" })
+			.getByRole("option", { name: "9:00 AM" })
+			.click();
+		await expect(
+			page.getByRole("combobox", { name: "Departure Time" }),
+		).toHaveText("Tomorrow, 9:00 AM");
+	});
+
 	test("a Checkpoint pinned from the raised sheet shows its whole popup clear of the forecast controls", async ({
 		page,
 		request,

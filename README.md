@@ -32,6 +32,25 @@ cd frontend && pnpm install && pnpm dev
 | Tests | `uv run pytest --cov` | `pnpm test`, `pnpm test:e2e` |
 | API contract | `uv run python manage.py export_openapi_schema --api config.api.api --indent 2 --sorted --output openapi.json` | `pnpm gen:api` |
 
+## API
+
+JSON under `/api` (Django Ninja, async). The contract is [`backend/openapi.json`](backend/openapi.json); interactive docs at `/api/docs`.
+
+| Endpoint | Success | Errors |
+|---|---|---|
+| `GET /health` | 200 | 503 |
+| `GET /places/suggest?q=` | 200 `{suggestions}` (empty under 3 chars) | 422, 429, 503 `place_search_unavailable` |
+| `POST /plans` | 201 Plan | 400, 422 `validation_error` / `no_route_found`, 429, 503 `routing_unavailable` / `forecast_busy` |
+| `GET /plans/{id}` | 200 Plan (cached for good: Plans never change) | 404 |
+| `GET /plans/{id}/corridor` | 200 Corridor, one column per variable for Forecast Hours 0–48 | 404 |
+| `POST /plans/{id}/rerun` | 201 new Plan, same Trip, fresh forecasts | 404, 409 `scenario_plan_rerun`, plus the `POST /plans` errors |
+| `GET /scenarios` | 200 list | |
+| `POST /scenarios/{slug}/plans` | 201 Plan replayed offline from the recording | 404, 422, 429 |
+
+Every error has the same body, `{"code", "message", "field"}`. `field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. A 429 carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop), counted in Postgres: Plans 10 a minute and 100 a day, place search 60 a minute.
+
+If the forecast service is down, the Plan is still built: affected Checkpoints are Unknown and `forecast_status` is `partial` or `unavailable`. Forecasts are cached in Postgres per 0.25° cell for an hour (ADR 0006). Place suggestions are cached for a day in Django's per-process memory cache.
+
 ## Design records
 
 - [GLOSSARY.md](GLOSSARY.md): the domain language (Checkpoint, Coverage, Risk Miles, Recommendation...)

@@ -117,7 +117,7 @@ describe("TripForm", () => {
 
 		await user.click(sampleTrip(/Denver/));
 		fireEvent.change(screen.getByLabelText("Departure Time"), {
-			target: { value: "2026-12-21T11:00" },
+			target: { value: "2026-12-20T09:00" },
 		});
 		await user.click(submit());
 

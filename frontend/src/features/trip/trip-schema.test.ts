@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
 	createTripSchema,
 	defaultTripValues,
@@ -132,25 +132,64 @@ describe("Trip validation", () => {
 			});
 		});
 
-		it("may be up to an hour in the past", () => {
-			expect(errors(trip({ departure_time: "2026-12-21T11:31" }))).toEqual({});
+		it("may be an hour in the past", () => {
+			expect(errors(trip({ departure_time: "2026-12-21T11:30" }))).toEqual({});
 		});
 
-		it("may not be more than an hour in the past", () => {
-			expect(errors(trip({ departure_time: "2026-12-21T11:29" }))).toEqual({
-				departure_time: "Departure Time can't be more than an hour ago.",
-			});
-		});
-
-		it("may be up to 14 days ahead", () => {
+		it("may be 14 days ahead", () => {
 			expect(errors(trip({ departure_time: "2027-01-04T12:30" }))).toEqual({});
 		});
+	});
+});
 
-		it("may not be more than 14 days ahead", () => {
-			expect(errors(trip({ departure_time: "2027-01-04T12:31" }))).toEqual({
-				departure_time: "Choose a Departure Time within the next 14 days.",
-			});
-		});
+/**
+ * The browser can't know the Origin's zone, so the form only refuses a
+ * Departure Time that is out of the window in every zone on Earth (UTC-12 to
+ * UTC+14); the API judges it in the Origin's zone and its 422 lands on the field.
+ */
+describe.each([
+	"America/New_York",
+	"Pacific/Honolulu",
+	"Asia/Karachi",
+])("Departure Time window with the browser in %s", (browserZone) => {
+	const zoneBefore = process.env.TZ;
+	beforeAll(() => {
+		process.env.TZ = browserZone;
+	});
+	afterAll(() => {
+		process.env.TZ = zoneBefore;
+	});
+
+	// 21 Dec 2026, 17:00 UTC: noon in New York, 10:00 in Denver.
+	const instant = () =>
+		createTripSchema(() => new Date(Date.UTC(2026, 11, 21, 17)));
+	const departureErrors = (departure_time: string) => {
+		const result = instant().safeParse(trip({ departure_time }));
+		return result.success ? [] : result.error.issues.map((i) => i.message);
+	};
+
+	it("accepts 10:00 for a Denver Origin, which is now there", () => {
+		expect(departureErrors("2026-12-21T10:00")).toEqual([]);
+	});
+
+	it("accepts the earliest time the API could accept: an hour ago at UTC-12", () => {
+		expect(departureErrors("2026-12-21T04:00")).toEqual([]);
+	});
+
+	it("refuses a time more than an hour ago in every zone", () => {
+		expect(departureErrors("2026-12-21T03:59")).toEqual([
+			"Departure Time can't be more than an hour ago.",
+		]);
+	});
+
+	it("accepts the latest time the API could accept: 14 days ahead at UTC+14", () => {
+		expect(departureErrors("2027-01-05T07:00")).toEqual([]);
+	});
+
+	it("refuses a time more than 14 days ahead in every zone", () => {
+		expect(departureErrors("2027-01-05T07:01")).toEqual([
+			"Choose a Departure Time within the next 14 days.",
+		]);
 	});
 });
 

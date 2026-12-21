@@ -1,15 +1,25 @@
 import { z } from "zod";
 import type { CreatePlanRequest, Place, SamplingIntervalMi } from "@/api/types";
 import { formatPounds } from "@/lib/format";
-import { nextFullHour, parseDepartureTime } from "./departure-time";
+import {
+	departureBounds,
+	nextFullHour,
+	parseDepartureTime,
+} from "./departure-time";
 
 export const DEFAULT_TARE_LB = 35_000;
 export const MAX_GROSS_LB = 80_000;
 export const SAMPLING_INTERVALS = [
 	10, 25, 50,
 ] as const satisfies readonly SamplingIntervalMi[];
-export const MAX_DEPARTURE_PAST_MS = 60 * 60_000;
-export const MAX_DEPARTURE_AHEAD_MS = 14 * 24 * 60 * 60_000;
+/** The API's window, judged in the Origin's zone. */
+const MAX_DEPARTURE_PAST_MS = 60 * 60_000;
+const MAX_DEPARTURE_AHEAD_MS = 14 * 24 * 60 * 60_000;
+
+/** The wall-clock Departure Times the form lets through at `now`. */
+export function departureWindow(now: Date) {
+	return departureBounds(now, MAX_DEPARTURE_PAST_MS, MAX_DEPARTURE_AHEAD_MS);
+}
 
 /** What the form holds. Field names match the API so its errors map 1:1. */
 export type TripFormValues = {
@@ -24,6 +34,10 @@ export type TripFormValues = {
 
 export type TripFieldName = keyof TripFormValues;
 
+/**
+ * Departs at the next full hour on the browser's clock: most drivers plan
+ * from the Origin's zone. If the Origin's clock is ahead, the API says so.
+ */
 export function defaultTripValues(now: Date): TripFormValues {
 	return {
 		origin: null,
@@ -74,12 +88,13 @@ export function createTripSchema(now: () => Date = () => new Date()) {
 			ctx.addIssue({ code: "custom", message });
 			return z.NEVER;
 		};
-		const departure = parseDepartureTime(value);
-		if (!departure) return fail("Choose a Departure Time.");
-		const offset = departure.getTime() - now().getTime();
-		if (offset < -MAX_DEPARTURE_PAST_MS)
+		if (!parseDepartureTime(value)) return fail("Choose a Departure Time.");
+		// Only what is out of the window in every zone; the API checks the
+		// Origin's zone and its 422 is shown on this field.
+		const { earliest, latest } = departureWindow(now());
+		if (value < earliest)
 			return fail("Departure Time can't be more than an hour ago.");
-		if (offset > MAX_DEPARTURE_AHEAD_MS)
+		if (value > latest)
 			return fail("Choose a Departure Time within the next 14 days.");
 		return value;
 	});

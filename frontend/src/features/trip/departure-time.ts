@@ -1,8 +1,8 @@
 /**
  * Departure Time travels as a naive "YYYY-MM-DDTHH:MM" wall-clock string in
  * the Origin's local time (the `datetime-local` format). The browser doesn't
- * know the Origin's zone, so the form checks bounds against the browser clock;
- * the API re-checks against the Origin's zone.
+ * know the Origin's zone, so the form only refuses a time outside the window in
+ * every zone (see `departureBounds`); the API judges it in the Origin's zone.
  */
 const PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
@@ -15,7 +15,7 @@ export function parseDepartureTime(value: string): Date | null {
 	return date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 }
 
-export function formatDepartureTime(date: Date): string {
+function formatDepartureTime(date: Date): string {
 	const pad = (n: number) => String(n).padStart(2, "0");
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -26,4 +26,31 @@ export function nextFullHour(now: Date): string {
 	next.setMinutes(0, 0, 0);
 	next.setHours(next.getHours() + 1);
 	return formatDepartureTime(next);
+}
+
+const HOUR_MS = 3_600_000;
+/** Offsets of the westernmost (UTC-12) and easternmost (UTC+14) zones. */
+const WESTMOST_OFFSET_MS = -12 * HOUR_MS;
+const EASTMOST_OFFSET_MS = 14 * HOUR_MS;
+
+/** The wall-clock reading of `instant` in UTC, to the minute. */
+function utcWallClock(instant: number): string {
+	return new Date(instant).toISOString().slice(0, 16);
+}
+
+/**
+ * The earliest and latest wall-clock Departure Times that some zone could
+ * still accept, given the API's window of `pastMs` before and `aheadMs` after
+ * `now`. Inclusive; they compare as strings, like the values themselves.
+ */
+export function departureBounds(
+	now: Date,
+	pastMs: number,
+	aheadMs: number,
+): { earliest: string; latest: string } {
+	const at = now.getTime();
+	return {
+		earliest: utcWallClock(at - pastMs + WESTMOST_OFFSET_MS),
+		latest: utcWallClock(at + aheadMs + EASTMOST_OFFSET_MS),
+	};
 }

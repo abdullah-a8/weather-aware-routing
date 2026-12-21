@@ -17,7 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AdvancedFields } from "./advanced-fields";
-import { formatDepartureTime } from "./departure-time";
 import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
 import { PlacePicker } from "./place-picker";
 import { SampleTripList } from "./sample-trip-list";
@@ -25,8 +24,7 @@ import type { SampleTrip } from "./sample-trips";
 import {
 	createTripSchema,
 	defaultTripValues,
-	MAX_DEPARTURE_AHEAD_MS,
-	MAX_DEPARTURE_PAST_MS,
+	departureWindow,
 	SAMPLING_INTERVALS,
 	type TripFieldName,
 	type TripFormValues,
@@ -284,7 +282,7 @@ function PlaceField({ control, name, label, glyph }: PlaceFieldProps) {
 }
 
 function DepartureField({ control }: { control: TripControl }) {
-	const now = Date.now();
+	const { earliest, latest } = departureWindow(new Date());
 	return (
 		<Controller
 			control={control}
@@ -296,8 +294,8 @@ function DepartureField({ control }: { control: TripControl }) {
 						id="departure_time"
 						type="datetime-local"
 						step={60}
-						min={formatDepartureTime(new Date(now - MAX_DEPARTURE_PAST_MS))}
-						max={formatDepartureTime(new Date(now + MAX_DEPARTURE_AHEAD_MS))}
+						min={earliest}
+						max={latest}
 						{...field}
 						aria-invalid={fieldState.invalid || undefined}
 						aria-describedby="departure_time-help departure_time-error"

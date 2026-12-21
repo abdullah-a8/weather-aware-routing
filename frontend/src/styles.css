@@ -174,7 +174,9 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* Zero, not a token 0.01ms: Base UI panels then skip animating outright
+       instead of seeing both a transition and an animation. */
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
   }
 }

@@ -39,6 +39,19 @@ const AT_PEEK = "Raise the panel halfway";
 const AT_HALF = "Raise the panel fully";
 const AT_FULL = "Lower the panel";
 
+/** Where the sheet's top is now, in px from the top of the screen. */
+async function sheetTop(page: Page): Promise<number> {
+	const box = await page.getByRole("region", { name: "Plan" }).boundingBox();
+	return Math.round(box?.y ?? Number.NaN);
+}
+
+/** Whether the sheet has stopped gliding: the same top over 100 ms. */
+async function sheetSettled(page: Page): Promise<boolean> {
+	const before = await sheetTop(page);
+	await page.waitForTimeout(100);
+	return before === (await sheetTop(page));
+}
+
 async function openScenarioPlan(
 	page: Page,
 	request: Parameters<typeof createScenarioPlan>[0],
@@ -163,6 +176,9 @@ test.describe("on a 390 × 844 phone", () => {
 		request,
 	}) => {
 		await openScenarioPlan(page, request);
+		// The handle is renamed as the sheet starts gliding: wait for it to
+		// rest before measuring it or starting the next gesture.
+		await expect.poll(() => sheetTop(page)).toBe(844 - 252);
 		const grip = await handle(page, AT_PEEK).boundingBox();
 		if (!grip) throw new Error("not laid out");
 		const x = grip.x + grip.width / 2;
@@ -171,18 +187,29 @@ test.describe("on a 390 × 844 phone", () => {
 		// A slow drag up from the peek to about half the screen.
 		await touchDrag(page, { x, y }, { x, y: 400 }, { steps: 12, stepMs: 30 });
 		await expect(handle(page, AT_HALF)).toBeVisible();
-		const sheet = await page
-			.getByRole("region", { name: "Plan" })
-			.boundingBox();
-		expect(Math.round(sheet?.y ?? 0)).toBe(844 - Math.round(844 * 0.6));
+		await expect.poll(() => sheetTop(page)).toBe(844 - Math.round(844 * 0.6));
 
-		// A quick flick up on a card goes on to full height.
+		// A quick flick up on a card goes on to full height, just below the
+		// forecast bar.
 		await touchDrag(page, { x, y: 480 }, { x, y: 180 }, { steps: 5 });
 		await expect(handle(page, AT_FULL)).toBeVisible();
+		await expect
+			.poll(async () => {
+				const bar = await page
+					.getByRole("group", { name: "Forecast controls" })
+					.boundingBox();
+				return (
+					(await sheetTop(page)) -
+					Math.round((bar?.y ?? 0) + (bar?.height ?? 0))
+				);
+			})
+			.toBeGreaterThanOrEqual(8);
+		await expect.poll(() => sheetSettled(page)).toBe(true);
 
 		// A quick flick down never dismisses it: it rests on a peek.
 		await touchDrag(page, { x, y: 200 }, { x, y: 830 }, { steps: 5 });
 		await expect(handle(page, AT_PEEK)).toBeVisible();
+		await expect.poll(() => sheetTop(page)).toBe(844 - 252);
 	});
 
 	test("with the sheet at half, the map still pans and its Route labels still open a Route", async ({

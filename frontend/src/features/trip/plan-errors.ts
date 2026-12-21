@@ -49,13 +49,30 @@ export function describePlanError(error: unknown): PlanErrorDescription {
 						message: error.message,
 					};
 		}
+		const outage = OUTAGE_HINTS.get(error.code);
+		if (error.status === 503 && outage !== undefined) {
+			return {
+				field: null,
+				title: GENERIC_TITLE,
+				message: outage ? `${error.message} ${outage}` : error.message,
+			};
+		}
 	}
 	return {
 		field: null,
-		title: "Couldn't create the Plan",
+		title: GENERIC_TITLE,
 		message: "Something went wrong while planning. Try again in a moment.",
 	};
 }
+
+const GENERIC_TITLE = "Couldn't create the Plan";
+
+/** 503 codes whose API message the driver can act on, with what to add to it. */
+const OUTAGE_HINTS: ReadonlyMap<string, string> = new Map([
+	["routing_unavailable", "The recorded Scenarios still work without it."],
+	["forecast_busy", ""],
+	["place_search_unavailable", ""],
+]);
 
 /** "origin.lat" → "origin"; unknown names → null. */
 function toFormField(field: string | null): TripFieldName | null {

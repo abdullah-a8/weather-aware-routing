@@ -85,8 +85,46 @@ describe("describePlanError", () => {
 		});
 	});
 
+	it("passes on the routing outage message and points to the Scenarios", () => {
+		expect(
+			describePlanError(
+				apiError({
+					status: 503,
+					code: "routing_unavailable",
+					message:
+						"The truck routing service is unavailable right now. Please try again shortly.",
+				}),
+			),
+		).toEqual({
+			field: null,
+			title: "Couldn't create the Plan",
+			message:
+				"The truck routing service is unavailable right now. Please try again shortly. The recorded Scenarios still work without it.",
+		});
+	});
+
+	it.each([
+		[
+			"forecast_busy",
+			"The weather service is busy. Please try again in a minute.",
+		],
+		[
+			"place_search_unavailable",
+			"Place search is unavailable right now. Please try again shortly.",
+		],
+	])("passes on the API's message for %s", (code, message) => {
+		expect(describePlanError(apiError({ status: 503, code, message }))).toEqual(
+			{ field: null, title: "Couldn't create the Plan", message },
+		);
+	});
+
 	it.each([
 		apiError({ status: 503, code: "http_503", message: "Service Unavailable" }),
+		apiError({
+			status: 500,
+			code: "internal_error",
+			message: "Something went wrong on our side.",
+		}),
 		new Error("boom"),
 	])("falls back to a generic message", (error) => {
 		expect(describePlanError(error)).toEqual({

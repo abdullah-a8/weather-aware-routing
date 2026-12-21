@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FRANCINE, renderPlan, WYOMING } from "@/test/render-plan";
 
@@ -130,6 +130,66 @@ describe("Rest Stop popups", () => {
 		expect(screen.getAllByTestId("map-popup")).toHaveLength(1);
 		expect(popup()).toHaveTextContent("30-minute break");
 		expect(row).toHaveAttribute("aria-pressed", "false");
+	});
+});
+
+describe("A Rest Stop's timeline row", () => {
+	/** The 30-minute break in I-70 W's timeline. */
+	const restRow = () =>
+		screen.getByRole("button", {
+			name: "30-minute break, Mile 474, from 4:00 PM MDT for 30 min",
+		});
+
+	it("reads as the stop and how long, its start left to the time column", async () => {
+		const { user } = await openWyoming();
+		await openI70(user);
+
+		expect(restRow().closest("li")).toHaveTextContent(
+			/^4:00 PM30-minute breakMile 474 · 30 min$/,
+		);
+	});
+
+	it("previews the stop's card on hover or focus, like its marker", async () => {
+		const { user } = await openWyoming();
+		await openI70(user);
+
+		await user.hover(restRow());
+		expect(popup()).toHaveTextContent("Mile 474 · from 4:00 PM MDT for 30 min");
+		await user.unhover(restRow());
+		expect(popup()).not.toBeInTheDocument();
+
+		act(() => restRow().focus());
+		expect(popup()).toHaveTextContent("30-minute break");
+		act(() => restRow().blur());
+		expect(popup()).not.toBeInTheDocument();
+	});
+
+	it("pins the card on click, pressing the row and the marker, and closes it on a second click", async () => {
+		const { user } = await openWyoming();
+		await openI70(user);
+
+		await user.click(restRow());
+		await user.unhover(restRow());
+		expect(restRow()).toHaveAttribute("aria-pressed", "true");
+		expect(restStop()).toHaveAttribute("aria-pressed", "true");
+		expect(popup()).toHaveTextContent("30-minute break");
+
+		await user.click(restRow());
+		expect(restRow()).toHaveAttribute("aria-pressed", "false");
+		await user.unhover(restRow());
+		expect(popup()).not.toBeInTheDocument();
+	});
+
+	it("gets focus back when Escape closes the card it pinned", async () => {
+		const { user } = await openWyoming();
+		await openI70(user);
+
+		await user.click(restRow());
+		focusCardClose();
+		await escapeFromClose(user);
+
+		expect(popup()).not.toBeInTheDocument();
+		expect(restRow()).toHaveFocus();
 	});
 });
 

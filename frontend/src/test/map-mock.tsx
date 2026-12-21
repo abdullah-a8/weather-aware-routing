@@ -15,9 +15,13 @@ export const Map = ({ children }: { children?: ReactNode }) => (
 export const MapControls = ({ children }: { children?: ReactNode }) => (
 	<div data-testid="map-controls">{children}</div>
 );
-export const MapMarker = ({ children }: { children?: ReactNode }) => (
-	<div>{children}</div>
-);
+export const MapMarker = ({
+	children,
+	offset,
+}: {
+	children?: ReactNode;
+	offset?: [number, number];
+}) => <div data-offset={offset?.join(",")}>{children}</div>;
 export const MarkerContent = Passthrough;
 export const MarkerLabel = ({ children }: { children?: ReactNode }) => (
 	<span data-testid="marker-label">{children}</span>
@@ -25,11 +29,17 @@ export const MarkerLabel = ({ children }: { children?: ReactNode }) => (
 export const MapPopup = ({
 	children,
 	anchor,
+	offset,
 }: {
 	children?: ReactNode;
 	anchor?: string;
+	offset?: number | Record<string, [number, number]>;
 }) => (
-	<div data-testid="map-popup" data-anchor={anchor}>
+	<div
+		data-testid="map-popup"
+		data-anchor={anchor}
+		data-offset={typeof offset === "object" ? JSON.stringify(offset) : offset}
+	>
 		{children}
 	</div>
 );

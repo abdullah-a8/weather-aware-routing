@@ -18,7 +18,7 @@ type Clock = { time: string; zone: string | null };
 
 type EventRow =
 	| { kind: "checkpoint"; key: string; checkpoint: Checkpoint }
-	| { kind: "rest"; key: string; stop: RestStop };
+	| { kind: "rest"; key: string; stop: RestStop; index: number };
 
 export type TimelineRow =
 	| { kind: "day"; key: string; label: string; zone: string }
@@ -55,7 +55,7 @@ export function buildTimeline(
 			mile: stop.mile + 1e-6,
 			moment: stop.start_utc,
 			zone: stop.time_zone,
-			row: { kind: "rest" as const, key: `r${i}`, stop },
+			row: { kind: "rest" as const, key: `r${i}`, stop, index: i },
 		})),
 	].sort((a, b) => a.mile - b.mile);
 

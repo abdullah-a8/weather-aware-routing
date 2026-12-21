@@ -22,6 +22,7 @@ import {
 	usePlanViewStore,
 } from "../plan-view-store";
 import { restStopName } from "../timeline";
+import { restStopCardOffset, restStopShift } from "./rest-stop-markers";
 import { returnFocus } from "./return-focus";
 
 /** The card's width (w-64), for keeping it clear of the floating panel. */
@@ -76,7 +77,11 @@ export function PlanPopup({ route }: { route: Route }) {
 			key={`${route.id}-${target}-${pinned}`}
 			longitude={point.lng}
 			latitude={point.lat}
-			offset={kind === "stop" ? 18 : 14}
+			offset={
+				kind === "stop"
+					? restStopCardOffset(restStopShift(route, route.rest_stops[index]))
+					: 14
+			}
 			anchor={pinned ? undefined : besidePanel(map, point)}
 			closeOnClick={false}
 			// The map sets its own font; the card takes the app's.

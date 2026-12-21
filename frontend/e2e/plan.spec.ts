@@ -103,9 +103,16 @@ test("opening a Route selects it in the link and shows its Checkpoint timeline",
 	).toBeVisible();
 	// The 30-minute break the 8-hour limit forces near Salt Lake City.
 	await expect(strip.getByText("30-minute break")).toBeVisible();
-	await expect(
-		strip.getByText(/^Mile 528, from 4:00 PM MDT for 30 min$/),
-	).toBeVisible();
+	await expect(strip.getByText("Mile 528 · 30 min")).toBeVisible();
+	// Its start is in the time column; its name says it in full.
+	const rest = strip.getByRole("button", {
+		name: "30-minute break, Mile 528, from 4:00 PM MDT for 30 min",
+	});
+	await rest.click();
+	await expect(rest).toHaveAttribute("aria-pressed", "true");
+	await expect(page.locator(".maplibregl-popup")).toContainText(
+		"Mile 528 · from 4:00 PM MDT for 30 min",
+	);
 });
 
 test("the permanent link renders the same Plan and Route after a reload", async ({

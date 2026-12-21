@@ -97,7 +97,7 @@ describe("buildTimeline", () => {
 		expect(rows).toMatchObject([
 			{ kind: "day", label: "Thu 12 Mar", zone: "MDT" },
 			{ kind: "checkpoint", time: "8:00 AM", zone: null },
-			{ kind: "rest", time: "4:00 PM", zone: null },
+			{ kind: "rest", index: 0, time: "4:00 PM", zone: null },
 		]);
 	});
 

@@ -19,6 +19,7 @@ import {
 import { FitToRoutes } from "./fit-to-routes";
 import { LAYERS, SOURCES } from "./map-style";
 import { PlanPopup } from "./plan-popup";
+import { RestStopMarkers } from "./rest-stop-markers";
 import { RouteLabels } from "./route-labels";
 import { RouteLayers } from "./route-layers";
 import { TruckMarker } from "./truck-marker";
@@ -441,6 +442,51 @@ describe("PlanPopup", () => {
 		render(withStore(<PlanPopup route={I70} />));
 
 		expect(screen.getByTestId("map-popup")).not.toHaveAttribute("data-anchor");
+	});
+});
+
+describe("RestStopMarkers", () => {
+	/** I-70 W, 525 mi long, with its break moved to `mile`. */
+	const breakAt = (mile: number) => ({
+		...I70,
+		rest_stops: [{ ...I70.rest_stops[0], mile }],
+	});
+	const marker = (mile: number) =>
+		screen
+			.getByRole("button", { name: `30-minute break, Mile ${mile}` })
+			.closest("[data-offset]");
+
+	it.each([
+		[12, "Origin"],
+		[510, "Destination"],
+	])("sets a Rest Stop at mile %i, close to the %s, just below its point, clear of the endpoint's pin", (mile) => {
+		render(withStore(<RestStopMarkers route={breakAt(mile)} />));
+
+		expect(marker(mile)).toHaveAttribute("data-offset", "0,22");
+	});
+
+	it("leaves a Rest Stop further along on its point", () => {
+		render(withStore(<RestStopMarkers route={breakAt(474)} />));
+
+		expect(marker(474)).toHaveAttribute("data-offset", "0,0");
+	});
+
+	it("opens a shifted Rest Stop's card from where its marker is drawn", () => {
+		store.set({ stopPinned: 0 });
+
+		render(withStore(<PlanPopup route={breakAt(510)} />));
+
+		const offset = JSON.parse(
+			screen.getByTestId("map-popup").getAttribute("data-offset") ?? "{}",
+		);
+		// 18 px from the marker's centre, which is 22 px below the point.
+		expect(offset).toMatchObject({
+			center: [0, 22],
+			top: [0, 40],
+			bottom: [0, 4],
+			left: [18, 22],
+			right: [-18, 22],
+		});
 	});
 });
 

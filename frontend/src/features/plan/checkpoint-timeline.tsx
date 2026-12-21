@@ -13,7 +13,13 @@ import { formatDuration, formatMileCount } from "@/lib/format";
 import { riskCssVar, riskLabel } from "@/lib/risk";
 import { formatZonedTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { togglePin, usePlanView, usePlanViewStore } from "./plan-view-store";
+import { focusIsReturning } from "./map/return-focus";
+import {
+	togglePin,
+	togglePinStop,
+	usePlanView,
+	usePlanViewStore,
+} from "./plan-view-store";
 import { RiskChip, RiskDot } from "./risk-chip";
 import {
 	buildTimeline,
@@ -64,7 +70,14 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 				}
 				const clock = <Clock time={row.time} zone={row.zone} />;
 				if (row.kind === "rest")
-					return <RestRow key={row.key} stop={row.stop} clock={clock} />;
+					return (
+						<RestRow
+							key={row.key}
+							stop={row.stop}
+							index={row.index}
+							clock={clock}
+						/>
+					);
 				return (
 					<CheckpointRow
 						key={row.key}
@@ -163,28 +176,70 @@ const CheckpointRow = memo(function CheckpointRow({
 	);
 });
 
-function RestRow({ stop, clock }: { stop: RestStop; clock: ReactNode }) {
+/**
+ * A Rest Stop where it falls, as one button like a Checkpoint's row:
+ * hover or focus previews its card on the map, a click pins it there.
+ */
+function RestRow({
+	stop,
+	index,
+	clock,
+}: {
+	stop: RestStop;
+	index: number;
+	clock: ReactNode;
+}) {
+	const store = usePlanViewStore();
+	const hovered = usePlanView((s) => s.stopHovered === index);
+	const pinned = usePlanView((s) => s.stopPinned === index);
+	const ref = useRef<HTMLButtonElement>(null);
+
+	useEffect(() => {
+		if (pinned) ref.current?.scrollIntoView({ block: "nearest" });
+	}, [pinned]);
+
+	const hover = (on: boolean) => {
+		if (on) store.set({ stopHovered: index });
+		else if (store.get().stopHovered === index)
+			store.set({ stopHovered: null });
+	};
+	const name = restStopName(stop.kind);
+	const mile = `Mile ${formatMileCount(stop.mile)}`;
+	const length = formatDuration(stop.duration_s);
 	const glyph = stop.kind === "break" ? Coffee02Icon : BedDoubleIcon;
 	return (
 		<li
 			style={ROW_STYLE}
-			className="relative grid grid-cols-[4rem_1.25rem_1fr] py-2"
+			data-hovered={hovered || undefined}
+			data-pinned={pinned || undefined}
+			className="relative grid grid-cols-[4rem_1.25rem_1fr] rounded-md py-1.5 transition-colors hover:bg-accent/60 data-hovered:bg-accent/60 data-pinned:bg-accent"
 		>
 			<Spine colour="var(--border)" dashed />
 			{clock}
 			<span className="relative z-[1] flex justify-center">
-				<span className="flex size-5 items-center justify-center bg-background">
+				<span className="flex size-5 items-center justify-center rounded-full bg-background">
 					<Icon icon={glyph} />
 				</span>
 			</span>
-			<span className="flex flex-col pr-1">
-				<span className="font-medium">{restStopName(stop.kind)}</span>
-				<span className="text-xs text-muted-foreground">
-					Mile {formatMileCount(stop.mile)}, from{" "}
-					{formatZonedTime(stop.start_utc, stop.time_zone)} for{" "}
-					{formatDuration(stop.duration_s)}
+			<button
+				ref={ref}
+				type="button"
+				aria-pressed={pinned}
+				aria-label={`${name}, ${mile}, from ${formatZonedTime(stop.start_utc, stop.time_zone)} for ${length}`}
+				onPointerEnter={() => hover(true)}
+				onPointerLeave={() => hover(false)}
+				onFocus={() => {
+					if (!focusIsReturning()) hover(true);
+				}}
+				onBlur={() => hover(false)}
+				onClick={() => togglePinStop(store, index)}
+				className="flex min-w-0 flex-col gap-0.5 pr-1 text-left outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+			>
+				<span className="font-medium">{name}</span>
+				<span className="text-xs text-muted-foreground tabular-nums">
+					{mile} · {length}
 				</span>
-			</span>
+			</button>
 		</li>
 	);
 }

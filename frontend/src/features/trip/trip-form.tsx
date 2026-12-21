@@ -2,7 +2,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowDownUpIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Control, Controller, useForm, useWatch } from "react-hook-form";
-import type { CreatePlanRequest, Place } from "@/api/types";
+import type {
+	CreatePlanRequest,
+	Place,
+	ScenarioPlanRequest,
+} from "@/api/types";
 import { Button } from "@/components/ui/button";
 import {
 	Field,
@@ -42,8 +46,11 @@ type TripFormProps = {
 	status?: ReactNode;
 	/** An error the API reported against one field. */
 	fieldError?: { field: TripFieldName; message: string } | null;
-	/** Rendered after the Sample Trips: other ready-made starting points. */
-	presets?: ReactNode;
+	/**
+	 * Rendered after the Sample Trips: other ready-made starting points. Gets
+	 * the Sampling Interval and Hours of Service currently chosen in the form.
+	 */
+	presets?: (sampling: () => ScenarioPlanRequest) => ReactNode;
 	/** A Trip to start from (e.g. the Plan the driver came back from). */
 	prefill?: Partial<TripFormValues> | null;
 };
@@ -104,6 +111,14 @@ export function TripForm({
 		setValue("destination", from, revalidate());
 	}
 
+	const sampling = (): ScenarioPlanRequest => {
+		const [interval, hours] = getValues([
+			"sampling_interval_mi",
+			"hours_of_service",
+		]);
+		return { sampling_interval_mi: interval, hours_of_service: hours };
+	};
+
 	const submit = form.handleSubmit(
 		(trip) => onSubmit(toCreatePlanRequest(trip)),
 		(errors) => {
@@ -114,7 +129,7 @@ export function TripForm({
 	return (
 		<form noValidate onSubmit={submit} className="flex flex-col gap-6">
 			<SampleTripList onPick={fillSampleTrip} disabled={pending} />
-			{presets}
+			{presets?.(sampling)}
 
 			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
 				<legend className="sr-only">Trip</legend>

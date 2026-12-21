@@ -212,6 +212,30 @@ describe("Planner", () => {
 		expect(replayed).toBe("hurricane-francine-rain");
 	});
 
+	it("replays a Scenario with the form's Sampling Interval and Hours of Service", async () => {
+		let sent: unknown;
+		const { router, user } = renderPlanner(
+			() => Response.json({}),
+			(_slug, body) => {
+				sent = body;
+				return Response.json(
+					{ ...wyomingPlan, id: "pln_storm" },
+					{ status: 201 },
+				);
+			},
+		);
+
+		await user.click(await screen.findByRole("button", { name: "10 mi" }));
+		await user.click(screen.getByRole("button", { name: /Advanced/ }));
+		await user.click(screen.getByRole("switch", { name: "Hours of Service" }));
+		await user.click(screen.getByRole("button", { name: /High wind on I-80/ }));
+
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe("/plan/pln_storm"),
+		);
+		expect(sent).toEqual({ sampling_interval_mi: 10, hours_of_service: false });
+	});
+
 	it("explains why a Scenario could not be replayed", async () => {
 		const { user } = renderPlanner(
 			() => Response.json({}),

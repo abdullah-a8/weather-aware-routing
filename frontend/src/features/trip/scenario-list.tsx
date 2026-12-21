@@ -14,7 +14,8 @@ type ScenarioListProps = {
 
 /**
  * Recorded real storms. Picking one creates its Plan straight away: the Trip
- * and the forecast are both part of the recording, so there is nothing to edit.
+ * and the forecast are both part of the recording; only the Sampling Interval
+ * and Hours of Service come from the form.
  */
 export function ScenarioList({
 	onPick,
@@ -28,7 +29,8 @@ export function ScenarioList({
 		<fieldset disabled={disabled} className="flex min-w-0 flex-col gap-2">
 			<legend className="mb-2 text-label font-semibold">Scenarios</legend>
 			<p className="-mt-1 mb-1 text-xs text-muted-foreground">
-				Replays of real storms, with the forecasts recorded at the time.
+				Replays of real storms, with the forecasts recorded at the time, using
+				the Sampling Interval and Hours of Service set below.
 			</p>
 			{scenarios.isPending && <ScenarioListSkeleton />}
 			{scenarios.isError && (

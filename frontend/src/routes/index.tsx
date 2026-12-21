@@ -3,7 +3,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { planQueryOptions } from "@/api/queries";
-import type { CreatePlanRequest, Place, Plan, Scenario } from "@/api/types";
+import type {
+	CreatePlanRequest,
+	Place,
+	Plan,
+	Scenario,
+	ScenarioPlanRequest,
+} from "@/api/types";
 import { Attribution } from "@/components/attribution";
 import { MapLayout } from "@/components/map-layout";
 import { PlanErrorAlert } from "@/features/trip/plan-error-alert";
@@ -75,10 +81,10 @@ function Planner() {
 		});
 	}
 
-	function replay(scenario: Scenario) {
-		// The recorded Trip, sampled the default way.
+	function replay(scenario: Scenario, sampling: ScenarioPlanRequest) {
+		// The recorded Trip, sampled as the form says.
 		replayScenario.mutate(
-			{ slug: scenario.slug, sampling_interval_mi: 25, hours_of_service: true },
+			{ slug: scenario.slug, ...sampling },
 			{
 				onSuccess: openPlan,
 				onError: (error) => {
@@ -111,9 +117,9 @@ function Planner() {
 						}
 						fieldError={fieldError}
 						prefill={prefill}
-						presets={
+						presets={(sampling) => (
 							<ScenarioList
-								onPick={replay}
+								onPick={(scenario) => replay(scenario, sampling())}
 								disabled={pending}
 								pendingSlug={
 									replayScenario.isPending
@@ -121,7 +127,7 @@ function Planner() {
 										: null
 								}
 							/>
-						}
+						)}
 						status={
 							createPlan.isPending ? (
 								<PlanProgress />

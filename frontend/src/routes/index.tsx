@@ -1,14 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Attribution } from "@/components/attribution";
+import { MapLayout } from "@/components/map-layout";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({ component: Planner });
 
-function Home() {
+function Planner() {
 	return (
-		<div className="p-8">
-			<h1 className="text-4xl font-bold">Welcome to TanStack Start</h1>
-			<p className="mt-4 text-lg">
-				Edit <code>src/routes/index.tsx</code> to get started.
-			</p>
-		</div>
+		<MapLayout
+			label="Trip"
+			panel={
+				<div className="flex min-h-full flex-col gap-6 px-5 pt-2 pb-5 md:pt-6">
+					<header className="flex flex-col gap-1">
+						<h1 className="text-xl font-semibold tracking-tight">
+							Plan a trip
+						</h1>
+						<p className="text-muted-foreground">
+							Compare three routes by the weather your truck meets at each
+							Checkpoint, and get a recommended one.
+						</p>
+					</header>
+					<Attribution className="mt-auto" />
+				</div>
+			}
+			map={<div className="size-full bg-muted" />}
+		/>
 	);
 }

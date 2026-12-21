@@ -44,6 +44,16 @@ describe("zoned times", () => {
 		);
 	});
 
+	it("leaves out the zone where it is the one the reader already knows", () => {
+		// Arriving in Salt Lake City, on the Origin Denver's clock.
+		expect(formatZonedWeekdayTime("2026-03-12T23:22:00Z", DENVER, DENVER)).toBe(
+			"Thu 5:22 PM",
+		);
+		expect(
+			formatZonedWeekdayTime("2026-03-12T23:22:00Z", DENVER, CHICAGO),
+		).toBe("Thu 5:22 PM MDT");
+	});
+
 	it("adds the weekday and date when asked", () => {
 		expect(formatZonedDateTime("2026-03-12T14:00:00Z", DENVER)).toBe(
 			"Thu 12 Mar, 8:00 AM MDT",

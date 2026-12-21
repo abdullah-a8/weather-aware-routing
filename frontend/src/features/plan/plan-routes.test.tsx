@@ -163,23 +163,36 @@ describe("Route detail", () => {
 		expect(column.scrollTop).toBe(0);
 	});
 
-	it("sums up the Route in a grid of its numbers, each hard word explained in a tooltip", async () => {
+	it("leads with the Trip time in its header and sums up the rest in a grid, each hard word explained in a tooltip", async () => {
 		const { user } = await openWyoming();
 		await user.click(cardButton(/via I-70 W/));
 
 		const stats = within(article(/via I-70 W/));
+		const trip = stats.getByRole("button", { name: "Trip time 9 h 22 min" });
+		expect(trip).toHaveAccessibleDescription(
+			"Drive time plus breaks and rests",
+		);
+		expect(
+			stats.getByRole("heading", { level: 2, name: "via I-70 W" })
+				.parentElement,
+		).toContainElement(trip);
+
 		const fact = (term: string) =>
 			stats.getByText(term, { selector: "dt, dt *" }).closest("div");
-		expect(fact("Trip time")).toHaveTextContent(/^Trip time9 h 22 min$/);
+		expect(stats.getAllByRole("term").map((term) => term.textContent)).toEqual([
+			"Drive time",
+			"Distance",
+			"Arrives",
+			"Rest stops",
+			"Avg. risk",
+		]);
 		expect(fact("Drive time")).toHaveTextContent(/^Drive time8 h 52 min$/);
-		expect(fact("Arrives")).toHaveTextContent(/^ArrivesThu 5:22 PM MDT$/);
 		expect(fact("Distance")).toHaveTextContent(/^Distance525 mi$/);
+		// Salt Lake City keeps Denver's clock: the zone goes without saying.
+		expect(fact("Arrives")).toHaveTextContent(/^ArrivesThu 5:22 PM$/);
 		expect(fact("Rest stops")).toHaveTextContent(/^Rest stops1$/);
 		expect(fact("Avg. risk")).toHaveTextContent(/^Avg\. risk0\.10$/);
 
-		expect(
-			stats.getByRole("button", { name: "Trip time" }),
-		).toHaveAccessibleDescription("Drive time plus breaks and rests");
 		const avg = stats.getByRole("button", { name: "Avg. risk" });
 		expect(avg).toHaveAccessibleDescription(
 			"Coverage-weighted, Low 0 to No Travel 4",
@@ -190,6 +203,25 @@ describe("Route detail", () => {
 				document.querySelector("[data-slot=tooltip-content]"),
 			).toHaveTextContent("Coverage-weighted, Low 0 to No Travel 4"),
 		);
+	});
+
+	it("names the arrival's zone where it isn't the Origin's", async () => {
+		const chicago: Plan = {
+			...LIVE,
+			id: "chicago",
+			trip: { ...LIVE.trip, origin_time_zone: "America/Chicago" },
+		};
+		const { user } = await renderPlan("/plan/chicago", ({ path }) =>
+			path === "/api/plans/chicago" ? Response.json(chicago) : undefined,
+		);
+		await screen.findByRole("heading", { level: 1 });
+		await user.click(cardButton(/via I-70 W/));
+
+		expect(
+			within(article(/via I-70 W/))
+				.getByText("Arrives")
+				.closest("div"),
+		).toHaveTextContent(/^ArrivesThu 5:22 PM MDT$/);
 	});
 
 	it("marks the Recommendation and says why it won", async () => {

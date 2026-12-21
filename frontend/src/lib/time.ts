@@ -58,10 +58,19 @@ export function formatZonedDay(moment: Moment, zone: string): string {
 	return `${p.weekday} ${p.day} ${p.month}`;
 }
 
-/** "Thu 4:41 PM MDT". */
-export function formatZonedWeekdayTime(moment: Moment, zone: string): string {
+/**
+ * "Thu 4:41 PM MDT"; just "Thu 4:41 PM" where `homeZone` (the Origin's,
+ * say) reads the same then, so the zone goes without saying.
+ */
+export function formatZonedWeekdayTime(
+	moment: Moment,
+	zone: string,
+	homeZone?: string,
+): string {
 	const p = partsIn(moment, zone);
-	return `${p.weekday} ${p.time} ${p.zone}`;
+	const known =
+		homeZone !== undefined && zoneAbbreviation(moment, homeZone) === p.zone;
+	return known ? `${p.weekday} ${p.time}` : `${p.weekday} ${p.time} ${p.zone}`;
 }
 
 /** "Thu 12 Mar, 8:00 AM MDT". */

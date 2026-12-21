@@ -25,6 +25,8 @@ const HINTS = {
 
 type RouteDetailProps = {
 	route: Route;
+	/** The Origin's zone: an arrival on its clock goes without its zone. */
+	originZone: string;
 	/** The recommended Route's detail carries the badge. */
 	recommended: { noSafeRoute: boolean } | null;
 	/** Why it won (the Recommendation) or ranks lower (any other Route). */
@@ -39,6 +41,7 @@ type RouteDetailProps = {
  */
 export function RouteDetail({
 	route,
+	originZone,
 	recommended,
 	reason,
 	onBack,
@@ -76,19 +79,21 @@ export function RouteDetail({
 						<RecommendedSign noSafeRoute={recommended.noSafeRoute} />
 					)}
 					{route.is_detour && <DetourChip />}
+					<TripTime seconds={route.trip_s} />
 				</div>
 				{reason && <p className="text-sm text-pretty">{reason}</p>}
 			</div>
 
-			<dl className="grid grid-cols-[repeat(3,auto)] justify-between gap-x-4 gap-y-3">
-				<Fact term={<HintTerm hint="trip">Trip time</HintTerm>}>
-					{formatDuration(route.trip_s)}
-				</Fact>
+			<dl className="grid grid-cols-3 gap-x-3 gap-y-2.5 rounded-xl bg-muted/40 p-2.5">
 				<Fact term="Drive time">{formatDuration(route.drive_s)}</Fact>
-				<Fact term="Arrives">
-					{formatZonedWeekdayTime(route.arrival_utc, route.arrival_time_zone)}
-				</Fact>
 				<Fact term="Distance">{formatMiles(route.distance_mi)}</Fact>
+				<Fact term="Arrives">
+					{formatZonedWeekdayTime(
+						route.arrival_utc,
+						route.arrival_time_zone,
+						originZone,
+					)}
+				</Fact>
 				<Fact term="Rest stops">{rests === 0 ? "None" : rests}</Fact>
 				<Fact term={<HintTerm hint="risk">Avg. risk</HintTerm>}>
 					{average === null ? "Unknown" : average.toFixed(2)}
@@ -118,10 +123,34 @@ function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
 	return (
 		<div className="flex min-w-0 flex-col gap-0.5">
 			<dt className="text-xs text-muted-foreground">{term}</dt>
-			<dd className="font-semibold whitespace-nowrap tabular-nums">
-				{children}
-			</dd>
+			<dd className="text-sm font-semibold tabular-nums">{children}</dd>
 		</div>
+	);
+}
+
+/**
+ * The Trip time, the number that matters most, at the end of the header
+ * row as on the Route's card; named for screen readers and explained in a
+ * tooltip.
+ */
+function TripTime({ seconds }: { seconds: number }) {
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<button
+						type="button"
+						aria-describedby="route-hint-trip"
+						className="ml-auto shrink-0 rounded-sm pl-1 text-lg leading-7 font-semibold whitespace-nowrap tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+					/>
+				}
+			>
+				<span className="sr-only">Trip time</span> {formatDuration(seconds)}
+			</TooltipTrigger>
+			<TooltipContent side="bottom">
+				Trip time: drive time plus breaks and rests
+			</TooltipContent>
+		</Tooltip>
 	);
 }
 

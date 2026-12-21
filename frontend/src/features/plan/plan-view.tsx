@@ -87,6 +87,7 @@ export function PlanView({
 						{detailRoute ? (
 							<RouteDetail
 								route={detailRoute}
+								originZone={plan.trip.origin_time_zone}
 								recommended={
 									detailRoute.id === recommended.id ? { noSafeRoute } : null
 								}

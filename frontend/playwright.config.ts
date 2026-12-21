@@ -1,79 +1,75 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
+ * End-to-end tests against the real Django API and the production build.
+ * Every Plan comes from a recorded Scenario, so no test needs HERE or
+ * Open-Meteo (the tests fail if the browser even tries to reach them).
+ *
+ * Both servers get their own ports so a dev server on 3000/8000 is never
+ * mistaken for them; locally an already running pair is reused.
  */
-// import dotenv from 'dotenv';
-// import path from 'path';
-// dotenv.config({ path: path.resolve(__dirname, '.env') });
+const API_PORT = Number(process.env.E2E_API_PORT ?? 8100);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
+const CI = !!process.env.CI;
 
-/**
- * See https://playwright.dev/docs/test-configuration.
- */
 export default defineConfig({
 	testDir: "./e2e",
-	/* Run tests in files in parallel */
 	fullyParallel: true,
-	/* Fail the build on CI if you accidentally left test.only in the source code. */
-	forbidOnly: !!process.env.CI,
-	/* Retry on CI only */
-	retries: process.env.CI ? 2 : 0,
-	/* Opt out of parallel tests on CI. */
-	workers: process.env.CI ? 1 : undefined,
-	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
-	reporter: "html",
-	/* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+	forbidOnly: CI,
+	retries: CI ? 1 : 0,
+	workers: CI ? 2 : undefined,
+	reporter: CI ? [["list"], ["html", { open: "never" }]] : "list",
+	timeout: 30_000,
+	expect: { timeout: 10_000 },
 	use: {
-		/* Base URL to use in actions like `await page.goto('')`. */
-		baseURL: "http://localhost:3000",
-
-		/* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-		trace: "on-first-retry",
+		baseURL: `http://127.0.0.1:${WEB_PORT}`,
+		trace: "retain-on-failure",
+		screenshot: "only-on-failure",
 	},
-
-	/* Configure projects for major browsers */
 	projects: [
 		{
 			name: "chromium",
-			use: { ...devices["Desktop Chrome"] },
+			use: {
+				...devices["Desktop Chrome"],
+				viewport: { width: 1440, height: 900 },
+			},
+			testIgnore: /mobile\.spec\.ts/,
 		},
-
-		// {
-		//   name: 'firefox',
-		//   use: { ...devices['Desktop Firefox'] },
-		// },
-
-		// {
-		//   name: 'webkit',
-		//   use: { ...devices['Desktop Safari'] },
-		// },
-
-		/* Test against mobile viewports. */
-		// {
-		//   name: 'Mobile Chrome',
-		//   use: { ...devices['Pixel 5'] },
-		// },
-		// {
-		//   name: 'Mobile Safari',
-		//   use: { ...devices['iPhone 12'] },
-		// },
-
-		/* Test against branded browsers. */
-		// {
-		//   name: 'Microsoft Edge',
-		//   use: { ...devices['Desktop Edge'], channel: 'msedge' },
-		// },
-		// {
-		//   name: 'Google Chrome',
-		//   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-		// },
+		{
+			name: "mobile",
+			use: { ...devices["Pixel 7"] },
+			testMatch: /mobile\.spec\.ts/,
+		},
 	],
-
-	/* Run the Vite dev server before starting the tests */
-	webServer: {
-		command: "pnpm dev",
-		url: "http://localhost:3000",
-		reuseExistingServer: !process.env.CI,
-	},
+	webServer: [
+		{
+			name: "api",
+			cwd: "../backend",
+			command: `uv run python manage.py migrate --noinput && uv run uvicorn config.asgi:application --host 127.0.0.1 --port ${API_PORT} --lifespan off`,
+			url: `http://127.0.0.1:${API_PORT}/api/health`,
+			reuseExistingServer: !CI,
+			timeout: 120_000,
+			env: {
+				// Throwaway, for this local server only.
+				DJANGO_SECRET_KEY:
+					process.env.DJANGO_SECRET_KEY ?? "e2e-only-not-secret",
+				// No HERE key: a test can only ever replay a Scenario.
+				HERE_API_KEY: "",
+				// Every test creates Plans from one address.
+				PLAN_RATE_LIMIT_PER_MINUTE: "10000",
+				PLAN_RATE_LIMIT_PER_DAY: "100000",
+				PLACE_RATE_LIMIT_PER_MINUTE: "10000",
+				LOG_LEVEL: "WARNING",
+			},
+		},
+		{
+			name: "web",
+			command: `pnpm build && pnpm exec vite preview --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
+			url: `http://127.0.0.1:${WEB_PORT}`,
+			reuseExistingServer: !CI,
+			timeout: 120_000,
+			// `vite preview` proxies /api like the dev server (server.proxy).
+			env: { API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
+		},
+	],
 });

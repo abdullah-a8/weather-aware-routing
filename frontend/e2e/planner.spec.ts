@@ -1,0 +1,70 @@
+import { expect, test } from "./fixtures";
+
+test.beforeEach(async ({ page }) => {
+	await page.goto("/");
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Plan a trip" }),
+	).toBeVisible();
+});
+
+test("explains every missing field instead of planning", async ({ page }) => {
+	await page.getByRole("button", { name: "Plan routes" }).click();
+
+	await expect(page.getByText("Choose an Origin from the list.")).toBeVisible();
+	await expect(
+		page.getByText("Choose a Destination from the list."),
+	).toBeVisible();
+	await expect(
+		page.getByText("Enter the Load Weight in pounds."),
+	).toBeVisible();
+	await expect(page).toHaveURL(/\/$/);
+});
+
+test("a Sample Trip fills the form", async ({ page }) => {
+	await page
+		.getByRole("button", {
+			name: "Denver, CO to Salt Lake City, UT, 42,000 lb",
+		})
+		.click();
+
+	await expect(page.getByRole("combobox", { name: "Origin" })).toHaveValue(
+		"Denver, CO",
+	);
+	await expect(page.getByRole("combobox", { name: "Destination" })).toHaveValue(
+		"Salt Lake City, UT",
+	);
+	await expect(page.getByRole("textbox", { name: "Load Weight" })).toHaveValue(
+		"42,000",
+	);
+});
+
+test("refuses a Gross Weight over 80,000 lb", async ({ page }) => {
+	await page
+		.getByRole("button", {
+			name: "Denver, CO to Salt Lake City, UT, 42,000 lb",
+		})
+		.click();
+	const load = page.getByRole("textbox", { name: "Load Weight" });
+	await load.fill("50000");
+	await page.getByRole("button", { name: "Plan routes" }).click();
+
+	await expect(load).toHaveAttribute("aria-invalid", "true");
+	await expect(load).toHaveAccessibleDescription(
+		/Gross Weight would be 85,000 lb\. Load \+ Tare must be 80,000 lb or less\./,
+	);
+	await expect(page).toHaveURL(/\/$/);
+});
+
+test("the theme choice survives a reload", async ({ page }) => {
+	const html = page.locator("html");
+	await expect(html).toHaveClass(/\bdark\b/);
+
+	await page.getByRole("button", { name: "Switch to light theme" }).click();
+	await expect(html).toHaveClass(/\blight\b/);
+	await page.reload();
+
+	await expect(html).toHaveClass(/\blight\b/);
+	await expect(
+		page.getByRole("button", { name: "Switch to dark theme" }),
+	).toBeVisible();
+});

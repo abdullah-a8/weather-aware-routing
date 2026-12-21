@@ -1,0 +1,158 @@
+import type { Page } from "@playwright/test";
+import { createScenarioPlan, expect, test } from "./fixtures";
+
+/** A Route Summary card, by Route label (e.g. "via I-80 W"). */
+const card = (page: Page, label: string) =>
+	page.getByRole("article", { name: new RegExp(label) });
+
+const timeline = (page: Page, label: string) =>
+	page.getByRole("region", { name: `Checkpoint timeline for ${label}` });
+
+/** The Forecast Hour label beside Play, e.g. "+0 h · Thu 8:00 AM MDT". */
+const hourLabel = (page: Page) =>
+	page.getByRole("status").filter({ hasText: / h · / });
+
+async function openPlan(page: Page, path: string) {
+	await page.goto(path);
+	await expect(
+		page.getByRole("heading", { level: 1, name: /Denver, CO/ }),
+	).toBeVisible();
+}
+
+test("replays the Wyoming Scenario and recommends I-70 over the faster, windswept I-80", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.getByRole("button", { name: /High wind on I-80/ }).click();
+
+	await expect(page).toHaveURL(/\/plan\/[\w-]+$/);
+	await expect(
+		page.getByRole("heading", { level: 1, name: /Denver, CO/ }),
+	).toBeVisible();
+	await expect(page.getByRole("article")).toHaveCount(3);
+
+	// The Recommendation, said once and marked on its card.
+	const recommendation = page.getByRole("region", { name: "Recommendation" });
+	await expect(recommendation).toContainText(
+		/I.70 W avoids 75 No Travel miles on I.80 W, for 40 min more Trip Time\./,
+	);
+	await expect(card(page, "via I-70 W")).toContainText("Recommended");
+	await expect(card(page, "via I-80 W")).not.toContainText("Recommended");
+
+	// I-80's Risk Miles, and why it ranks last.
+	const i80 = card(page, "via I-80 W");
+	await expect(i80).toContainText("No Travel 75 mi");
+	await expect(i80).toContainText("Severe 100 mi");
+	await expect(i80).toContainText(
+		"Ranked below I-70 W: 75 No Travel miles against none.",
+	);
+
+	// A Scenario Plan is labelled, and its recorded forecast can't be re-run.
+	await expect(page.getByText("Recorded storm · 12 Mar 2026")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Re-run with latest weather" }),
+	).toHaveCount(0);
+});
+
+test("selecting a Route updates the link and shows its Checkpoint timeline", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+	await expect(timeline(page, "via I-70 W")).toBeVisible();
+
+	await card(page, "via I-80 W")
+		.getByRole("button", { name: /via I-80 W/ })
+		.click();
+
+	await expect(page).toHaveURL(new RegExp(`/plan/${id}\\?route=route-1$`));
+	const strip = timeline(page, "via I-80 W");
+	await expect(strip).toBeVisible();
+	await expect(timeline(page, "via I-70 W")).toBeHidden();
+	const checkpoints = strip.getByRole("button", { name: /^Mile / });
+	await expect(checkpoints).toHaveCount(23);
+	await expect(checkpoints.first()).toHaveAccessibleName(
+		/^Mile 0, Low, .+, 8:00 AM MDT$/,
+	);
+	// Risk Level chips, with the wind and the Load Rules behind them.
+	await expect(
+		strip.getByRole("button", {
+			name: /^Mile \d+, No Travel, Wind \d+ mph · load rule, /,
+		}),
+	).not.toHaveCount(0);
+	await expect(
+		strip.getByText("No Travel", { exact: true }).first(),
+	).toBeVisible();
+	// The 30-minute break the 8-hour limit forces near Salt Lake City.
+	await expect(strip.getByText("30-minute break")).toBeVisible();
+	await expect(
+		strip.getByText(/^Mile 528, from 4:00 PM MDT for 30 min$/),
+	).toBeVisible();
+});
+
+test("the permanent link renders the same Plan and Route after a reload", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}?route=route-3`);
+	await expect(timeline(page, "via US-40 W")).toBeVisible();
+	const summary = (await card(page, "via US-40 W").textContent()) ?? "";
+	expect(summary).toContain("490 mi");
+
+	await page.reload();
+
+	await expect(
+		page.getByRole("heading", { level: 1, name: /Denver, CO/ }),
+	).toBeVisible();
+	await expect(page.getByRole("article")).toHaveCount(3);
+	await expect(timeline(page, "via US-40 W")).toBeVisible();
+	await expect(card(page, "via US-40 W")).toHaveText(summary);
+});
+
+test("the heatmap layer, Forecast Hour slider and playback respond", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await openPlan(page, `/plan/${id}`);
+
+	// Layers can be chosen once the Corridor weather has loaded.
+	const layers = page.getByRole("group", { name: "Heatmap layer" });
+	const wind = layers.getByRole("button", { name: "Wind" });
+	await expect(wind).toBeEnabled();
+	await wind.click();
+	await expect(wind).toHaveAttribute("aria-pressed", "true");
+	await expect(
+		page.getByRole("region", { name: "Heatmap: Wind" }),
+	).toBeVisible();
+
+	// The slider steps a Forecast Hour per arrow key.
+	await expect(hourLabel(page)).toHaveText("+0 h · Thu 8:00 AM MDT");
+	const slider = page.getByRole("slider", { name: "Forecast Hour" });
+	await slider.focus();
+	await slider.press("ArrowRight");
+	await expect(hourLabel(page)).toHaveText("+1 h · Thu 9:00 AM MDT");
+	await expect(slider).toHaveAttribute("aria-valuenow", "1");
+
+	// Play advances the hour; Pause holds it.
+	await page.getByRole("button", { name: "Play the next 48 hours" }).click();
+	await expect(hourLabel(page)).not.toHaveText(/^\+[01] h/);
+	await page.getByRole("button", { name: "Pause" }).click();
+	await expect(
+		page.getByRole("button", { name: "Play the next 48 hours" }),
+	).toBeVisible();
+	const paused = await hourLabel(page).innerText();
+	await page.waitForTimeout(700); // three Forecast Hours of playback, were it running
+	await expect(hourLabel(page)).toHaveText(paused);
+});
+
+test("an unknown Plan link says it was not found", async ({ page }) => {
+	await page.goto("/plan/no-such-plan");
+
+	await expect(
+		page.getByRole("heading", { name: "Plan not found" }),
+	).toBeVisible();
+	await expect(page.getByRole("link", { name: "Plan a trip" })).toBeVisible();
+});

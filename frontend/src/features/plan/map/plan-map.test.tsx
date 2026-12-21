@@ -207,9 +207,9 @@ describe("TruckMarker", () => {
 		expect(marker?.added).toBe(true);
 		expect(marker?.lngLat[0]).toBeCloseTo(I70.checkpoints[0].lng, 4);
 
-		// 8 h 15 min in: on the 30-minute break.
+		// 8 h 15 min in: on the 30-minute break, parked exactly at the Rest Stop.
 		act(() => store.set({ hour: 8.25 }));
-		expect(marker?.lngLat[0]).toBeCloseTo(I70.rest_stops[0].lng, 2);
+		expect(marker?.lngLat).toEqual([-111.64812, 40.12816]);
 		expect(marker?.element).toHaveTextContent("On break");
 
 		act(() => store.set({ hour: 20 }));

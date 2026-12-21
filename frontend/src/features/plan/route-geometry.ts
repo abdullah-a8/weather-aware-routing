@@ -168,8 +168,16 @@ function segmentIndex(cumulative: readonly number[], along: number): number {
 type Pinned = { mile: number; along: number };
 
 /**
+ * How far (in degrees of latitude) a Checkpoint may sit from the drawn line:
+ * the API simplifies Route lines to within 75 m, so about 110 m is generous.
+ */
+const ON_LINE = 0.001;
+
+/**
  * Where each anchor projects onto the line, searching forward from the
  * previous one (a Route can pass near itself; Checkpoints never go back).
+ * The search first looks about twice the expected gap ahead; if nothing there
+ * is on the line, it widens to the rest of the line.
  */
 function pinAnchors(
 	line: readonly LngLat[],
@@ -183,18 +191,19 @@ function pinAnchors(
 	let fromSegment = 0;
 	let previous: Pinned = { mile: 0, along: 0 };
 	for (const anchor of anchors) {
-		// Look no further ahead than about twice the expected gap.
 		const expected =
 			previous.along + ((anchor.mile - previous.mile) / lastMile) * total;
 		const horizon = expected + Math.max(expected - previous.along, 0) + 1e-9;
-		let best = { along: previous.along, d2: Number.POSITIVE_INFINITY, i: 0 };
-		for (let i = fromSegment; i < line.length - 1; i += 1) {
-			if (cumulative[i] > horizon && best.d2 < Number.POSITIVE_INFINITY) break;
-			const hit = project(line[i], line[i + 1], anchor.at);
-			if (hit.d2 < best.d2) {
-				const length = cumulative[i + 1] - cumulative[i];
-				best = { along: cumulative[i] + hit.t * length, d2: hit.d2, i };
-			}
+		let best = nearestOnLine(line, cumulative, anchor.at, fromSegment, horizon);
+		if (best.d2 > ON_LINE * ON_LINE) {
+			const wider = nearestOnLine(
+				line,
+				cumulative,
+				anchor.at,
+				fromSegment,
+				Number.POSITIVE_INFINITY,
+			);
+			if (wider.d2 < best.d2) best = wider;
 		}
 		previous = {
 			mile: anchor.mile,
@@ -204,6 +213,30 @@ function pinAnchors(
 		pinned.push(previous);
 	}
 	return pinned;
+}
+
+/** The nearest point to `p` on segments from `fromSegment` that start before `horizon`. */
+function nearestOnLine(
+	line: readonly LngLat[],
+	cumulative: readonly number[],
+	p: LngLat,
+	fromSegment: number,
+	horizon: number,
+): { along: number; d2: number; i: number } {
+	let best = {
+		along: cumulative[fromSegment],
+		d2: Number.POSITIVE_INFINITY,
+		i: fromSegment,
+	};
+	for (let i = fromSegment; i < line.length - 1; i += 1) {
+		if (cumulative[i] > horizon && best.d2 < Number.POSITIVE_INFINITY) break;
+		const hit = project(line[i], line[i + 1], p);
+		if (hit.d2 < best.d2) {
+			const length = cumulative[i + 1] - cumulative[i];
+			best = { along: cumulative[i] + hit.t * length, d2: hit.d2, i };
+		}
+	}
+	return best;
 }
 
 function project(a: LngLat, b: LngLat, p: LngLat): { t: number; d2: number } {

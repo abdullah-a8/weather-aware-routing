@@ -46,7 +46,12 @@ export function TruckMarker({
 		let state: TruckPosition["state"] | null = null;
 		const place = () => {
 			const position = truckPositionAt(timeline, store.get().hour);
-			marker.setLngLat(locate.pointAt(position.mile));
+			// Parked exactly where the API put the Rest Stop; else on the line.
+			marker.setLngLat(
+				position.state === "resting"
+					? [position.stop.lng, position.stop.lat]
+					: locate.pointAt(position.mile),
+			);
 			if (position.state !== state) {
 				state = position.state;
 				element.dataset.state = state;

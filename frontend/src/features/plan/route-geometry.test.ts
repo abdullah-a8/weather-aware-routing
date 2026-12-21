@@ -106,6 +106,48 @@ describe("mileLocator", () => {
 		expect(locate.pointAt(99)).toEqual([0, 2]);
 	});
 
+	it("finds a Checkpoint further along than its road mile suggests", () => {
+		// Six vertices along the equator; mile 10 of 100 sits at the fourth.
+		const line: LngLat[] = [
+			[0, 0],
+			[1, 0],
+			[2, 0],
+			[3, 0],
+			[4, 0],
+			[5, 0],
+		];
+		const locate = mileLocator(line, [
+			{ mile: 0, at: [0, 0] },
+			{ mile: 10, at: [3, 0] },
+			{ mile: 100, at: [5, 0] },
+		]);
+		expect(locate.pointAt(10)).toEqual([3, 0]);
+		expect(locate.pointAt(55)).toEqual([4, 0]);
+	});
+
+	it("keeps searching forward, not back, where a Route passes near itself", () => {
+		// Out along y = 0, back along y = 0.0005 (about 55 m away), then north.
+		const line: LngLat[] = [
+			[0, 0],
+			[4, 0],
+			[4, 0.0005],
+			[0, 0.0005],
+			[0, 1],
+		];
+		const locate = mileLocator(line, [
+			{ mile: 0, at: [0, 0] },
+			{ mile: 100, at: [3, 0] },
+			{ mile: 200, at: [3, 0.0005] },
+			{ mile: 300, at: [0, 1] },
+		]);
+		const [x1, y1] = locate.pointAt(100);
+		expect(x1).toBeCloseTo(3, 9);
+		expect(y1).toBe(0);
+		const [x2, y2] = locate.pointAt(200);
+		expect(x2).toBeCloseTo(3, 9);
+		expect(y2).toBeCloseTo(0.0005, 9);
+	});
+
 	it("snaps a Checkpoint that sits beside the line onto it", () => {
 		const locate = mileLocator(LINE, [
 			{ mile: 0, at: [0, 0] },

@@ -3,9 +3,13 @@ import type { CorridorCell } from "@/api/types";
 import {
 	buildFieldGrid,
 	cellValuesAt,
+	type FieldGrid,
+	fieldGridBuffers,
 	hoursWithData,
+	pixelOf,
 	renderField,
 	renderLevels,
+	rowLatitude,
 } from "./field";
 import { bandPalette, noDataColour } from "./scales";
 
@@ -32,12 +36,12 @@ function block(wind: (number | null)[]): CorridorCell[] {
 }
 
 function pixelAt(
-	grid: ReturnType<typeof buildFieldGrid>,
+	grid: FieldGrid,
 	pixels: Uint8ClampedArray,
 	lng: number,
 	lat: number,
 ) {
-	const [x, y] = grid.pixelOf(lng, lat);
+	const [x, y] = pixelOf(grid, lng, lat);
 	const i = (y * grid.width + x) * 4;
 	return [...pixels.slice(i, i + 4)];
 }
@@ -86,8 +90,41 @@ describe("buildFieldGrid", () => {
 		expect(south).toBeLessThan(39);
 		expect(north).toBeGreaterThan(41);
 		// Mercator stretches rows towards the pole: the middle row is north of the mean latitude.
-		const middle = grid.rowLatitude(Math.floor(grid.height / 2));
+		const middle = rowLatitude(grid, Math.floor(grid.height / 2));
 		expect(middle).toBeGreaterThan((south + north) / 2);
+	});
+
+	it("is plain data a Web Worker can hand over without copying", () => {
+		const grid = buildFieldGrid(block([0]), 0.5);
+		const buffers = fieldGridBuffers(grid);
+		const { port1, port2 } = new MessageChannel();
+		try {
+			expect(() => port1.postMessage(grid, buffers)).not.toThrow();
+			// Handed over: the sender's arrays are detached.
+			expect(grid.coverage.byteLength).toBe(0);
+		} finally {
+			port1.close();
+			port2.close();
+		}
+	});
+
+	it("honours the Corridor's grid step", () => {
+		// A 5 × 5 block 1° apart, as the API sends for very long trips.
+		const cells: CorridorCell[] = [];
+		for (let i = -2; i <= 2; i += 1) {
+			for (let j = -2; j <= 2; j += 1) cells.push(cell(40 + i, -105 + j, [50]));
+		}
+		const grid = buildFieldGrid(cells, 1);
+		const pixels = renderField(
+			grid,
+			cellValuesAt(cells, "wind", 0),
+			bandPalette("wind", "dark"),
+			noDataColour("dark"),
+		);
+		const severe = [...bandPalette("wind", "dark")(50)];
+		expect(pixelAt(grid, pixels, -105, 40)).toEqual(severe);
+		expect(pixelAt(grid, pixels, -104.5, 40.5)).toEqual(severe);
+		expect(grid.bounds[0]).toBeLessThan(-108);
 	});
 });
 
@@ -123,19 +160,21 @@ describe("renderField", () => {
 
 	it("interpolates smoothly between neighbouring cells", () => {
 		const cells = [
-			...block([20]).filter((c) => c.lng < -105),
-			...block([60]).filter((c) => c.lng >= -105),
+			...block([30]).filter((c) => c.lng < -105),
+			...block([50]).filter((c) => c.lng >= -105),
 		];
 		const grid = buildFieldGrid(cells, 0.5);
-		const values = cellValuesAt(cells, "wind", 0);
-		// Sample the field itself (before colouring) across the boundary.
-		const west = grid.sample(values, -105.5, 40);
-		const middle = grid.sample(values, -105.25, 40);
-		const east = grid.sample(values, -105, 40);
-		expect(west).toBeLessThan(middle);
-		expect(middle).toBeLessThan(east);
-		expect(middle).toBeGreaterThan(30);
-		expect(middle).toBeLessThan(50);
+		const pixels = renderField(
+			grid,
+			cellValuesAt(cells, "wind", 0),
+			bandPalette("wind", theme),
+			noDataColour(theme),
+		);
+		const colour = (mph: number) => [...bandPalette("wind", theme)(mph)];
+		expect(pixelAt(grid, pixels, -105.5, 40)).toEqual(colour(30));
+		// Halfway, the field is about 40 mph: the High band.
+		expect(pixelAt(grid, pixels, -105.25, 40)).toEqual(colour(40));
+		expect(pixelAt(grid, pixels, -105, 40)).toEqual(colour(50));
 	});
 
 	it("paints Unknown cells as no data, never in a wind colour", () => {

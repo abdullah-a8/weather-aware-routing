@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Corridor, Plan } from "@/api/types";
@@ -269,7 +269,7 @@ describe("CorridorHeatmap", () => {
 		);
 	});
 
-	it("goes under the Routes and fades in once painted", () => {
+	it("builds its field after the first render, then goes under the Routes and fades in", async () => {
 		render(
 			withStore(
 				<>
@@ -278,6 +278,10 @@ describe("CorridorHeatmap", () => {
 				</>,
 			),
 		);
+		// The Routes are drawn at once; the heatmap waits for its field.
+		expect(map.getLayer(LAYERS.selectedLine)).toBeTruthy();
+		expect(map.getLayer(LAYERS.heatmap)).toBeFalsy();
+		await waitFor(() => expect(map.getLayer(LAYERS.heatmap)).toBeTruthy());
 
 		const ids = map.layerIds();
 		expect(ids.indexOf(LAYERS.heatmap)).toBe(
@@ -287,8 +291,9 @@ describe("CorridorHeatmap", () => {
 		expect(map.getSource(SOURCES.heatmap)?.pause).toHaveBeenCalled();
 	});
 
-	it("repaints for a new hour and hides when switched off", () => {
+	it("repaints for a new hour and hides when switched off", async () => {
 		render(withStore(<CorridorHeatmap corridor={corridor} />));
+		await waitFor(() => expect(map.getSource(SOURCES.heatmap)).toBeTruthy());
 		const source = map.getSource(SOURCES.heatmap);
 		const painted = source?.pause.mock.calls.length ?? 0;
 

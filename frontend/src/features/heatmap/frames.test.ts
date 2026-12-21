@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Corridor, CorridorCell } from "@/api/types";
 import wyoming from "@/test/fixtures/wyoming-high-wind.corridor.json";
-import { buildFieldGrid, cellValuesAt, renderLayer } from "./field";
+import { buildFieldGrid, cellValuesAt, pixelOf, renderLayer } from "./field";
 import { blendFrames, createFrameCache } from "./frames";
 import { bandPalette, noDataColour } from "./scales";
 
@@ -85,7 +85,7 @@ describe("a Forecast Hour whose next hour is missing", () => {
 	const pixel = (layer: "risk" | "wind" | "rain" | "snow") => {
 		const out = new Uint8ClampedArray(block.width * block.height * 4);
 		cache.paint(layer, 0, out);
-		const [x, y] = block.pixelOf(-105, 40);
+		const [x, y] = pixelOf(block, -105, 40);
 		const i = (y * block.width + x) * 4;
 		return [...out.slice(i, i + 4)];
 	};

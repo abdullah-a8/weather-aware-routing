@@ -25,16 +25,18 @@ import { type HeatmapLayer, mixRGBA, type RGBA } from "./scales";
  * On every layer, where the grid points with no forecast (Unknown) hold at
  * least half the weight, the pixel is painted as no data, never as weather.
  */
+/**
+ * Plain data only (numbers and typed arrays), so a Web Worker can build it
+ * and hand it over without copying (see `fieldGridBuffers`).
+ */
 export type FieldGrid = {
 	/** [west, south, east, north] of the raster. */
 	bounds: [number, number, number, number];
 	width: number;
 	height: number;
-	/** Pixel column and row containing a point. */
-	pixelOf: (lng: number, lat: number) => [number, number];
-	rowLatitude: (row: number) => number;
-	/** Bilinear value of a field at a point; NaN where no cell has one. */
-	sample: (values: Float32Array, lng: number, lat: number) => number;
+	/** Web Mercator y (see `mercatorY`) of the north edge, and of north minus south. */
+	top: number;
+	spanY: number;
 	/**
 	 * Per pixel: the four surrounding grid points and position among them.
 	 * Indices past the cells are ghost points; −1 is nothing at all.
@@ -71,7 +73,7 @@ export function buildFieldGrid(
 ): FieldGrid {
 	const lat0 = Math.min(...cells.map((c) => c.lat));
 	const lng0 = Math.min(...cells.map((c) => c.lng));
-	const index = new Map<string, number>();
+	const index = new Map<number, number>();
 	cells.forEach((c, i) => {
 		index.set(
 			key(Math.round((c.lat - lat0) / step), Math.round((c.lng - lng0) / step)),
@@ -81,7 +83,7 @@ export function buildFieldGrid(
 	const cellAt = (i: number, j: number) => index.get(key(i, j)) ?? -1;
 
 	// Ghost points: empty lattice points next to the Corridor, made on demand.
-	const ghosts = new Map<string, number>();
+	const ghosts = new Map<number, number>();
 	const ghostStart: number[] = [0];
 	const ghostCells: number[] = [];
 	const ghostWeights: number[] = [];
@@ -120,7 +122,7 @@ export function buildFieldGrid(
 	);
 	const width = Math.max(2, Math.round((east - west) * pxPerDeg));
 	const height = Math.max(2, Math.round(spanY * pxPerDeg));
-	const rowLatitude = (row: number) =>
+	const latitudeOfRow = (row: number) =>
 		latitudeOf(top - ((row + 0.5) / height) * spanY);
 	const columnLongitude = (column: number) =>
 		west + ((column + 0.5) / width) * (east - west);
@@ -132,7 +134,7 @@ export function buildFieldGrid(
 	const coverage = new Float32Array(pixels);
 
 	for (let y = 0; y < height; y += 1) {
-		const gi = (rowLatitude(y) - lat0) / step;
+		const gi = (latitudeOfRow(y) - lat0) / step;
 		for (let x = 0; x < width; x += 1) {
 			const p = y * width + x;
 			const gj = (columnLongitude(x) - lng0) / step;
@@ -175,32 +177,8 @@ export function buildFieldGrid(
 		bounds: [west, south, east, north],
 		width,
 		height,
-		pixelOf: (lng, lat) => [
-			clamp(Math.floor(((lng - west) / (east - west)) * width), 0, width - 1),
-			clamp(
-				Math.floor(((top - mercatorY(lat)) / spanY) * height),
-				0,
-				height - 1,
-			),
-		],
-		rowLatitude,
-		sample: (values, lng, lat) => {
-			const gi = (lat - lat0) / step;
-			const gj = (lng - lng0) / step;
-			const i0 = Math.floor(gi);
-			const j0 = Math.floor(gj);
-			return bilinear(
-				withGhosts(grid, values),
-				[
-					nodeAt(i0, j0),
-					nodeAt(i0, j0 + 1),
-					nodeAt(i0 + 1, j0),
-					nodeAt(i0 + 1, j0 + 1),
-				],
-				gi - i0,
-				gj - j0,
-			);
-		},
+		top,
+		spanY,
 		corners,
 		fractions,
 		cellCount: cells.length,
@@ -211,6 +189,38 @@ export function buildFieldGrid(
 		nodeValues: new Float32Array(cells.length + ghostStart.length - 1),
 	};
 	return grid;
+}
+
+/** The typed arrays' buffers, to transfer a grid from a Web Worker. */
+export function fieldGridBuffers(grid: FieldGrid): ArrayBuffer[] {
+	return [
+		grid.corners,
+		grid.fractions,
+		grid.coverage,
+		grid.ghostStart,
+		grid.ghostCells,
+		grid.ghostWeights,
+		grid.nodeValues,
+	].map((array) => array.buffer as ArrayBuffer);
+}
+
+/** Pixel column and row of the raster containing a point. */
+export function pixelOf(
+	grid: FieldGrid,
+	lng: number,
+	lat: number,
+): [number, number] {
+	const { bounds, width, height, top, spanY } = grid;
+	const [west, , east] = bounds;
+	return [
+		clamp(Math.floor(((lng - west) / (east - west)) * width), 0, width - 1),
+		clamp(Math.floor(((top - mercatorY(lat)) / spanY) * height), 0, height - 1),
+	];
+}
+
+/** Latitude of the centre of a raster row. */
+export function rowLatitude(grid: FieldGrid, row: number): number {
+	return latitudeOf(grid.top - ((row + 0.5) / grid.height) * grid.spanY);
 }
 
 const COLUMNS = {
@@ -403,29 +413,6 @@ function paintColour(
 	out[o + 3] = a * coverage;
 }
 
-/** Bilinear interpolation over the corners present; NaN when none has a value. */
-function bilinear(
-	values: Float32Array,
-	[c00, c01, c10, c11]: readonly number[],
-	fi: number,
-	fj: number,
-): number {
-	let sum = 0;
-	let weight = 0;
-	const add = (cell: number, w: number) => {
-		if (cell < 0 || w === 0) return;
-		const v = values[cell];
-		if (Number.isNaN(v)) return;
-		sum += v * w;
-		weight += w;
-	};
-	add(c00, (1 - fi) * (1 - fj));
-	add(c01, (1 - fi) * fj);
-	add(c10, fi * (1 - fj));
-	add(c11, fi * fj);
-	return weight === 0 ? Number.NaN : sum / weight;
-}
-
 /** Cell values followed by each ghost point's weighted average of its neighbours. */
 function withGhosts(grid: FieldGrid, values: Float32Array): Float32Array {
 	const { nodeValues, ghostStart, ghostCells, ghostWeights } = grid;
@@ -476,8 +463,9 @@ function kernelTotal(): number {
 	return total;
 }
 
-function key(i: number, j: number): string {
-	return `${i},${j}`;
+/** A lattice position as one number (rows and columns stay within ±2^15). */
+function key(i: number, j: number): number {
+	return (i + 32_768) * 65_536 + (j + 32_768);
 }
 
 /** Web Mercator y, in degree-like units (equal to longitude degrees at the equator). */

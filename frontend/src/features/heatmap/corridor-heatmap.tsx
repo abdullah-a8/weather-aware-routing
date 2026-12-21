@@ -1,5 +1,5 @@
 import type { CanvasSource, Map as MapLibreMap } from "maplibre-gl";
-import { useEffect, useMemo } from "react";
+import { useEffect, useState } from "react";
 import type { Corridor } from "@/api/types";
 import { useMap } from "@/components/ui/map";
 import {
@@ -13,7 +13,8 @@ import {
 	usePlanViewStore,
 } from "@/features/plan/plan-view-store";
 import type { Theme } from "@/lib/risk";
-import { buildFieldGrid, type FieldGrid } from "./field";
+import type { FieldGrid } from "./field";
+import { buildFieldGridOffThread } from "./field-builder";
 import { createFrameCache } from "./frames";
 import type { HeatmapLayer } from "./scales";
 
@@ -22,7 +23,8 @@ const OPACITY = 0.9;
 /**
  * The Corridor weather field as a MapLibre canvas source under the Routes.
  *
- * The grid geometry is prepared once per Corridor; each slider tick (or
+ * The grid geometry is prepared once per Corridor, in a Web Worker, and the
+ * layer fades in when it is ready; each slider tick (or
  * playback frame) repaints a small canvas from the blended hourly values and
  * uploads it as one texture, which the GPU stretches smoothly over the map.
  * Updates are coalesced to one per animation frame and never touch React.
@@ -30,17 +32,37 @@ const OPACITY = 0.9;
 export function CorridorHeatmap({ corridor }: { corridor: Corridor }) {
 	const { map, isLoaded, resolvedTheme } = useMap();
 	const store = usePlanViewStore();
-	const grid = useMemo(
-		() => buildFieldGrid(corridor.cells, corridor.step_deg),
-		[corridor],
-	);
+	const grid = useFieldGrid(corridor);
 
 	useEffect(() => {
-		if (!map || !isLoaded) return;
+		if (!map || !isLoaded || !grid) return;
 		return mountHeatmap(map, grid, corridor, store, resolvedTheme);
 	}, [map, isLoaded, grid, corridor, store, resolvedTheme]);
 
 	return null;
+}
+
+/** The Corridor's field grid once built off the main thread; null until then. */
+function useFieldGrid(corridor: Corridor): FieldGrid | null {
+	const [built, setBuilt] = useState<{
+		corridor: Corridor;
+		grid: FieldGrid;
+	} | null>(null);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		buildFieldGridOffThread(
+			corridor.cells,
+			corridor.step_deg,
+			controller.signal,
+		).then(
+			(grid) => setBuilt({ corridor, grid }),
+			() => {}, // Aborted: a newer Corridor took over.
+		);
+		return () => controller.abort();
+	}, [corridor]);
+
+	return built?.corridor === corridor ? built.grid : null;
 }
 
 function mountHeatmap(

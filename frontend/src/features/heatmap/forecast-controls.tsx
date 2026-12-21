@@ -95,7 +95,7 @@ export function ForecastControls({
 						const next = values[0] as PlanViewState["layer"] | undefined;
 						if (next) store.set({ layer: next });
 					}}
-					className="hidden shrink-0 sm:flex"
+					className="hidden shrink-0 lg:flex"
 				>
 					{LAYER_CHOICES.map((choice) => (
 						<ToggleGroupItem
@@ -182,7 +182,7 @@ function HourSlider({ label }: { label: string }) {
 	);
 }
 
-/** On narrow screens the layer choice is a native select, one tap wide. */
+/** Where the map is narrow the layer choice is a native select, one tap wide. */
 function MobileLayerSelect({
 	layer,
 	disabled,
@@ -198,7 +198,7 @@ function MobileLayerSelect({
 			value={layer}
 			disabled={disabled}
 			onChange={(e) => onChange(e.target.value as PlanViewState["layer"])}
-			className="h-7 w-32 shrink-0 rounded-md border bg-background px-1.5 text-xs sm:hidden"
+			className="h-7 w-32 shrink-0 rounded-md border bg-background px-1.5 text-xs lg:hidden"
 		>
 			{LAYER_CHOICES.map((choice) => (
 				<option key={choice.value} value={choice.value}>

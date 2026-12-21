@@ -64,5 +64,7 @@ export function mapPadding(map: MapLibreMap) {
 		const height = map.getContainer().clientHeight;
 		return { top: 56, right: 48, left: 24, bottom: height * SHEET_SHARE + 104 };
 	}
-	return { top: 72, right: 72, bottom: 150, left: 72 };
+	// A narrow map (tablets) gets narrower side margins.
+	const side = map.getContainer().clientWidth < 700 ? 32 : 72;
+	return { top: 72, right: side, bottom: 150, left: side };
 }

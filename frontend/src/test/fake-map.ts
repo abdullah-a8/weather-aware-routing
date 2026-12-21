@@ -31,7 +31,11 @@ export class FakeMap {
 	paint = new Map<string, Record<string, unknown>>();
 	listeners: { type: string; layer?: string; listener: Listener }[] = [];
 	canvas = { style: { cursor: "" } };
-	container = { clientHeight: 800, querySelector: () => null };
+	container = {
+		clientHeight: 800,
+		clientWidth: 1000,
+		querySelector: () => null,
+	};
 	zoom = 5;
 	easeTo = vi.fn();
 	fitBounds = vi.fn();

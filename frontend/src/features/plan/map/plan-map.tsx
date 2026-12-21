@@ -57,7 +57,7 @@ export function PlanMap({ plan, selected, onSelectRoute }: PlanMapProps) {
 				weather={
 					corridor.isSuccess ? "ready" : corridor.isError ? "failed" : "loading"
 				}
-				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:right-auto md:left-4 md:w-[min(40rem,calc(100%-9rem))] md:group-data-[sheet]/main:bottom-4"
+				className="absolute inset-x-2 z-10 transition-[bottom] duration-300 ease-out group-data-[sheet=open]/main:bottom-[calc(62%+0.5rem)] group-data-[sheet=peek]/main:bottom-[calc(7rem+0.5rem)] md:inset-x-4 md:right-12 md:group-data-[sheet]/main:bottom-4 lg:right-auto lg:w-[min(40rem,calc(100%-9rem))]"
 			/>
 		</div>
 	);

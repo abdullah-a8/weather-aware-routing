@@ -32,11 +32,11 @@ from providers.scenarios.recording import record_scenario
 from providers.scenarios.registry import scenario_path
 
 logger = logging.getLogger("providers.scenarios.record")
-_RATE_LIMIT_PAUSE_S = 65.0
+RATE_LIMIT_PAUSE_S = 65.0
 _ATTEMPTS = 3
 
 
-class _Complete:
+class CompleteForecasts:
     """Fails the recording rather than storing gaps, and waits out Open-Meteo's per-minute
     limit instead of giving up."""
 
@@ -56,8 +56,8 @@ class _Complete:
                 if attempt == _ATTEMPTS:
                     raise
                 attempt += 1
-                logger.warning("Open-Meteo is throttling; waiting %.0f s", _RATE_LIMIT_PAUSE_S)
-                await asyncio.sleep(_RATE_LIMIT_PAUSE_S)
+                logger.warning("Open-Meteo is throttling; waiting %.0f s", RATE_LIMIT_PAUSE_S)
+                await asyncio.sleep(RATE_LIMIT_PAUSE_S)
                 continue
             missing = sum(s is None for s in series)
             if missing:
@@ -70,7 +70,7 @@ async def _record(slug: str, api_key: str) -> None:
         scenario = await record_scenario(
             SCENARIOS[slug],
             routes=HereRouteProvider(client, api_key, towns=HerePlaceSearch(client, api_key)),
-            forecasts=_Complete(
+            forecasts=CompleteForecasts(
                 OpenMeteoForecastProvider(client, endpoint=HISTORICAL_FORECAST_API, chunk_size=50)
             ),
         )

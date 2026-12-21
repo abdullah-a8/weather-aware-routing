@@ -27,6 +27,7 @@ class ErrorCode(StrEnum):
     VALIDATION_ERROR = "validation_error"
     BAD_REQUEST = "bad_request"
     NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
     SCENARIO_PLAN_RERUN = "scenario_plan_rerun"
     RATE_LIMITED = "rate_limited"
     NO_ROUTE_FOUND = "no_route_found"

@@ -52,6 +52,7 @@ def test_every_error_code_is_enumerated(schemas: dict[str, Any]) -> None:
         "validation_error",
         "bad_request",
         "not_found",
+        "method_not_allowed",
         "scenario_plan_rerun",
         "rate_limited",
         "no_route_found",

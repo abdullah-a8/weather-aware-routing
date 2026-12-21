@@ -105,6 +105,32 @@ describe("TripForm", () => {
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
+	it("checks a field when the driver leaves it, then again as it changes", async () => {
+		const { user } = renderForm();
+
+		await user.click(loadWeight());
+		expect(screen.queryByText("Enter the load in pounds")).toBeNull();
+		await user.tab();
+
+		expect(await screen.findByText("Enter the load in pounds")).toBeVisible();
+		expect(loadWeight()).toHaveAttribute("aria-invalid", "true");
+		// Not the untouched fields.
+		expect(screen.queryByText("Pick a start from the list")).toBeNull();
+
+		await user.type(loadWeight(), "42000");
+		await waitFor(() =>
+			expect(screen.queryByText("Enter the load in pounds")).toBeNull(),
+		);
+	});
+
+	it("focuses the first invalid field on submit", async () => {
+		const { user } = renderForm();
+
+		await user.click(submit());
+
+		await waitFor(() => expect(origin()).toHaveFocus());
+	});
+
 	it("clears the errors of a failed submit as the fields are filled", async () => {
 		const { user } = renderForm();
 		await user.click(submit());

@@ -66,6 +66,8 @@ export function TripForm({
 }: TripFormProps) {
 	const form = useForm<TripFormValues, unknown, ValidTrip>({
 		resolver: zodResolver(tripSchema),
+		// Checked when the driver leaves a field, then live as it changes.
+		mode: "onTouched",
 		defaultValues: defaultTripValues(new Date()),
 	});
 	const { control, setValue, getValues } = form;
@@ -97,14 +99,16 @@ export function TripForm({
 		);
 	}, [fieldError, setError]);
 
-	// Read while rendering, so the form tracks it and handlers see it change.
-	const { isSubmitted } = form.formState;
-	const revalidate = () => ({ shouldValidate: isSubmitted });
+	// Read while rendering, so the form tracks them and handlers see them change.
+	const { isSubmitted, touchedFields } = form.formState;
+	const revalidate = (name: "origin" | "destination") => ({
+		shouldValidate: isSubmitted || !!touchedFields[name],
+	});
 
 	function swapPlaces() {
 		const [from, to] = getValues(["origin", "destination"]);
-		setValue("origin", to, revalidate());
-		setValue("destination", from, revalidate());
+		setValue("origin", to, revalidate("origin"));
+		setValue("destination", from, revalidate("destination"));
 	}
 
 	const sampling = (): ScenarioPlanRequest => {

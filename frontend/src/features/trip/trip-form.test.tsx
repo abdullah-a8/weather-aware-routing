@@ -34,6 +34,19 @@ const loadWeight = () => screen.getByRole("textbox", { name: "Load Weight" });
 const submit = () => screen.getByRole("button", { name: "Plan routes" });
 const settings = () => screen.getByRole("button", { name: "Trip settings" });
 const tareWeight = () => screen.getByRole("textbox", { name: "Tare weight" });
+const departureTime = () =>
+	screen.getByRole("combobox", { name: "Departure Time" });
+
+/** Opens the Departure Time picker and picks a day, then a time. */
+async function pickDeparture(
+	user: ReturnType<typeof userEvent.setup>,
+	day: string,
+	time: string,
+) {
+	await user.click(departureTime());
+	await user.click(screen.getByRole("option", { name: day }));
+	await user.click(screen.getByRole("option", { name: time }));
+}
 
 /** A tooltip on screen, by its text (a hidden copy may describe the control). */
 const findTooltip = (text: string) =>
@@ -115,15 +128,28 @@ describe("TripForm", () => {
 		});
 	});
 
-	describe("default Departure Time", () => {
-		const departureTime = () => screen.getByLabelText("Departure Time");
+	it("departs tomorrow at 08:00 before an Origin is chosen, early enough for no US zone to refuse", () => {
+		browserAt("America/Los_Angeles", [2026, 12, 21, 23, 30]);
+		renderForm();
 
-		it("is tomorrow at 08:00 before an Origin is chosen, early enough for no US zone to refuse", () => {
-			browserAt("America/Los_Angeles", [2026, 12, 21, 23, 30]);
-			renderForm();
+		expect(departureTime()).toHaveTextContent("Tomorrow, 8:00 AM");
+	});
 
-			expect(departureTime()).toHaveValue("2026-12-22T08:00");
+	it("submits the Departure Time picked, as the Origin's wall clock", async () => {
+		const { user, onSubmit } = renderForm();
+
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "42000",
 		});
+		await pickDeparture(user, "Wed 23 Dec", "2:45 PM");
+		expect(departureTime()).toHaveTextContent("Wed 23 Dec, 2:45 PM");
+		await user.click(submit());
+
+		expect(onSubmit).toHaveBeenCalledWith(
+			expect.objectContaining({ departure_time: "2026-12-23T14:45" }),
+		);
 	});
 
 	it("explains every missing field instead of submitting", async () => {
@@ -329,10 +355,11 @@ describe("TripForm", () => {
 
 	it("says the Departure Time is in the Origin's local time, in a tooltip", async () => {
 		const { user } = renderForm();
-		const departs = screen.getByLabelText("Departure Time");
-		expect(departs).toHaveAccessibleDescription("In the Origin's local time");
+		expect(departureTime()).toHaveAccessibleDescription(
+			"In the Origin's local time",
+		);
 
-		await user.hover(departs);
+		await user.hover(departureTime());
 
 		expect(await findTooltip("In the Origin's local time")).toBeVisible();
 	});
@@ -340,20 +367,20 @@ describe("TripForm", () => {
 	it("shows the Departure Time and Load errors under their row, each describing its field", async () => {
 		const { user } = renderForm();
 
-		fireEvent.change(screen.getByLabelText("Departure Time"), {
-			target: { value: "" },
-		});
+		await pickDeparture(user, "Today, Mon 21 Dec", "6:30 AM");
+		// Two hours later, with the form still open, 6:30 AM is too long ago.
+		browserAt("America/Denver", [2026, 12, 21, 14, 30]);
 		await user.click(submit());
 
-		expect(screen.getByLabelText("Departure Time")).toHaveAccessibleDescription(
-			"In the Origin's local time Pick a departure time",
+		expect(departureTime()).toHaveAccessibleDescription(
+			"In the Origin's local time Can't be more than an hour ago",
 		);
 		expect(loadWeight()).toHaveAccessibleDescription(
 			expect.stringMatching(/Enter the load in pounds$/),
 		);
 	});
 
-	it("refuses a Departure Time more than an hour ago", async () => {
+	it("refuses a Departure Time that has slipped more than an hour into the past", async () => {
 		const { user, onSubmit } = renderForm();
 
 		await fillTrip(user, {
@@ -361,14 +388,14 @@ describe("TripForm", () => {
 			to: "Salt Lake City",
 			load: "42000",
 		});
-		fireEvent.change(screen.getByLabelText("Departure Time"), {
-			target: { value: "2026-12-20T09:00" },
-		});
+		await pickDeparture(user, "Today, Mon 21 Dec", "6:30 AM");
+		browserAt("America/Denver", [2026, 12, 21, 14, 30]);
 		await user.click(submit());
 
 		expect(
 			await screen.findByText("Can't be more than an hour ago"),
 		).toBeInTheDocument();
+		expect(departureTime()).toHaveAttribute("aria-invalid", "true");
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
@@ -520,9 +547,6 @@ describe("TripForm", () => {
 		expect(
 			await screen.findByText("Departure Time is outside the forecast range."),
 		).toBeInTheDocument();
-		expect(screen.getByLabelText("Departure Time")).toHaveAttribute(
-			"aria-invalid",
-			"true",
-		);
+		expect(departureTime()).toHaveAttribute("aria-invalid", "true");
 	});
 });

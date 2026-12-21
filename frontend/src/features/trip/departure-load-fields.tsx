@@ -1,15 +1,14 @@
 import { type ReactNode, useState } from "react";
 import { type Control, useController, useWatch } from "react-hook-form";
 import { FieldError } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatPounds } from "@/lib/format";
+import { DeparturePicker } from "./departure-picker";
 import {
-	departureWindow,
 	MAX_GROSS_LB,
 	type TripFormValues,
 	type ValidTrip,
@@ -22,14 +21,13 @@ type DepartureLoadFieldsProps = {
 
 /**
  * Departure Time and Load Weight side by side, with no labels on screen:
- * the Load says what it is in its placeholder and unit, and each explains
- * itself in a tooltip. Their errors sit under the row.
+ * the Departure Time reads as a day and time, the Load says what it is in its
+ * placeholder and unit, and each explains itself in a tooltip. Their errors sit under the row.
  */
 export function DepartureLoadFields({ control }: DepartureLoadFieldsProps) {
 	const departure = useController({ control, name: "departure_time" });
 	const load = useController({ control, name: "load_weight_lb" });
 	const tare = useWatch({ control, name: "tare_weight_lb" });
-	const { earliest, latest } = departureWindow(new Date());
 	const allowance =
 		tare !== null && !Number.isNaN(tare) && tare < MAX_GROSS_LB
 			? ` Up to ${formatPounds(MAX_GROSS_LB - tare)} lb with a ${formatPounds(tare)} lb tare.`
@@ -44,16 +42,11 @@ export function DepartureLoadFields({ control }: DepartureLoadFieldsProps) {
 					<label htmlFor="departure_time" className="sr-only">
 						Departure Time
 					</label>
-					<Input
+					<DeparturePicker
 						id="departure_time"
-						type="datetime-local"
-						step={60}
-						min={earliest}
-						max={latest}
 						{...departure.field}
 						aria-invalid={departure.fieldState.invalid || undefined}
 						aria-describedby="departure_time-help departure_time-error"
-						className="h-10 px-3 tabular-nums"
 					/>
 					<span id="departure_time-help" className="sr-only">
 						{departureHint}

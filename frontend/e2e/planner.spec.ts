@@ -42,6 +42,41 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page, request }) => {
 	await expect(page).toHaveURL(/\/\?from=/);
 });
 
+test("an earlier Plan's Trip departs tomorrow at 8:00 AM, changed from the keyboard in a day and time popover level with the Load", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	await page.goto(`/?from=${id}`);
+	const departs = page.getByRole("combobox", { name: "Departure Time" });
+	await expect(departs).toHaveText("Tomorrow, 8:00 AM");
+	const load = page.getByRole("textbox", { name: "Load Weight" });
+	const [a, b] = [await departs.boundingBox(), await load.boundingBox()];
+	expect(a?.y).toBe(b?.y);
+	expect(a?.height).toBe(40);
+	expect(b?.height).toBe(40);
+
+	await departs.focus();
+	await page.keyboard.press("ArrowDown");
+	const days = page.getByRole("listbox", { name: "Day" });
+	await expect(days.getByRole("option", { name: /^Tomorrow, / })).toBeFocused();
+	// The day after tomorrow, then a quarter hour later.
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await page.keyboard.press("Tab");
+	await expect(
+		page.getByRole("listbox", { name: "Time" }).getByRole("option", {
+			name: "8:00 AM",
+		}),
+	).toBeFocused();
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+
+	await expect(departs).toHaveText(/^\w{3} \d{1,2} \w{3}, 8:15 AM$/);
+	await expect(departs).toBeFocused();
+	await expect(days).toBeHidden();
+});
+
 test.describe("on a light system", () => {
 	test.use({ colorScheme: "light" });
 

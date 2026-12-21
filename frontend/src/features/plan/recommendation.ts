@@ -185,7 +185,7 @@ function reason(
  * The one fact a Route loses on, short enough for a chip on its card:
  * "75 mi No Travel", "+0.05 avg. risk", "22 min slower".
  */
-export function lossChip(comparison: Comparison): string {
+function lossChip(comparison: Comparison): string {
 	const {
 		criterion,
 		recommended_value: mine,

@@ -98,6 +98,16 @@ describe("Planner", () => {
 			destination: { label: "Salt Lake City, UT" },
 			load_weight_lb: 42_000,
 		});
+		// The API rejects any field it does not document.
+		expect(Object.keys(sent as object).sort()).toEqual([
+			"departure_time",
+			"destination",
+			"hours_of_service",
+			"load_weight_lb",
+			"origin",
+			"sampling_interval_mi",
+			"tare_weight_lb",
+		]);
 	});
 
 	it("shows what it is doing while the Plan is built", async () => {
@@ -144,6 +154,25 @@ describe("Planner", () => {
 		await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
 		expect(input).toHaveAccessibleDescription(
 			expect.stringContaining("Load Weight exceeds this route's limit."),
+		);
+	});
+
+	it("marks a Departure Time the Origin's clocks skip in spring", async () => {
+		const { user } = renderPlanner(() =>
+			apiError(
+				422,
+				"validation_error",
+				"2:30 AM does not exist in Denver on this date: the clocks skip it.",
+				{ field: "departure_time" },
+			),
+		);
+
+		await planSampleTrip(user);
+
+		const input = screen.getByLabelText("Departure Time");
+		await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+		expect(input).toHaveAccessibleDescription(
+			expect.stringContaining("the clocks skip it"),
 		);
 	});
 

@@ -18,7 +18,7 @@ import { PlacePicker } from "./place-picker";
 import {
 	createTripSchema,
 	defaultTripValues,
-	MAX_GROSS_LB,
+	isOverGross,
 	type TripFieldName,
 	type TripFormValues,
 	toCreatePlanRequest,
@@ -144,10 +144,9 @@ export function TripForm({
 			// focused on it when no field before it is wrong; and to show it
 			// beside a Gross Weight over the limit, which is reported on the Load.
 			const [load, tare] = getValues(["load_weight_lb", "tare_weight_lb"]);
-			const overGross = (load ?? 0) + (tare ?? 0) > MAX_GROSS_LB;
 			const onlyTare =
 				!!errors.tare_weight_lb && Object.keys(errors).length === 1;
-			if (errors.tare_weight_lb || overGross)
+			if (errors.tare_weight_lb || isOverGross(load, tare))
 				setSettings({ open: true, focus: onlyTare ? "tare" : "keep" });
 		},
 	);

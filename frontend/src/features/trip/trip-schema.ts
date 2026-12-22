@@ -10,6 +10,11 @@ export const SAMPLING_INTERVALS = [
 	10, 25, 50,
 ] as const satisfies readonly SamplingIntervalMi[];
 
+/** Whether the Gross Weight is over the limit; a missing weight counts as none. */
+export function isOverGross(load: number | null, tare: number | null): boolean {
+	return (load ?? 0) + (tare ?? 0) > MAX_GROSS_LB;
+}
+
 /** What the form holds. Field names match the API so its errors map 1:1. */
 export type TripFormValues = {
 	origin: Place | null;
@@ -100,7 +105,7 @@ export function createTripSchema(
 		})
 		.superRefine((trip, ctx) => {
 			const gross = trip.load_weight_lb + trip.tare_weight_lb;
-			if (gross > MAX_GROSS_LB) {
+			if (isOverGross(trip.load_weight_lb, trip.tare_weight_lb)) {
 				ctx.addIssue({
 					code: "custom",
 					path: ["load_weight_lb"],

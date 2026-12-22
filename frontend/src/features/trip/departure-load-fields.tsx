@@ -7,8 +7,10 @@ import {
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatPounds } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { DeparturePicker } from "./departure-picker";
 import {
+	isOverGross,
 	MAX_GROSS_LB,
 	type TripFormValues,
 	type ValidTrip,
@@ -24,7 +26,9 @@ type DepartureLoadFieldsProps = {
 /**
  * Departure Time and Load Weight side by side, with no labels on screen:
  * the Departure Time reads as a day and time, the Load says what it is in its
- * placeholder and unit, and each explains itself in a tooltip. Their errors sit under the row.
+ * placeholder and unit, and each explains itself in a tooltip. Each error sits
+ * under its own field; a Gross Weight over the limit, which the Tare Weight
+ * shares in, spans both.
  */
 export function DepartureLoadFields({
 	control,
@@ -41,49 +45,57 @@ export function DepartureLoadFields({
 	const departureHint = "In the Origin's local time";
 
 	return (
-		<div className="flex flex-col gap-1.5">
-			<div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
-				<Hinted hint={departureHint}>
-					<label htmlFor="departure_time" className="sr-only">
-						Departure Time
-					</label>
-					<DeparturePicker
-						id="departure_time"
-						{...departure.field}
-						originZone={originZone}
-						aria-invalid={departure.fieldState.invalid || undefined}
-						aria-describedby="departure_time-help departure_time-error"
-					/>
-					<span id="departure_time-help" className="sr-only">
-						{departureHint}
-					</span>
-				</Hinted>
-				<Hinted hint={loadHint}>
-					<label htmlFor="load_weight_lb" className="sr-only">
-						Load Weight
-					</label>
-					<WeightInput
-						id="load_weight_lb"
-						ref={load.field.ref}
-						value={load.field.value}
-						onChange={load.field.onChange}
-						onBlur={load.field.onBlur}
-						disabled={load.field.disabled}
-						placeholder="Load"
-						aria-invalid={load.fieldState.invalid || undefined}
-						aria-describedby="load_weight_lb-help load_weight_lb-error"
-						className="h-10"
-					/>
-					<span id="load_weight_lb-help" className="sr-only">
-						{loadHint}
-					</span>
-				</Hinted>
-			</div>
+		<div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-start gap-x-2 gap-y-1.5">
+			<Hinted hint={departureHint}>
+				<label htmlFor="departure_time" className="sr-only">
+					Departure Time
+				</label>
+				<DeparturePicker
+					id="departure_time"
+					{...departure.field}
+					originZone={originZone}
+					aria-invalid={departure.fieldState.invalid || undefined}
+					aria-describedby="departure_time-help departure_time-error"
+				/>
+				<span id="departure_time-help" className="sr-only">
+					{departureHint}
+				</span>
+			</Hinted>
+			<Hinted hint={loadHint}>
+				<label htmlFor="load_weight_lb" className="sr-only">
+					Load Weight
+				</label>
+				<WeightInput
+					id="load_weight_lb"
+					ref={load.field.ref}
+					value={load.field.value}
+					onChange={load.field.onChange}
+					onBlur={load.field.onBlur}
+					disabled={load.field.disabled}
+					placeholder="Load"
+					aria-invalid={load.fieldState.invalid || undefined}
+					aria-describedby="load_weight_lb-help load_weight_lb-error"
+					className="h-10"
+				/>
+				<span id="load_weight_lb-help" className="sr-only">
+					{loadHint}
+				</span>
+			</Hinted>
 			<FieldError
 				id="departure_time-error"
 				errors={[departure.fieldState.error]}
+				className="col-start-1 text-xs"
 			/>
-			<FieldError id="load_weight_lb-error" errors={[load.fieldState.error]} />
+			<FieldError
+				id="load_weight_lb-error"
+				errors={[load.fieldState.error]}
+				className={cn(
+					"text-xs",
+					isOverGross(load.field.value, tare)
+						? "col-span-2"
+						: "col-start-2 row-start-2",
+				)}
+			/>
 		</div>
 	);
 }

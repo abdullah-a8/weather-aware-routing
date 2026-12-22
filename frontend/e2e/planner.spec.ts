@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createScenarioPlan, expect, test } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
@@ -40,7 +40,40 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page, request }) => {
 	await expect(
 		page.getByRole("textbox", { name: "Tare weight" }),
 	).toBeVisible();
+	// It is about two weights, so it runs on under the Departure Time too.
+	const error = await boxOf(page.getByText(/^85,000 lb gross is over/));
+	const departs = await boxOf(
+		page.getByRole("combobox", { name: "Departure Time" }),
+	);
+	expect(error.x).toBe(departs.x);
+	expect(error.y).toBeGreaterThanOrEqual(departs.bottom);
 	await expect(page).toHaveURL(/\/\?from=/);
+});
+
+/** An element's box, or a failure that names it. */
+async function boxOf(locator: Locator) {
+	const box = await locator.boundingBox();
+	if (!box) throw new Error(`${locator} is not laid out`);
+	return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+}
+
+test.describe("the trip card on a 768 × 1024 tablet", () => {
+	test.use({ viewport: { width: 768, height: 1024 } });
+
+	test("shows the Load's error under the Load alone, beside the Departure Time", async ({
+		page,
+	}) => {
+		const departs = page.getByRole("combobox", { name: "Departure Time" });
+		const load = page.getByRole("textbox", { name: "Load Weight" });
+		await page.getByRole("button", { name: "Plan routes" }).click();
+
+		const column = await boxOf(load);
+		const error = await boxOf(page.getByText("Enter the load in pounds"));
+		expect(error.y).toBeGreaterThanOrEqual(column.bottom);
+		expect(error.x).toBeGreaterThanOrEqual(column.x);
+		expect(error.right).toBeLessThanOrEqual(column.right + 1);
+		expect(column.y).toBe((await boxOf(departs)).y);
+	});
 });
 
 test.describe("in the Origin's zone", () => {

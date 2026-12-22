@@ -268,7 +268,7 @@ describe("RouteLayers", () => {
 		// The 252 px peek and the bar riding on it, then room for a label.
 		expect(map.easeTo).toHaveBeenCalledWith(
 			expect.objectContaining({
-				padding: { top: 56, right: 64, bottom: 438, left: 64 },
+				padding: { top: 56, right: 92, bottom: 438, left: 64 },
 			}),
 		);
 	});
@@ -779,7 +779,7 @@ describe("FitToRoutes", () => {
 
 		expect(map.fitBounds.mock.calls[0][1].padding).toMatchObject({
 			left: 64,
-			right: 64,
+			right: 92,
 		});
 	});
 

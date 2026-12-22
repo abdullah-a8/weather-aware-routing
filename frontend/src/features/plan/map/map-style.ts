@@ -75,6 +75,8 @@ const BAR_CLEARANCE = 24;
 const MARGIN = 72;
 /** A phone's top margin: room for an endpoint label above its point. */
 const PHONE_TOP = 56;
+/** A phone's right margin: a Route's label near that end stays clear of the map's buttons. */
+const PHONE_RIGHT = 92;
 
 /**
  * Room to leave around fitted content: the floating panel on the left (from
@@ -84,12 +86,12 @@ const PHONE_TOP = 56;
  */
 export function mapPadding(map: MapLibreMap) {
 	const covers = mapCovers(map.getContainer());
-	// A phone's map is narrow: half a label clear of each side.
+	// A phone's map is narrow: half a label clear of the left side.
 	const phone = isPhone();
 	const side = phone ? LABEL_CLEARANCE : MARGIN;
 	return {
 		top: phone ? PHONE_TOP : MARGIN,
-		right: side,
+		right: phone ? PHONE_RIGHT : MARGIN,
 		bottom: covers.bottom ? covers.bottom + BAR_CLEARANCE : MARGIN,
 		left: covers.left ? covers.left + LABEL_CLEARANCE : side,
 	};

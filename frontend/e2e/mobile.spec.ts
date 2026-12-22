@@ -327,6 +327,28 @@ test.describe("on a 390 × 844 phone", () => {
 		}).toPass({ timeout: 5_000 });
 	});
 
+	test("on a 360 px phone with the sheet at half, no Route's label runs under the map's buttons", async ({
+		page,
+		request,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await openScenarioPlan(page, request);
+		await handle(page, AT_PEEK).click();
+		await expect(handle(page, AT_HALF)).toBeVisible();
+
+		await expect(async () => {
+			const credits = await boxOf(
+				page.getByRole("button", { name: "Map credits" }),
+			);
+			const labels = page.getByRole("button", { name: /: select this Route$/ });
+			await expect(labels).toHaveCount(3);
+			for (const label of await labels.all()) {
+				const box = await boxOf(label);
+				expect(box.right <= credits.x || box.y >= credits.bottom).toBe(true);
+			}
+		}).toPass();
+	});
+
 	test("a Checkpoint pinned far down the timeline lowers the sheet to its top, the way back in view, and shows its row again at full height", async ({
 		page,
 		request,

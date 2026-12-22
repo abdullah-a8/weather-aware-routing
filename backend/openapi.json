@@ -331,6 +331,7 @@
         "enum": [
           "validation_error",
           "bad_request",
+          "forbidden",
           "not_found",
           "method_not_allowed",
           "scenario_plan_rerun",

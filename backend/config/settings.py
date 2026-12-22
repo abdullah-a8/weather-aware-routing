@@ -30,6 +30,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.only_through_the_proxy",
     # Plans and Corridors are ~30-90 kB of repetitive JSON that gzips about 5:1. The
     # responses carry no secrets, so compression does not open a BREACH-style leak.
     "django.middleware.gzip.GZipMiddleware",
@@ -97,6 +98,11 @@ PLAN_RATE_LIMIT_PER_MINUTE: int = env.int("PLAN_RATE_LIMIT_PER_MINUTE", default=
 PLAN_RATE_LIMIT_PER_DAY: int = env.int("PLAN_RATE_LIMIT_PER_DAY", default=100)
 PLACE_RATE_LIMIT_PER_MINUTE: int = env.int("PLACE_RATE_LIMIT_PER_MINUTE", default=60)
 PLACE_RATE_LIMIT_PER_DAY: int = env.int("PLACE_RATE_LIMIT_PER_DAY", default=300)
+
+# Shared with the frontend's proxy, which adds it to every request it forwards. When set, a
+# request without it is refused, so nobody can reach the API around the proxy and choose the
+# client address the limits above count by. Empty (local development) lets every request in.
+ORIGIN_SECRET: str = env.str("ORIGIN_SECRET", default="")
 
 
 # Providers

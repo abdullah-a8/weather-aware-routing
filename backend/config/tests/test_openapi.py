@@ -51,6 +51,7 @@ def test_every_error_code_is_enumerated(schemas: dict[str, Any]) -> None:
     assert set(schemas["ErrorCode"]["enum"]) == {
         "validation_error",
         "bad_request",
+        "forbidden",
         "not_found",
         "method_not_allowed",
         "scenario_plan_rerun",

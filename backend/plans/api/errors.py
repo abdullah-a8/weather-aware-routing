@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 class ErrorCode(StrEnum):
     VALIDATION_ERROR = "validation_error"
     BAD_REQUEST = "bad_request"
+    FORBIDDEN = "forbidden"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     SCENARIO_PLAN_RERUN = "scenario_plan_rerun"

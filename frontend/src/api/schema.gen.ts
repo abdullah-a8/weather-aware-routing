@@ -295,7 +295,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "validation_error" | "bad_request" | "not_found" | "method_not_allowed" | "scenario_plan_rerun" | "rate_limited" | "no_route_found" | "routing_unavailable" | "place_search_unavailable" | "forecast_busy" | "internal_error";
+        ErrorCode: "validation_error" | "bad_request" | "forbidden" | "not_found" | "method_not_allowed" | "scenario_plan_rerun" | "rate_limited" | "no_route_found" | "routing_unavailable" | "place_search_unavailable" | "forecast_busy" | "internal_error";
         /** ErrorOut */
         ErrorOut: {
             code: components["schemas"]["ErrorCode"];

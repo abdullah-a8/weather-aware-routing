@@ -8,6 +8,7 @@ import type {
 } from "@/api/types";
 import { useTopBar } from "@/components/map-sheet";
 import { Button } from "@/components/ui/button";
+import { isPhone } from "@/hooks/use-phone";
 import { samePlace } from "@/lib/place";
 import { cn } from "@/lib/utils";
 import { DepartureLoadFields } from "./departure-load-fields";
@@ -154,10 +155,14 @@ export function TripForm({
 			// The Tare Weight lives in the settings. Open them on its own problem,
 			// focused on it when no field before it is wrong; and to show it
 			// beside a Gross Weight over the limit, which is reported on the Load.
+			// On a phone they would open over the fields, so only for the Tare alone.
 			const [load, tare] = getValues(["load_weight_lb", "tare_weight_lb"]);
 			const onlyTare =
 				!!errors.tare_weight_lb && Object.keys(errors).length === 1;
-			if (errors.tare_weight_lb || isOverGross(load, tare))
+			if (
+				onlyTare ||
+				(!isPhone() && (errors.tare_weight_lb || isOverGross(load, tare)))
+			)
 				setSettings({ open: true, focus: onlyTare ? "tare" : "keep" });
 		},
 	);

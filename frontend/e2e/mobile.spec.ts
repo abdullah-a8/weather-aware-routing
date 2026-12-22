@@ -178,6 +178,27 @@ for (const [width, height] of [
 test.describe("on a 390 × 844 phone", () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
+	test("a Gross Weight over the limit is told in view, the Load to correct beside it", async ({
+		page,
+		request,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		const id = await createScenarioPlan(request, "wyoming-high-wind");
+		await page.goto(`/?from=${id}`);
+		const load = page.getByRole("textbox", { name: "Load Weight" });
+		await expect(load).toHaveValue("45,000");
+		await load.fill("50000");
+		await page.getByRole("button", { name: "Plan routes" }).click();
+
+		const error = page.getByText(/^85,000 lb gross is over/);
+		await expect(error).toBeVisible();
+		await expect(load).toBeFocused();
+		// Nothing lies over either: a tap at its middle lands on it.
+		await error.click({ trial: true });
+		await load.click({ trial: true });
+		await expect(page.getByText("Sampling interval")).toBeHidden();
+	});
+
 	test("the trip settings open whole on screen with the sheet at full height", async ({
 		page,
 	}) => {

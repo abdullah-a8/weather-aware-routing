@@ -349,6 +349,26 @@ describe("TripForm", () => {
 		expect(tareWeight()).toBeVisible();
 	});
 
+	it("on a phone, leaves a Gross Weight error and the Load in view, the trip settings closed over neither", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(max-width: 767px)",
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}));
+		const { user } = renderForm();
+		await fillTrip(user, {
+			from: "Denver",
+			to: "Salt Lake City",
+			load: "50000",
+		});
+
+		await user.click(submit());
+
+		expect(await screen.findByText(/^85,000 lb gross is over/)).toBeVisible();
+		expect(loadWeight()).toHaveFocus();
+		expect(settings()).toHaveAttribute("aria-expanded", "false");
+	});
+
 	it("tells how heavy the Load may be with the Tare set, in a tooltip", async () => {
 		const { user } = renderForm();
 		expect(loadWeight()).toHaveAttribute("placeholder", "Load");

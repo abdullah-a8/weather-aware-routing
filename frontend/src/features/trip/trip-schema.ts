@@ -67,7 +67,7 @@ function pounds(name: string) {
 				ctx.addIssue({ code: "custom", message });
 				return z.NEVER;
 			};
-			if (lb === null) return fail(`Enter the ${name} in pounds`);
+			if (lb === null) return fail(`Enter the ${name}`);
 			// The input reports what is not whole pounds as NaN.
 			if (Number.isNaN(lb)) return fail("Whole pounds only");
 			if (!Number.isInteger(lb)) return fail("Whole pounds only");

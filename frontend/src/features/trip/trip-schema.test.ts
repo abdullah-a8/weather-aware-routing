@@ -77,7 +77,7 @@ describe("Trip validation", () => {
 	describe("Load Weight", () => {
 		it("is required", () => {
 			expect(errors(trip({ load_weight_lb: null }))).toEqual({
-				load_weight_lb: "Enter the load in pounds",
+				load_weight_lb: "Enter the load",
 			});
 		});
 
@@ -97,7 +97,7 @@ describe("Trip validation", () => {
 	describe("Tare Weight", () => {
 		it("is required", () => {
 			expect(errors(trip({ tare_weight_lb: null }))).toEqual({
-				tare_weight_lb: "Enter the tare weight in pounds",
+				tare_weight_lb: "Enter the tare weight",
 			});
 		});
 

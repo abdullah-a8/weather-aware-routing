@@ -100,7 +100,7 @@ for (const [width, height] of [
 			await expect(() => expectPinsClearOfBar(page)).toPass();
 
 			await page.getByRole("button", { name: "Plan routes" }).click();
-			await expect(page.getByText("Enter the load in pounds")).toBeVisible();
+			await expect(page.getByText("Enter the load")).toBeVisible();
 			await expect(() => expectPinsClearOfBar(page)).toPass();
 		});
 
@@ -113,7 +113,7 @@ for (const [width, height] of [
 			for (const [message, role, name] of [
 				["Pick a start from the list", "combobox", "Origin"],
 				["Pick a destination from the list", "combobox", "Destination"],
-				["Enter the load in pounds", "textbox", "Load Weight"],
+				["Enter the load", "textbox", "Load Weight"],
 			] as const) {
 				const error = await boxOf(page.getByText(message));
 				const field = await boxOf(page.getByRole(role, { name }));

@@ -52,7 +52,7 @@ export function DepartureLoadFields({
 				"grid items-start gap-x-2 gap-y-1",
 				topBar
 					? "shrink-0 grid-cols-[12.5rem_6.5rem]"
-					: "grid-cols-[minmax(0,1fr)_7.5rem]",
+					: "grid-cols-[minmax(0,1fr)_6.5rem]",
 			)}
 		>
 			<Hinted hint={departureHint}>

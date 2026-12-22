@@ -16,7 +16,7 @@ test("explains every missing field instead of planning", async ({ page }) => {
 	await expect(
 		page.getByText("Pick a destination from the list"),
 	).toBeVisible();
-	await expect(page.getByText("Enter the load in pounds")).toBeVisible();
+	await expect(page.getByText("Enter the load")).toBeVisible();
 	await expect(page).toHaveURL(/\/$/);
 });
 
@@ -109,7 +109,7 @@ test.describe("the trip card on a 768 × 1024 tablet", () => {
 		await page.getByRole("button", { name: "Plan routes" }).click();
 
 		const column = await boxOf(load);
-		const error = await boxOf(page.getByText("Enter the load in pounds"));
+		const error = await boxOf(page.getByText("Enter the load"));
 		expect(error.y).toBeGreaterThanOrEqual(column.bottom);
 		expect(error.x).toBeGreaterThanOrEqual(column.x);
 		expect(error.right).toBeLessThanOrEqual(column.right + 1);
@@ -176,6 +176,33 @@ test.describe("in the Origin's zone", () => {
 		await expect(page.getByText("Enter a time")).toBeHidden();
 	});
 });
+
+for (const [width, height] of [
+	[360, 740],
+	[375, 812],
+	[768, 1024],
+	[1000, 700],
+	[1024, 768],
+]) {
+	test(`reads the longest Departure Time whole on a ${width} px screen`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		// Tomorrow is Wed 30 Dec, by its date: the Origin's zone is unknown.
+		await page.clock.setFixedTime(new Date("2026-12-29T12:00:00"));
+		await page.goto("/");
+		const departs = page.getByRole("combobox", { name: "Departure Time" });
+		await departs.click();
+		await page.getByLabel("Time", { exact: true }).fill("10:30");
+		await page.keyboard.press("Enter");
+
+		const label = departs.getByText("Wed 30 Dec, 10:30 AM");
+		await expect(label).toBeVisible();
+		expect(
+			await label.evaluate((node) => node.clientWidth - node.scrollWidth),
+		).toBeGreaterThanOrEqual(0);
+	});
+}
 
 test("falls back from a blocked basemap as soon as its style fails, not after the 8 s timeout", async ({
 	page,

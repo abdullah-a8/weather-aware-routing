@@ -164,7 +164,7 @@ describe("TripForm", () => {
 		expect(
 			screen.getByText("Pick a destination from the list"),
 		).toBeInTheDocument();
-		expect(screen.getByText("Enter the load in pounds")).toBeInTheDocument();
+		expect(screen.getByText("Enter the load")).toBeInTheDocument();
 		expect(origin()).toHaveAttribute("aria-invalid", "true");
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
@@ -173,17 +173,17 @@ describe("TripForm", () => {
 		const { user } = renderForm();
 
 		await user.click(loadWeight());
-		expect(screen.queryByText("Enter the load in pounds")).toBeNull();
+		expect(screen.queryByText("Enter the load")).toBeNull();
 		await user.tab();
 
-		expect(await screen.findByText("Enter the load in pounds")).toBeVisible();
+		expect(await screen.findByText("Enter the load")).toBeVisible();
 		expect(loadWeight()).toHaveAttribute("aria-invalid", "true");
 		// Not the untouched fields.
 		expect(screen.queryByText("Pick a start from the list")).toBeNull();
 
 		await user.type(loadWeight(), "42000");
 		await waitFor(() =>
-			expect(screen.queryByText("Enter the load in pounds")).toBeNull(),
+			expect(screen.queryByText("Enter the load")).toBeNull(),
 		);
 	});
 
@@ -224,9 +224,7 @@ describe("TripForm", () => {
 		expect(
 			screen.queryByText("Pick a destination from the list"),
 		).not.toBeInTheDocument();
-		expect(
-			screen.queryByText("Enter the load in pounds"),
-		).not.toBeInTheDocument();
+		expect(screen.queryByText("Enter the load")).not.toBeInTheDocument();
 	});
 
 	it("clears a Gross Weight error once the Load is lightened", async () => {
@@ -280,9 +278,7 @@ describe("TripForm", () => {
 		await user.type(tareWeight(), "30000");
 
 		expect(loadWeight()).not.toHaveAttribute("aria-invalid", "true");
-		expect(
-			screen.queryByText("Enter the load in pounds"),
-		).not.toBeInTheDocument();
+		expect(screen.queryByText("Enter the load")).not.toBeInTheDocument();
 	});
 
 	it("formats the Load Weight with thousands separators", async () => {
@@ -412,7 +408,7 @@ describe("TripForm", () => {
 			"In the Origin's local time Can't be more than an hour ago",
 		);
 		expect(loadWeight()).toHaveAccessibleDescription(
-			expect.stringMatching(/Enter the load in pounds$/),
+			expect.stringMatching(/Enter the load$/),
 		);
 	});
 
@@ -540,9 +536,7 @@ describe("TripForm", () => {
 
 		await user.click(submit());
 
-		expect(
-			await screen.findByText("Enter the tare weight in pounds"),
-		).toBeVisible();
+		expect(await screen.findByText("Enter the tare weight")).toBeVisible();
 		await waitFor(() => expect(tareWeight()).toHaveFocus());
 		expect(tareWeight()).toHaveAttribute("aria-invalid", "true");
 	});

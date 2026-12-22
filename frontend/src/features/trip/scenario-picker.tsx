@@ -120,26 +120,23 @@ function ScenarioButton({
 			disabled={disabled}
 			aria-busy={pending || undefined}
 			aria-describedby={`scenario-${scenario.slug}-description`}
-			className="flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-busy:opacity-100"
+			className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-busy:opacity-100"
 		>
-			<span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-				{pending ? (
-					<Icon icon={Loading03Icon} className="animate-spin text-primary" />
-				) : (
-					<Icon icon={CloudAngledZapIcon} />
+			<span className="flex items-start justify-between gap-2">
+				<span className="font-medium">{scenario.title}</span>
+				{pending && (
+					<Icon
+						icon={Loading03Icon}
+						className="mt-0.5 shrink-0 animate-spin text-primary"
+					/>
 				)}
 			</span>
-			<span className="flex min-w-0 flex-col gap-0.5">
-				<span className="font-medium">{scenario.title}</span>
-				<span className="text-xs text-muted-foreground">
-					Recorded storm · {recorded}
-				</span>
-				<span
-					id={`scenario-${scenario.slug}-description`}
-					className="line-clamp-1 text-xs text-muted-foreground"
-				>
-					{scenario.description}
-				</span>
+			<span className="text-xs text-muted-foreground">{recorded}</span>
+			<span
+				id={`scenario-${scenario.slug}-description`}
+				className="line-clamp-2 text-xs text-muted-foreground"
+			>
+				{scenario.description}
 			</span>
 		</button>
 	);
@@ -150,7 +147,7 @@ function ScenarioListSkeleton() {
 		<div aria-busy="true" className="flex flex-col">
 			<span className="sr-only">Loading recorded storms…</span>
 			{["a", "b"].map((key) => (
-				<div key={key} className="flex flex-col gap-1.5 py-2 pr-2 pl-9">
+				<div key={key} className="flex flex-col gap-1.5 p-2">
 					<Skeleton className="h-4 w-3/4" />
 					<Skeleton className="h-3 w-1/3" />
 					<Skeleton className="h-3 w-full" />

@@ -263,7 +263,9 @@ describe("Planner", () => {
 		const wyoming = await within(list).findByRole("button", {
 			name: /High wind on I-80 in southern Wyoming/,
 		});
-		expect(wyoming).toHaveTextContent("Recorded storm · 12 Mar 2026");
+		expect(within(wyoming).getByText("12 Mar 2026")).toBeVisible();
+		// The list is named Recorded storms: no row says it again.
+		expect(list).not.toHaveTextContent("Recorded storm");
 		expect(wyoming).toHaveAccessibleDescription(
 			expect.stringContaining("Denver to Salt Lake City"),
 		);

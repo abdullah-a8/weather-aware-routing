@@ -3,6 +3,7 @@ import {
 	type CSSProperties,
 	memo,
 	type ReactNode,
+	type RefObject,
 	useEffect,
 	useMemo,
 	useRef,
@@ -10,6 +11,7 @@ import {
 import type { Checkpoint, RestStop, Route } from "@/api/types";
 import { Dot, Dotted } from "@/components/dot";
 import { Icon } from "@/components/icon";
+import { useMapSheet } from "@/components/map-sheet";
 import { formatDuration, formatMileCount } from "@/lib/format";
 import { riskCssVar, riskLabel } from "@/lib/risk";
 import { formatZonedTime } from "@/lib/time";
@@ -49,8 +51,14 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 	const events = rows.filter((row) => row.kind !== "day");
 	const firstKey = events.at(0)?.key;
 	const lastKey = events.at(-1)?.key;
+	const list = useRef<HTMLOListElement>(null);
 	return (
-		<ol aria-label={`Checkpoints on ${route.label}`} className="flex flex-col">
+		<ol
+			ref={list}
+			aria-label={`Checkpoints on ${route.label}`}
+			className="flex flex-col"
+		>
+			<KeepPinnedInView list={list} />
 			{rows.map((row) => {
 				if (row.kind === "day") {
 					return (
@@ -97,6 +105,25 @@ export function CheckpointTimeline({ route }: { route: Route }) {
 	);
 }
 
+/**
+ * Scrolls the list to the row pinned from the map. Pinning lowers a phone's
+ * sheet to a peek of the panel's top, which must stay there: the row comes
+ * into view once the sheet is back at full height, where its content scrolls.
+ */
+function KeepPinnedInView({ list }: { list: RefObject<HTMLElement | null> }) {
+	const pinned = usePlanView((s) => s.pinned);
+	const stopPinned = usePlanView((s) => s.stopPinned);
+	const sheet = useMapSheet();
+	const scrolls = sheet === null || sheet === "full";
+	useEffect(() => {
+		if (!scrolls || (pinned === null && stopPinned === null)) return;
+		list.current
+			?.querySelector("[data-pinned]")
+			?.scrollIntoView({ block: "nearest" });
+	}, [list, pinned, stopPinned, scrolls]);
+	return null;
+}
+
 /** "8:00 AM", with the zone under it only where it isn't the day's. */
 function Clock({ time, zone }: { time: string; zone: string | null }) {
 	return (
@@ -122,11 +149,6 @@ const CheckpointRow = memo(function CheckpointRow({
 	const index = checkpoint.index;
 	const hovered = usePlanView((s) => s.hovered === index);
 	const pinned = usePlanView((s) => s.pinned === index);
-	const ref = useRef<HTMLButtonElement>(null);
-
-	useEffect(() => {
-		if (pinned) ref.current?.scrollIntoView({ block: "nearest" });
-	}, [pinned]);
 
 	const leave = () => {
 		if (store.get().hovered === index)
@@ -153,7 +175,6 @@ const CheckpointRow = memo(function CheckpointRow({
 			{/* The button stretches over the whole row (its ::after), so the
 			    row is one target. */}
 			<button
-				ref={ref}
 				type="button"
 				aria-pressed={pinned}
 				aria-label={[
@@ -208,11 +229,6 @@ function RestRow({
 	const store = usePlanViewStore();
 	const hovered = usePlanView((s) => s.stopHovered === index);
 	const pinned = usePlanView((s) => s.stopPinned === index);
-	const ref = useRef<HTMLButtonElement>(null);
-
-	useEffect(() => {
-		if (pinned) ref.current?.scrollIntoView({ block: "nearest" });
-	}, [pinned]);
 
 	const hover = (on: boolean) => {
 		if (on) store.set({ stopHovered: index });
@@ -238,7 +254,6 @@ function RestRow({
 				</span>
 			</span>
 			<button
-				ref={ref}
 				type="button"
 				aria-pressed={pinned}
 				aria-label={`${name}, ${mile}, from ${formatZonedTime(stop.start_utc, stop.time_zone)} for ${length}`}

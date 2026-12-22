@@ -161,88 +161,88 @@ export function MapLayout({
 	const sheetState = phone ? snap : undefined;
 	return (
 		<TopBarContext value={topBar}>
-			<main
-				data-sheet={sheetState}
-				// Clipped, not hidden: focus on what a phone's sheet hides must not
-				// scroll the page to it.
-				className="group/main relative h-dvh overflow-clip"
-			>
-				<div ref={host} />
-				<Drawer.Root
-					open
-					modal={false}
-					disablePointerDismissal
-					// Never dismissed: not by a swipe, Escape or a click on the map,
-					// and an Escape still reaches the map's popups.
-					onOpenChange={(_, details) => {
-						details.cancel();
-						details.allowPropagation();
-					}}
-					snapPoints={phone ? points : undefined}
-					snapPoint={points[SNAPS.indexOf(snap)]}
-					// A swipe that would dismiss it rests it on a peek instead.
-					onSnapPointChange={(point, details) => {
-						const next = SNAPS[points.indexOf(point as number)];
-						if (!next) details.cancel();
-						setSnap(next ?? "peek");
-					}}
+			<MapSheetContext value={sheetState ?? null}>
+				<main
+					data-sheet={sheetState}
+					// Clipped, not hidden: focus on what a phone's sheet hides must not
+					// scroll the page to it.
+					className="group/main relative h-dvh overflow-clip"
 				>
-					<Drawer.Portal container={host}>
-						<Drawer.Viewport className="pointer-events-none absolute inset-0 z-20">
-							<Drawer.Popup
-								ref={setPopup}
-								role="region"
-								aria-label={label}
-								initialFocus={false}
-								data-floating-panel={topBar ? "bar" : ""}
-								data-sheet={sheetState}
-								data-base-ui-swipe-ignore={phone ? undefined : ""}
-								onFocus={raiseForFocus}
-								className={cn(
-									"pointer-events-auto absolute flex flex-col bg-background shadow-(--shadow-float) outline-none",
-									topBar ? TOP_BAR : SHEET_OR_COLUMN,
-								)}
-							>
-								{phone && <SheetHandle snap={snap} onSnap={setSnap} />}
-								<Drawer.Content
-									ref={content}
-									data-panel-scroll
+					<div ref={host} />
+					<Drawer.Root
+						open
+						modal={false}
+						disablePointerDismissal
+						// Never dismissed: not by a swipe, Escape or a click on the map,
+						// and an Escape still reaches the map's popups.
+						onOpenChange={(_, details) => {
+							details.cancel();
+							details.allowPropagation();
+						}}
+						snapPoints={phone ? points : undefined}
+						snapPoint={points[SNAPS.indexOf(snap)]}
+						// A swipe that would dismiss it rests it on a peek instead.
+						onSnapPointChange={(point, details) => {
+							const next = SNAPS[points.indexOf(point as number)];
+							if (!next) details.cancel();
+							setSnap(next ?? "peek");
+						}}
+					>
+						<Drawer.Portal container={host}>
+							<Drawer.Viewport className="pointer-events-none absolute inset-0 z-20">
+								<Drawer.Popup
+									ref={setPopup}
+									role="region"
+									aria-label={label}
+									initialFocus={false}
+									data-floating-panel={topBar ? "bar" : ""}
+									data-sheet={sheetState}
+									data-base-ui-swipe-ignore={phone ? undefined : ""}
+									onFocus={raiseForFocus}
 									className={cn(
-										"min-h-0 flex-1 overflow-y-hidden overscroll-contain group-data-[sheet=full]/main:overflow-y-auto md:rounded-2xl",
-										header === undefined
-											? "md:overflow-y-auto"
-											: "md:flex md:flex-col md:overflow-y-hidden",
+										"pointer-events-auto absolute flex flex-col bg-background shadow-(--shadow-float) outline-none",
+										topBar ? TOP_BAR : SHEET_OR_COLUMN,
 									)}
 								>
-									{header === undefined ? (
-										panel
-									) : (
-										<PinnedHeader header={header}>{panel}</PinnedHeader>
+									{phone && <SheetHandle snap={snap} onSnap={setSnap} />}
+									<Drawer.Content
+										ref={content}
+										data-panel-scroll
+										className={cn(
+											"min-h-0 flex-1 overflow-y-hidden overscroll-contain group-data-[sheet=full]/main:overflow-y-auto md:rounded-2xl",
+											header === undefined
+												? "md:overflow-y-auto"
+												: "md:flex md:flex-col md:overflow-y-hidden",
+										)}
+									>
+										{header === undefined ? (
+											panel
+										) : (
+											<PinnedHeader header={header}>{panel}</PinnedHeader>
+										)}
+									</Drawer.Content>
+									{phone && (
+										<div
+											ref={setRider}
+											inert={snap === "full"}
+											// Its slider and buttons never drag the sheet.
+											data-base-ui-swipe-ignore=""
+											className="absolute inset-x-2 bottom-full mb-2 transition-opacity duration-200 ease-out inert:opacity-0"
+										/>
 									)}
-								</Drawer.Content>
-								{phone && (
-									<div
-										ref={setRider}
-										inert={snap === "full"}
-										// Its slider and buttons never drag the sheet.
-										data-base-ui-swipe-ignore=""
-										className="absolute inset-x-2 bottom-full mb-2 transition-opacity duration-200 ease-out inert:opacity-0"
-									/>
-								)}
-							</Drawer.Popup>
-						</Drawer.Viewport>
-					</Drawer.Portal>
-				</Drawer.Root>
-				<div className="absolute inset-0">
-					<MapSheetContext value={sheetState ?? null}>
+								</Drawer.Popup>
+							</Drawer.Viewport>
+						</Drawer.Portal>
+					</Drawer.Root>
+					<div className="absolute inset-0">
 						<LowerSheetContext value={lowerSheet}>
 							<SheetRiderContext value={phone ? rider : null}>
 								{map}
 							</SheetRiderContext>
 						</LowerSheetContext>
-					</MapSheetContext>
-				</div>
-			</main>
+					</div>
+				</main>
+			</MapSheetContext>
 		</TopBarContext>
 	);
 }

@@ -327,6 +327,37 @@ test.describe("on a 390 × 844 phone", () => {
 		}).toPass({ timeout: 5_000 });
 	});
 
+	test("a Checkpoint pinned far down the timeline lowers the sheet to its top, the way back in view, and shows its row again at full height", async ({
+		page,
+		request,
+	}) => {
+		await openScenarioPlan(page, request);
+		await handle(page, AT_PEEK).click();
+		const sheet = page.getByRole("region", { name: "Plan" });
+		await sheet
+			.getByRole("article", { name: /via I-80 W/ })
+			.getByRole("button", { name: /via I-80 W/ })
+			.click();
+		await handle(page, AT_HALF).click();
+		const row = sheet.getByRole("button", { name: /^Mile 325, / });
+		await row.click();
+
+		await expect(handle(page, AT_PEEK)).toBeVisible();
+		await expect(page.locator(".maplibregl-popup-content")).toBeVisible();
+		await expect.poll(() => sheetSettled(page)).toBe(true);
+		await expect(
+			sheet.getByRole("heading", { level: 1, name: /Denver, CO/ }),
+		).toBeInViewport();
+		await expect(
+			sheet.getByRole("button", { name: "All routes" }),
+		).toBeInViewport();
+
+		await handle(page, AT_PEEK).click();
+		await handle(page, AT_HALF).click();
+		await expect(handle(page, AT_FULL)).toBeVisible();
+		await expect(row).toBeInViewport({ ratio: 1 });
+	});
+
 	test("tabbing to a card the sheet hides raises it fully instead of scrolling the page", async ({
 		page,
 		request,

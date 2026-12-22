@@ -18,8 +18,11 @@ def plan_limits() -> tuple[Limit, ...]:
 
 
 def suggest_limits() -> tuple[Limit, ...]:
-    """Place search per client (setting ``PLACE_RATE_LIMIT_PER_MINUTE``)."""
-    return (Limit("suggest-minute", max_hits=settings.PLACE_RATE_LIMIT_PER_MINUTE, window_s=60),)
+    """Place search per client (settings ``PLACE_RATE_LIMIT_PER_MINUTE`` / ``_PER_DAY``)."""
+    return (
+        Limit("suggest-minute", max_hits=settings.PLACE_RATE_LIMIT_PER_MINUTE, window_s=60),
+        Limit("suggest-day", max_hits=settings.PLACE_RATE_LIMIT_PER_DAY, window_s=86_400),
+    )
 
 
 # Plans never change, so their URLs can be cached for good.

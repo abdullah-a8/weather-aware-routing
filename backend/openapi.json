@@ -1179,7 +1179,7 @@
     },
     "/api/places/suggest": {
       "get": {
-        "description": "US towns and addresses matching `q`. Under three characters (after trimming) the\nanswer is empty and nothing is looked up. 60 searches a minute per client by default.",
+        "description": "US towns and addresses matching `q`. Under three characters (after trimming) the\nanswer is empty and nothing is looked up. By default a client gets 60 searches a minute\nand 300 a day.",
         "operationId": "plans_api_places_suggest",
         "parameters": [
           {

@@ -96,6 +96,7 @@ USE_TZ = True
 PLAN_RATE_LIMIT_PER_MINUTE: int = env.int("PLAN_RATE_LIMIT_PER_MINUTE", default=10)
 PLAN_RATE_LIMIT_PER_DAY: int = env.int("PLAN_RATE_LIMIT_PER_DAY", default=100)
 PLACE_RATE_LIMIT_PER_MINUTE: int = env.int("PLACE_RATE_LIMIT_PER_MINUTE", default=60)
+PLACE_RATE_LIMIT_PER_DAY: int = env.int("PLACE_RATE_LIMIT_PER_DAY", default=300)
 
 
 # Providers

@@ -25,10 +25,19 @@ def test_a_forwarded_value_that_is_not_an_address_is_ignored() -> None:
     assert client_ip(request) == "10.0.0.2"
 
 
-def test_ipv6_addresses_are_normalised() -> None:
-    request = RequestFactory().get("/", headers={"X-Forwarded-For": "2001:DB8:0:0::1"})
+def test_an_ipv6_client_is_its_whole_64_bit_network() -> None:
+    """One connection is handed a /64, so each address in it is the same visitor."""
+    factory = RequestFactory()
+    addresses = ("2001:DB8:0:7::1", "2001:db8:0:7:ffff::2")
+    keys = {client_ip(factory.get("/", headers={"X-Forwarded-For": a})) for a in addresses}
 
-    assert client_ip(request) == "2001:db8::1"
+    assert keys == {"2001:db8:0:7::/64"}
+
+
+def test_an_ipv4_address_written_as_ipv6_is_the_ipv4_client() -> None:
+    request = RequestFactory().get("/", headers={"X-Forwarded-For": "::ffff:203.0.113.7"})
+
+    assert client_ip(request) == "203.0.113.7"
 
 
 def test_no_usable_address_at_all_is_unknown() -> None:

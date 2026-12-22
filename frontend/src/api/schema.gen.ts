@@ -34,7 +34,8 @@ export interface paths {
         /**
          * Suggest
          * @description US towns and addresses matching `q`. Under three characters (after trimming) the
-         *     answer is empty and nothing is looked up. 60 searches a minute per client by default.
+         *     answer is empty and nothing is looked up. By default a client gets 60 searches a minute
+         *     and 300 a day.
          */
         get: operations["plans_api_places_suggest"];
         put?: never;

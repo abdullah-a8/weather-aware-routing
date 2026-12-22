@@ -74,3 +74,12 @@ async def test_the_place_search_limit_is_configurable(async_client: AsyncClient)
     second = await async_client.get("/api/places/suggest", {"q": "De"})
 
     assert (first.status_code, second.status_code) == (200, 429)
+
+
+@override_settings(PLACE_RATE_LIMIT_PER_MINUTE=50, PLACE_RATE_LIMIT_PER_DAY=2)
+async def test_place_searches_have_a_daily_limit_too(async_client: AsyncClient) -> None:
+    statuses = [
+        (await async_client.get("/api/places/suggest", {"q": "De"})).status_code for _ in range(3)
+    ]
+
+    assert statuses == [200, 200, 429]

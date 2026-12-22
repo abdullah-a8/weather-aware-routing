@@ -35,11 +35,11 @@ describe("departureDays", () => {
 		);
 	});
 
-	it("leaves out a first day whose last quarter hour is already too early", () => {
+	it("keeps a first day with only its last minutes left", () => {
 		// The window opens at 21 Dec 23:50, after that day's 23:45.
 		const days = departureDays(new Date(Date.UTC(2026, 11, 22, 12, 50)));
 
-		expect(days.first).toBe("2026-12-22");
+		expect(days.first).toBe("2026-12-21");
 	});
 });
 
@@ -146,6 +146,14 @@ describe("moveToDay", () => {
 	it("moves a time before the window opens to its first quarter hour", () => {
 		expect(moveToDay("2026-12-22T05:00", "2026-12-21", NOON())).toBe(
 			"2026-12-21T06:30",
+		);
+	});
+
+	it("moves to the minute the window opens on a first day with no quarter hour left", () => {
+		const late = new Date(Date.UTC(2026, 11, 22, 12, 50));
+
+		expect(moveToDay("2026-12-22T08:00", "2026-12-21", late)).toBe(
+			"2026-12-21T23:50",
 		);
 	});
 

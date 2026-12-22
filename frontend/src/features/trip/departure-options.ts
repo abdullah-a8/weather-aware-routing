@@ -116,17 +116,10 @@ function allowedSteps(date: string, now: Date, zone?: string | null): string[] {
 	);
 }
 
-/**
- * The first and last day of the window `departureWindow(now)` opens, leaving
- * out a first day on which no quarter hour is late enough.
- */
+/** The first and last day of the window `departureWindow(now)` opens. */
 export function departureDays(now: Date): { first: string; last: string } {
 	const { earliest, latest } = departureWindow(now);
-	const opens = earliest.slice(0, 10);
-	return {
-		first: allowedSteps(opens, now).length > 0 ? opens : addDays(opens, 1),
-		last: latest.slice(0, 10),
-	};
+	return { first: earliest.slice(0, 10), last: latest.slice(0, 10) };
 }
 
 /**
@@ -146,7 +139,7 @@ export function fromCalendarDate(date: Date): string {
 /**
  * `value` moved to `date`, keeping its time where it can be picked, else at
  * the nearest quarter hour after it that can (before it, on the window's last
- * day).
+ * day), or the minute the window opens on a first day with none left.
  */
 export function moveToDay(
 	value: string,
@@ -158,7 +151,11 @@ export function moveToDay(
 	const moved = `${date}T${time}`;
 	if (!departureProblem(moved, now, zone)) return moved;
 	const steps = allowedSteps(date, now, zone);
-	return steps.find((step) => step > moved) ?? steps.at(-1) ?? moved;
+	return (
+		steps.find((step) => step > moved) ??
+		steps.at(-1) ??
+		departureWindow(now).earliest
+	);
 }
 
 /**

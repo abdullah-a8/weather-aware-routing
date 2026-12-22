@@ -60,9 +60,9 @@ function PanelMessage({
 	actions: ReactNode;
 }) {
 	return (
-		<div className="flex flex-col px-4 pt-1 pb-6 md:pt-4">
+		<div className="flex flex-col px-4 pt-1 pb-4 md:pt-4">
 			<div className="flex items-center">
-				<BrandMark />
+				<BrandMark wordmark />
 			</div>
 			<div className="flex flex-col items-center gap-3 pt-2 text-center">
 				<span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -72,7 +72,9 @@ function PanelMessage({
 					<h1 className="text-base font-semibold tracking-tight">{title}</h1>
 					<p className="text-sm text-muted-foreground">{children}</p>
 				</div>
-				<div className="flex gap-2">{actions}</div>
+				<div className="grid w-full auto-cols-fr grid-flow-col gap-2">
+					{actions}
+				</div>
 			</div>
 		</div>
 	);
@@ -84,7 +86,7 @@ export function PlanNotFound() {
 			icon={MapPinOffIcon}
 			title="Plan not found"
 			actions={
-				<Link to="/" className={buttonVariants({ className: "h-9 px-3" })}>
+				<Link to="/" className={buttonVariants({ className: "h-10" })}>
 					Plan a trip
 				</Link>
 			}
@@ -101,14 +103,14 @@ export function PlanLoadError({ onRetry }: { onRetry: () => void }) {
 			title="Couldn't load this Plan"
 			actions={
 				<>
-					<Button onClick={onRetry} className="h-9 px-3">
+					<Button onClick={onRetry} className="h-10">
 						Try again
 					</Button>
 					<Link
 						to="/"
 						className={buttonVariants({
 							variant: "outline",
-							className: "h-9 px-3",
+							className: "h-10",
 						})}
 					>
 						Plan a trip

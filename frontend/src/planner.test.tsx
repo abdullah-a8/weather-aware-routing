@@ -97,7 +97,7 @@ afterEach(() => {
 
 describe("Planner", () => {
 	it("leads the trip panel with the brand mark, which goes home, and no header bar", async () => {
-		const { user } = await renderPlanner(() => Response.json({}));
+		await renderPlanner(() => Response.json({}));
 
 		const panel = await screen.findByRole("region", { name: "Trip" });
 		const home = within(panel).getByRole("link", {
@@ -108,8 +108,20 @@ describe("Planner", () => {
 		expect(
 			screen.getAllByRole("link", { name: "Weather-Aware Routing" }),
 		).toHaveLength(1);
+	});
 
-		await user.hover(home);
+	it("spells the app's name out beside the mark in the card, but keeps it in a tooltip in the top bar", async () => {
+		const wide = screenOf(1023);
+		const { user } = await renderPlanner(() => Response.json({}));
+		const mark = { name: "Weather-Aware Routing" };
+		expect(await screen.findByRole("link", mark)).toHaveTextContent(
+			"Weather-Aware Routing",
+		);
+
+		wide.resizeTo(1024);
+
+		expect(screen.queryByText("Weather-Aware Routing")).toBeNull();
+		await user.hover(screen.getByRole("link", mark));
 		expect(await screen.findByText("Weather-Aware Routing")).toBeVisible();
 	});
 

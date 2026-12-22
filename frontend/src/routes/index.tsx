@@ -91,7 +91,7 @@ function Planner() {
 				<>
 					<h1 className="sr-only">Plan a trip</h1>
 					<TripForm
-						brand={<BrandMark />}
+						brand={<BrandMark wordmark />}
 						onSubmit={submit}
 						pending={pending}
 						onPlacesChange={(origin, destination) =>

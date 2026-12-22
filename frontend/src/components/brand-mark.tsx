@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useTopBar } from "@/components/map-sheet";
 import {
 	Tooltip,
 	TooltipContent,
@@ -7,8 +8,25 @@ import {
 
 const APP_NAME = "Weather-Aware Routing";
 
-/** The app's mark, small, leading back to the planner; its name is in a tooltip. */
-export function BrandMark() {
+/**
+ * The app's mark, small, leading back to the planner. Its name stands beside
+ * it with `wordmark`, where a card's top row has the room; else, as in the
+ * top bar, it is in a tooltip.
+ */
+export function BrandMark({ wordmark = false }: { wordmark?: boolean }) {
+	const topBar = useTopBar();
+	if (wordmark && !topBar)
+		return (
+			<Link
+				to="/"
+				className="-m-1 flex h-8 min-w-0 items-center gap-2 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+			>
+				<GuideSign />
+				<span className="truncate text-sm font-semibold tracking-tight">
+					{APP_NAME}
+				</span>
+			</Link>
+		);
 	return (
 		<Tooltip>
 			<TooltipTrigger

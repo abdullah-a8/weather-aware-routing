@@ -2,7 +2,12 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useRef } from "react";
 import { CONTINENTAL_US } from "@/components/base-map";
 import { markerBox } from "@/components/label-room";
-import { mapCovers, useTopBar } from "@/components/map-sheet";
+import {
+	hasRoomToFrame,
+	mapCovers,
+	useMapSheet,
+	useTopBar,
+} from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
 import { isPhone } from "@/hooks/use-phone";
 
@@ -55,9 +60,11 @@ const SETTLE_MS = 150;
 
 /**
  * Frames the places when they change, or the panel turns into the top bar or
- * back, but not when a theme swap reloads the style. Between those, errors
- * can grow the bar and the window change size: the places are framed again
- * only if that covered one and the driver hasn't moved the map since.
+ * back, but not when a theme swap reloads the style. Typing a place raises a
+ * phone's sheet over nearly all of the map: they are framed once it comes
+ * down. Between those, errors can grow the bar, the sheet move and the window
+ * change size: the places are framed again only if that covered one and the
+ * driver hasn't moved the map since.
  */
 export function FitToPlaces({
 	origin,
@@ -70,6 +77,7 @@ export function FitToPlaces({
 }) {
 	const { map, isLoaded } = useMap();
 	const topBar = useTopBar();
+	const sheet = useMapSheet();
 	const framedKey = useRef<string | null>(null);
 	const framing = useRef<Framing | null>(null);
 
@@ -96,8 +104,9 @@ export function FitToPlaces({
 		};
 	}, [map]);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a sheet coming down makes room.
 	useEffect(() => {
-		if (!map || !isLoaded) return;
+		if (!map || !isLoaded || !hasRoomToFrame(map.getContainer())) return;
 		const key = [origin, destination]
 			.map((p) => (p ? `${p.lat},${p.lng}` : "-"))
 			.concat(topBar ? "bar" : "")
@@ -108,7 +117,21 @@ export function FitToPlaces({
 		// A resize brought the change, which the map itself hears of later.
 		if (!firstFrame) map.resize();
 		frame(firstFrame);
-	}, [map, isLoaded, origin, destination, topBar, frame]);
+	}, [map, isLoaded, origin, destination, topBar, sheet, frame]);
+
+	const keepInView = useCallback(() => {
+		const last = framing.current;
+		if (!map || !last || last.room === roomOf(map)) return;
+		const container = map.getContainer();
+		if (!hasRoomToFrame(container)) return;
+		const gliding = last.camera === null;
+		if (!gliding && last.camera !== cameraOf(map)) return;
+		if (gliding || isCovered(container, markers)) frame(false);
+	}, [map, markers, frame]);
+
+	useEffect(() => {
+		if (sheet) keepInView();
+	}, [sheet, keepInView]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the bar is another panel to watch.
 	useEffect(() => {
@@ -120,14 +143,7 @@ export function FitToPlaces({
 		let settled: ReturnType<typeof setTimeout>;
 		const observer = new ResizeObserver(() => {
 			clearTimeout(settled);
-			settled = setTimeout(() => {
-				const last = framing.current;
-				// A phone's sheet is moved by the driver, over a map left as it is.
-				if (!last || isPhone() || last.room === roomOf(map)) return;
-				const gliding = last.camera === null;
-				if (!gliding && last.camera !== cameraOf(map)) return;
-				if (gliding || isCovered(container, markers)) frame(false);
-			}, SETTLE_MS);
+			settled = setTimeout(keepInView, SETTLE_MS);
 		});
 		observer.observe(container);
 		if (panel) observer.observe(panel);
@@ -135,7 +151,7 @@ export function FitToPlaces({
 			clearTimeout(settled);
 			observer.disconnect();
 		};
-	}, [map, isLoaded, markers, topBar, frame]);
+	}, [map, isLoaded, topBar, keepInView]);
 
 	return null;
 }

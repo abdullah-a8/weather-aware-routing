@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { createScenarioPlan, expect, test } from "./fixtures";
+import { boxOf, createScenarioPlan, expect, test } from "./fixtures";
 
 /** A touch drag, as a finger makes it: Playwright's touchscreen only taps. */
 async function touchDrag(
@@ -368,4 +368,59 @@ test.describe("on a 390 × 844 phone", () => {
 		if (!toast) throw new Error("no toast");
 		expect(toast.x + toast.width).toBeLessThanOrEqual(button.x);
 	});
+});
+
+test.describe("the planner's map on a phone", () => {
+	const label = (page: Page, place: string) =>
+		page.locator(".maplibregl-map").getByText(place, { exact: true });
+
+	/** Both places' labels stand whole in the map left above the sheet. */
+	async function expectPlacesInView(page: Page) {
+		await expect(async () => {
+			const sheet = await boxOf(page.getByRole("region", { name: "Trip" }));
+			for (const place of ["Denver, CO", "Salt Lake City, UT"]) {
+				const box = await boxOf(label(page, place));
+				expect(box.y).toBeGreaterThanOrEqual(0);
+				expect(box.x).toBeGreaterThanOrEqual(0);
+				expect(box.right).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+				expect(box.bottom).toBeLessThanOrEqual(sheet.y);
+			}
+		}).toPass();
+	}
+
+	for (const [width, height] of [
+		[360, 740],
+		[390, 844],
+	]) {
+		test(`shows both places chosen in the raised sheet once it comes down, and as it goes up to half, at ${width} × ${height}`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height });
+			await page.route("**/api/places/suggest**", (route) => {
+				const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+				const suggestions = [
+					{ id: "a", label: "Denver, CO", lat: 39.7392, lng: -104.9903 },
+					{ id: "b", label: "Salt Lake City, UT", lat: 40.7608, lng: -111.891 },
+				].filter((place) => place.label.startsWith(q));
+				return route.fulfill({ json: { suggestions } });
+			});
+			await page.goto("/");
+			for (const [field, city] of [
+				["Origin", "Denver"],
+				["Destination", "Salt Lake"],
+			]) {
+				await page.getByRole("combobox", { name: field }).fill(city);
+				await page.getByRole("option").click();
+			}
+
+			// Typing raised it to full height, with next to no map in view.
+			await handle(page, AT_FULL).click();
+			await expect(handle(page, AT_PEEK)).toBeVisible();
+			await expectPlacesInView(page);
+
+			await handle(page, AT_PEEK).click();
+			await expect(handle(page, AT_HALF)).toBeVisible();
+			await expectPlacesInView(page);
+		});
+	}
 });

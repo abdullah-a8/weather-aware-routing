@@ -1,15 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { Plan } from "@/api/types";
-import { mapCovers, useMapSheet } from "@/components/map-sheet";
+import { hasRoomToFrame, useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
 import { hasPinned, usePlanViewStore } from "../plan-view-store";
 import { mapPadding, reducedMotion } from "./map-style";
-
-/**
- * Below this many px of map left in view above a phone's sheet, the Routes
- * would frame as a speck, or not at all once the margins are taken.
- */
-const MIN_VISIBLE = 120;
 
 /**
  * Frames every Route of the Plan once, clear of the panel overlays, and again
@@ -32,8 +26,7 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 			framed.current = key;
 			return;
 		}
-		const container = map.getContainer();
-		if (container.clientHeight - mapCovers(container).bottom < MIN_VISIBLE) {
+		if (!hasRoomToFrame(map.getContainer())) {
 			framed.current = key;
 			return;
 		}

@@ -75,6 +75,21 @@ export function mapCovers(container: HTMLElement): {
 }
 
 /**
+ * Below this many px of map left in view, what is framed would show as a
+ * speck, or not at all once the margins are taken.
+ */
+const MIN_FRAMED = 120;
+
+/**
+ * Whether enough map is left in view to frame something in. Not under a
+ * phone's sheet at full height: wait for it to come down.
+ */
+export function hasRoomToFrame(container: HTMLElement): boolean {
+	const { top, bottom } = mapCovers(container);
+	return container.clientHeight - top - bottom >= MIN_FRAMED;
+}
+
+/**
  * How far up a phone's sheet reaches, with the bar riding on it unless the
  * bar is set aside (inert, at full height): where it rests once settled on
  * its snap point, even while it still glides there. The sheet stands on the

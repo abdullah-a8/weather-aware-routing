@@ -1,6 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TopBarContext } from "@/components/map-sheet";
+import {
+	MapSheetContext,
+	type SheetSnap,
+	TopBarContext,
+} from "@/components/map-sheet";
 import { FakeMap } from "@/test/fake-map";
 import { TripMap } from "./trip-map";
 
@@ -178,6 +182,40 @@ describe("TripMap", () => {
 			expect.anything(),
 			expect.objectContaining({
 				padding: { top: 56, right: 48, bottom: 324, left: 48 },
+			}),
+		);
+	});
+
+	it("on a phone, waits for a sheet raised to full height to come down before framing a place chosen in it", () => {
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		const at = (sheet: SheetSnap, origin: typeof DENVER | null) => (
+			<MapSheetContext value={sheet}>
+				<TripMap origin={origin} destination={SLC} />
+			</MapSheetContext>
+		);
+		map.sheetOver({ height: 720, offset: 408 });
+		const { rerender } = render(at("half", null));
+		expect(map.fitBounds).toHaveBeenCalledTimes(1);
+
+		map.sheetOver({ height: 720, offset: 0 });
+		rerender(at("full", null));
+		rerender(at("full", DENVER));
+		expect(map.fitBounds).toHaveBeenCalledTimes(1);
+
+		map.sheetOver({ height: 720, offset: 552 });
+		rerender(at("peek", DENVER));
+
+		expect(map.fitBounds).toHaveBeenCalledTimes(2);
+		expect(map.fitBounds).toHaveBeenLastCalledWith(
+			[
+				[-111.89, 39.74],
+				[-104.99, 40.76],
+			],
+			expect.objectContaining({
+				padding: { top: 56, right: 48, bottom: 180, left: 48 },
 			}),
 		);
 	});

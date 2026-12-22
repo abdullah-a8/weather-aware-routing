@@ -84,6 +84,10 @@ Backend settings come from the environment, or from `backend/.env` for local dev
 | `PLAN_RATE_LIMIT_PER_MINUTE` | `10` | Plans per client IP per minute |
 | `PLAN_RATE_LIMIT_PER_DAY` | `100` | Plans per client IP per day |
 | `PLACE_RATE_LIMIT_PER_MINUTE` | `60` | Place searches per client IP per minute |
+| `PLACE_RATE_LIMIT_PER_DAY` | `300` | Place searches per client IP per day |
+| `HERE_ROUTING_BUDGET_PER_DAY`, `HERE_ROUTING_BUDGET_PER_MONTH` | `500`, `4500` | Most routing requests sent to HERE for everyone together; past them live Plans answer 503 until the next UTC day or month |
+| `HERE_SEARCH_BUDGET_PER_DAY`, `HERE_SEARCH_BUDGET_PER_MONTH` | `1000`, `4500` | The same for HERE place search |
+| `ORIGIN_SECRET` | empty | When set, every request but the health check must carry it in `X-Origin-Secret`, as the frontend's proxy does; others answer 403 |
 | `PLAN_FORECAST_LOCATION_BUDGET` | `500` | Most distinct forecast locations one Plan asks Open-Meteo for (its free tier allows 600 a minute) |
 | `DJANGO_HSTS_SECONDS` | `0` with debug, else one year | HSTS max-age |
 | `LOG_LEVEL` | `INFO` | Root log level |
@@ -94,6 +98,7 @@ Frontend:
 | Variable | Default | Purpose |
 |---|---|---|
 | `API_PROXY_TARGET` | `http://localhost:8000` | Where `pnpm dev` and `vite preview` proxy `/api` |
+| `API_ORIGIN`, `ORIGIN_SECRET` | none | On Vercel only: the API's address, and the secret `vercel.json` adds to each request it forwards there |
 | `E2E_API_PORT`, `E2E_WEB_PORT` | `8100`, `3100` | Ports of the servers Playwright starts |
 | `E2E_DATABASE_URL` | `postgres://postgres:postgres@localhost:5433/weather_routing_e2e` | The end-to-end API's own database, created if missing |
 
@@ -181,7 +186,7 @@ Every error has the same body:
 { "code": "validation_error", "message": "Gross Weight (Load Weight + Tare Weight) is 85,000 lb; the limit is 80,000 lb.", "field": "load_weight_lb" }
 ```
 
-`field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. Request bodies accept only their documented fields: anything else is a 422 naming the field. A wrong method is a 405 `method_not_allowed`. A 429 `rate_limited` carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop) and counted in Postgres. Place suggestions are cached for a day in each server process's memory.
+`field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. Request bodies accept only their documented fields: anything else is a 422 naming the field. A wrong method is a 405 `method_not_allowed`. A 429 `rate_limited` carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop; for IPv6, its /64 network) and counted in Postgres. A 403 `forbidden` means the request did not come through the frontend's proxy. Place suggestions are cached for a day in each server process's memory.
 
 ## Scenarios
 
@@ -244,7 +249,7 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 
 > **Pending: not deployed yet, so there are no public URLs.** The plan is the frontend on Vercel and Django with Postgres on Railway ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). What deploying needs:
 
-**Railway (API and Postgres).** A Postgres service, and a service built from `backend/Dockerfile` (root directory `backend/`). The container runs migrations on start and listens on Railway's `PORT`. Set:
+**Railway (API and Postgres).** A Postgres service, and a service from this repository with root directory `/backend`, built from its `Dockerfile`. The container runs migrations on start and listens on Railway's `PORT`. Health check path: `/api/health` (200 once the database answers). Set:
 
 | Variable | Value |
 |---|---|
@@ -252,22 +257,17 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 | `DJANGO_ALLOWED_HOSTS` | the service's Railway domain and `healthcheck.railway.app` (Railway's health checker sends that Host) |
 | `DATABASE_URL` | a reference to the Postgres service's `DATABASE_URL` |
 | `HERE_API_KEY` | the HERE key |
-| optional | `PLAN_RATE_LIMIT_PER_MINUTE`, `PLAN_RATE_LIMIT_PER_DAY`, `PLACE_RATE_LIMIT_PER_MINUTE`, `PLAN_FORECAST_LOCATION_BUDGET`, `WEB_CONCURRENCY`, `LOG_LEVEL` |
+| `ORIGIN_SECRET` | another long random string, the same as on Vercel |
+| optional | the rate limits and HERE budgets above, `PLAN_FORECAST_LOCATION_BUDGET`, `WEB_CONCURRENCY`, `LOG_LEVEL` |
 
-Health check path: `/api/health` (200 once the database answers).
+**Vercel (frontend).** Root directory `frontend/`; [`frontend/vercel.json`](frontend/vercel.json) holds the rest: the `/api` proxy, and the SPA fallback, so a reload of `/plan/<id>` serves the app instead of a 404. Set `API_ORIGIN` (`https://` and the Railway domain, no trailing slash) and `ORIGIN_SECRET`.
 
-**Vercel (frontend).** Root directory `frontend/`, Vite preset (`pnpm build`, output `dist`). Add `frontend/vercel.json` once the Railway domain exists, with the `/api` rewrite first and the SPA fallback after it, so a reload of `/plan/<id>` serves the app instead of a 404:
+### Protecting the HERE key
 
-```json
-{
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "https://<railway-domain>/api/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
-```
-
-Rate limits key on the first `X-Forwarded-For` hop, which Vercel sets to the visitor's address. A client calling the Railway domain directly can set that header itself, so the limits hold only for traffic through Vercel.
+- The key stays on the API server. The browser only calls `/api`, and the key is never logged.
+- Each client IP has its own limits on Plans and place searches.
+- Everyone together has a daily and a monthly budget of HERE requests. HERE itself only sends usage alerts and never stops, so this is the hard cap. The defaults stay under its free monthly allowance (about 5,000 truck routes and 5,000 searches). Once spent, recorded Scenarios still work.
+- Rate limits count by the first `X-Forwarded-For` hop, which Vercel sets to the visitor's address. A client calling the Railway domain directly could make one up, so the API refuses requests without `ORIGIN_SECRET`.
 
 ## Known limitations
 
@@ -278,7 +278,7 @@ Rate limits key on the first `X-Forwarded-For` hop, which Vercel sets to the vis
 - **Location budget.** One Plan asks Open-Meteo for at most 500 locations. Three very long Routes at a 10 mi Sampling Interval can have more Checkpoint cells than that: the 500 are then spread evenly along each Route, the other Checkpoints are Unknown (the Plan says its forecast is partial and counts their Unknown Miles), and the heatmap gets no locations of its own. A wider Sampling Interval avoids it.
 - **Forecast reach.** Beyond Open-Meteo's 16-day forecast, ETAs are Unknown. A Plan is a snapshot: it does not update itself as forecasts change.
 - **Scenario forecasts are archived best-match model output**, not exactly the forecast that was published that morning.
-- **Abuse protection is per IP.** There are no accounts. The place-search cache is per process.
+- **Abuse protection is per IP, plus the HERE budgets.** There are no accounts, so someone with many addresses can use up a day's HERE budget for everyone. The place-search cache is per process.
 - **Not deployed yet** (see Deployment).
 
 ## Data and licences

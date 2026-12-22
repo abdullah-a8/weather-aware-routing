@@ -13,6 +13,17 @@ def test_the_first_forwarded_hop_is_the_client() -> None:
     assert client_ip(request) == "203.0.113.7"
 
 
+def test_vercels_own_header_wins_over_one_the_next_proxy_replaced() -> None:
+    """Railway replaces ``X-Forwarded-For`` with the address of Vercel's proxy."""
+    request = RequestFactory().get(
+        "/",
+        headers={"X-Vercel-Forwarded-For": "203.0.113.7", "X-Forwarded-For": "76.76.21.21"},
+        REMOTE_ADDR="10.0.0.2",
+    )
+
+    assert client_ip(request) == "203.0.113.7"
+
+
 def test_without_a_forwarded_header_the_peer_address_is_used() -> None:
     assert client_ip(RequestFactory().get("/", REMOTE_ADDR="10.0.0.2")) == "10.0.0.2"
 

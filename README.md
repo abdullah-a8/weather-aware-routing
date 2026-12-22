@@ -186,7 +186,7 @@ Every error has the same body:
 { "code": "validation_error", "message": "Gross Weight (Load Weight + Tare Weight) is 85,000 lb; the limit is 80,000 lb.", "field": "load_weight_lb" }
 ```
 
-`field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. Request bodies accept only their documented fields: anything else is a 422 naming the field. A wrong method is a 405 `method_not_allowed`. A 429 `rate_limited` carries `Retry-After`. Limits are per client IP (first `X-Forwarded-For` hop; for IPv6, its /64 network) and counted in Postgres. A 403 `forbidden` means the request did not come through the frontend's proxy. Place suggestions are cached for a day in each server process's memory.
+`field` is the dotted request path (`origin.lat`) for validation errors and `null` otherwise. Request bodies accept only their documented fields: anything else is a 422 naming the field. A wrong method is a 405 `method_not_allowed`. A 429 `rate_limited` carries `Retry-After`. Limits are per client IP (`X-Vercel-Forwarded-For`, else the first `X-Forwarded-For` hop; for IPv6, its /64 network) and counted in Postgres. A 403 `forbidden` means the request did not come through the frontend's proxy. Place suggestions are cached for a day in each server process's memory.
 
 ## Scenarios
 
@@ -267,7 +267,7 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 - The key stays on the API server. The browser only calls `/api`, and the key is never logged.
 - Each client IP has its own limits on Plans and place searches.
 - Everyone together has a daily and a monthly budget of HERE requests. HERE itself only sends usage alerts and never stops, so this is the hard cap. The defaults stay under its free monthly allowance (about 5,000 truck routes and 5,000 searches). Once spent, recorded Scenarios still work.
-- Rate limits count by the first `X-Forwarded-For` hop, which Vercel sets to the visitor's address. A client calling the Railway domain directly could make one up, so the API refuses requests without `ORIGIN_SECRET`.
+- Rate limits count by `X-Vercel-Forwarded-For`, which Vercel sets to the visitor's address (Railway replaces the usual `X-Forwarded-For` with the address of Vercel's proxy). A client calling the Railway domain directly could make one up, so the API refuses requests without `ORIGIN_SECRET`.
 
 ## Known limitations
 

@@ -110,13 +110,15 @@ describe("weather values", () => {
 		// Rounded as usual these would read a level higher than they are.
 		["wind", 34.6, "34.6 mph"], // Moderate, not "35 mph" High
 		["wind", 44.5, "44.5 mph"],
-		["wind", 54.96, "54.96 mph"], // Severe, not "55.0 mph" No Travel
-		["rain", 0.0996, "0.0996 in/hr"], // Low, not "0.10" Moderate
+		["wind", 54.96, "54.9 mph"], // Severe, not "55.0 mph" No Travel
+		["wind", 34.9996, "34.9 mph"], // one more digit at most, cut short
+		["rain", 0.0996, "0.099 in/hr"], // Low, not "0.10" Moderate
 		["rain", 0.249, "0.249 in/hr"],
-		["snow", 0.4999, "0.4999 in/hr"],
+		["snow", 0.4999, "0.499 in/hr"],
 		// Exactly the top edge is Severe; a hair over it is No Travel.
 		["rain", 1.004, "1.004 in/hr"],
 		["snow", 3.004, "3.004 in/hr"],
+		["rain", 1.0004, "1.001 in/hr"],
 	] as const)("never shows %s %s across a Risk Level edge: %s", (factor, value, text) => {
 		expect(formatFactorValue(factor, value)).toBe(text);
 	});

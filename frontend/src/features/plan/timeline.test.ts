@@ -252,7 +252,7 @@ describe("describeGoverningFactor", () => {
 					levels: { wind: "low", rain: "low", snow: "low" },
 				}),
 			),
-		).toBe("Rain 0.0996 in/hr");
+		).toBe("Rain 0.099 in/hr");
 	});
 
 	it("says when the Load Rules raised the wind level above its band", () => {

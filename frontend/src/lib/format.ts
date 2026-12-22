@@ -95,13 +95,13 @@ const FACTOR_FORMAT: Record<RiskFactor, { digits: number; unit: string }> = {
 	rain: { digits: 2, unit: "in/hr" },
 	snow: { digits: 2, unit: "in/hr" },
 };
-const MAX_EXTRA_DIGITS = 4;
 
 /**
  * A Risk Factor value as the driver reads it: wind in whole mph ("51 mph"),
  * rain and snow to the hundredth ("0.72 in/hr"). Where that rounding would
  * carry the value across a Risk Level edge (34.6 mph, Moderate, would read
- * "35 mph", High), it keeps the digits that show which side it is on.
+ * "35 mph", High), it takes one more digit, cut short of the edge if need be:
+ * 34.9996 mph reads "34.9 mph".
  */
 export function formatFactorValue(
 	factor: RiskFactor,
@@ -110,11 +110,14 @@ export function formatFactorValue(
 	if (value === null) return MISSING;
 	const { digits, unit } = FACTOR_FORMAT[factor];
 	const band = bandLevel(factor, value);
-	for (let d = digits; d <= digits + MAX_EXTRA_DIGITS; d++) {
-		const text = value.toFixed(d);
-		if (bandLevel(factor, Number(text)) === band) return `${text} ${unit}`;
-	}
-	return `${value} ${unit}`;
+	const step = 10 ** (digits + 1);
+	const text = [
+		value.toFixed(digits),
+		value.toFixed(digits + 1),
+		(Math.floor(value * step) / step).toFixed(digits + 1),
+		(Math.ceil(value * step) / step).toFixed(digits + 1),
+	].find((shown) => bandLevel(factor, Number(shown)) === band);
+	return `${text ?? value} ${unit}`;
 }
 
 /** "46°F", with a true minus sign below zero. */

@@ -1,20 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowUpDownIcon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Control, Controller, useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type {
 	CreatePlanRequest,
 	Place,
 	ScenarioPlanRequest,
 } from "@/api/types";
-import { Icon } from "@/components/icon";
-import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { samePlace } from "@/lib/place";
 import { DepartureLoadFields } from "./departure-load-fields";
-import { DestinationGlyph, OriginGlyph } from "./place-glyphs";
-import { PlacePicker } from "./place-picker";
+import { PlacesField } from "./places-field";
 import {
 	createTripSchema,
 	defaultTripValues,
@@ -175,33 +170,7 @@ export function TripForm({
 
 			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-3">
 				<legend className="sr-only">Trip</legend>
-				<div className="flex items-center gap-2">
-					<div className="flex min-w-0 flex-1 flex-col gap-2">
-						<PlaceField
-							control={control}
-							name="origin"
-							label="Origin"
-							placeholder="From — city, address or ZIP"
-							glyph={<OriginGlyph />}
-						/>
-						<PlaceField
-							control={control}
-							name="destination"
-							label="Destination"
-							placeholder="To — city, address or ZIP"
-							glyph={<DestinationGlyph />}
-						/>
-					</div>
-					<IconButton
-						type="button"
-						label="Swap Origin and Destination"
-						onClick={swapPlaces}
-						className="-mr-1 size-10 text-muted-foreground"
-					>
-						<Icon icon={ArrowUpDownIcon} />
-					</IconButton>
-				</div>
-
+				<PlacesField control={control} onSwap={swapPlaces} />
 				<DepartureLoadFields control={control} originZone={originZone} />
 			</fieldset>
 
@@ -221,53 +190,5 @@ export function TripForm({
 				)}
 			</div>
 		</form>
-	);
-}
-
-type TripControl = Control<TripFormValues, unknown, ValidTrip>;
-
-type PlaceFieldProps = {
-	control: TripControl;
-	name: "origin" | "destination";
-	/** The accessible name; on screen the placeholder says it. */
-	label: string;
-	placeholder: string;
-	glyph: ReactNode;
-};
-
-function PlaceField({
-	control,
-	name,
-	label,
-	placeholder,
-	glyph,
-}: PlaceFieldProps) {
-	return (
-		<Controller
-			control={control}
-			name={name}
-			render={({ field, fieldState }) => (
-				<Field
-					data-invalid={fieldState.invalid || undefined}
-					className="gap-1.5"
-				>
-					<FieldLabel htmlFor={name} className="sr-only">
-						{label}
-					</FieldLabel>
-					<PlacePicker
-						id={name}
-						placeholder={placeholder}
-						inputRef={field.ref}
-						value={field.value}
-						onChange={field.onChange}
-						onBlur={field.onBlur}
-						leading={glyph}
-						invalid={fieldState.invalid}
-						aria-describedby={`${name}-error`}
-					/>
-					<FieldError id={`${name}-error`} errors={[fieldState.error]} />
-				</Field>
-			)}
-		/>
 	);
 }

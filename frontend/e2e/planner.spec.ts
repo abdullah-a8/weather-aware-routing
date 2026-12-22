@@ -60,6 +60,37 @@ async function boxOf(locator: Locator) {
 test.describe("the trip card on a 768 × 1024 tablet", () => {
 	test.use({ viewport: { width: 768, height: 1024 } });
 
+	test("holds From and To as one group as wide as the row and the button under it, their errors below it", async ({
+		page,
+	}) => {
+		const from = page.getByRole("combobox", { name: "Origin" });
+		const to = page.getByRole("combobox", { name: "Destination" });
+		await page.getByRole("button", { name: "Plan routes" }).click();
+
+		const group = await boxOf(page.getByRole("group", { name: "Places" }));
+		const [a, b] = [await boxOf(from), await boxOf(to)];
+		const load = await boxOf(
+			page.getByRole("textbox", { name: "Load Weight" }),
+		);
+		const plan = await boxOf(page.getByRole("button", { name: "Plan routes" }));
+		expect([group.right, plan.right]).toEqual([load.right, load.right]);
+		expect(group.x).toBe(plan.x);
+		// One surface: a hairline apart.
+		expect([a.height, b.height, b.y - a.bottom]).toEqual([40, 40, 1]);
+		const swap = await boxOf(
+			page.getByRole("button", { name: "Swap Origin and Destination" }),
+		);
+		expect(swap.y + swap.height / 2).toBeCloseTo(a.bottom + 0.5, 0);
+		expect(swap.right).toBeLessThan(group.right);
+		for (const message of [
+			"Pick a start from the list",
+			"Pick a destination from the list",
+		])
+			expect((await boxOf(page.getByText(message))).y).toBeGreaterThanOrEqual(
+				group.bottom,
+			);
+	});
+
 	test("shows the Load's error under the Load alone, beside the Departure Time", async ({
 		page,
 	}) => {

@@ -464,6 +464,20 @@ describe("TripForm", () => {
 		);
 	});
 
+	it("goes from the Origin over the swap between them to the Destination by Tab, as they stand on screen", async () => {
+		const { user } = renderForm();
+
+		await user.click(origin());
+		await user.tab();
+		expect(
+			screen.getByRole("button", { name: "Swap Origin and Destination" }),
+		).toHaveFocus();
+		await user.tab();
+		expect(destination()).toHaveFocus();
+		await user.tab();
+		expect(departureTime()).toHaveFocus();
+	});
+
 	it("swaps Origin and Destination", async () => {
 		const { user } = renderForm();
 

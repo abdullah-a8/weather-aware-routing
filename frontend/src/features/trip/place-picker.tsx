@@ -14,6 +14,7 @@ import {
 	type PlaceSuggestions,
 	usePlaceSuggestions,
 } from "@/hooks/use-place-suggestions";
+import { cn } from "@/lib/utils";
 
 type PlacePickerProps = {
 	id: string;
@@ -26,6 +27,8 @@ type PlacePickerProps = {
 	inputRef?: Ref<HTMLInputElement>;
 	/** Decorative glyph inside the input's left edge. */
 	leading?: ReactNode;
+	/** The input's, where it sits in a group's frame. */
+	className?: string;
 };
 
 /**
@@ -42,6 +45,7 @@ export function PlacePicker({
 	"aria-describedby": describedBy,
 	inputRef,
 	leading,
+	className,
 }: PlacePickerProps) {
 	const [text, setText] = useState(value?.label ?? "");
 	// The value we last reported; anything else arriving in `value` came from
@@ -110,12 +114,15 @@ export function PlacePicker({
 					autoComplete="off"
 					spellCheck={false}
 					data-leading={leading ? "" : undefined}
-					className="h-10 w-full min-w-0 rounded-lg border border-input bg-transparent pr-8 pl-3 text-base data-[leading]:pl-9 transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+					className={cn(
+						"block h-10 w-full min-w-0 rounded-lg border border-input bg-transparent pr-8 pl-3 text-base text-ellipsis transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[leading]:pl-9 md:text-sm dark:bg-input/30",
+						className,
+					)}
 				/>
 				{search.isSearching && !value && (
 					<Icon
 						icon={Loading03Icon}
-						className="absolute top-1/2 right-2.5 -translate-y-1/2 animate-spin text-muted-foreground"
+						className="absolute inset-y-0 right-2.5 my-auto animate-spin group-data-swap/places:right-11 text-muted-foreground"
 					/>
 				)}
 			</div>

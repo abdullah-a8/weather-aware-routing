@@ -72,13 +72,13 @@ export function WeightInput({
 					onChange(kept === "" ? null : Number(kept));
 				}}
 				className={cn(
-					"h-9 w-full min-w-0 rounded-lg border border-input bg-transparent pr-9 pl-3 text-base tabular-nums transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30",
+					"h-9 w-full min-w-0 rounded-lg border border-input bg-transparent pr-6.5 pl-2.5 text-base tabular-nums transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30",
 					className,
 				)}
 			/>
 			<span
 				aria-hidden="true"
-				className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground"
+				className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground"
 			>
 				lb
 			</span>

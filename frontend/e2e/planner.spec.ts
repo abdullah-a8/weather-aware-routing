@@ -204,6 +204,17 @@ for (const [width, height] of [
 	});
 }
 
+test("shows all six digits of an overweight Load on a narrow phone", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto("/");
+	const load = page.getByRole("textbox", { name: "Load Weight" });
+	await load.fill("123456");
+	await expect(load).toHaveValue("123,456");
+	expect(await load.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
 test("falls back from a blocked basemap as soon as its style fails, not after the 8 s timeout", async ({
 	page,
 }) => {

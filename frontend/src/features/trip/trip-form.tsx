@@ -26,8 +26,6 @@ import {
 } from "./trip-schema";
 import { type SettingsFocus, TripSettings } from "./trip-settings";
 
-const tripSchema = createTripSchema();
-
 type TripFormProps = {
 	onSubmit: (request: CreatePlanRequest) => void;
 	/** A plan request is in flight: inputs stay readable but can't be changed. */
@@ -64,8 +62,18 @@ export function TripForm({
 	knownZone,
 	brand,
 }: TripFormProps) {
+	// Read by the validation, which outlives any one render.
+	const zoneRef = useRef<string | null>(null);
+	const [resolver] = useState(() =>
+		zodResolver(
+			createTripSchema(
+				() => new Date(),
+				() => zoneRef.current,
+			),
+		),
+	);
 	const form = useForm<TripFormValues, unknown, ValidTrip>({
-		resolver: zodResolver(tripSchema),
+		resolver,
 		// Checked when the driver leaves a field, then live as it changes.
 		mode: "onTouched",
 		defaultValues: defaultTripValues(new Date()),
@@ -84,6 +92,7 @@ export function TripForm({
 		knownZone && origin && samePlace(origin, knownZone.origin)
 			? knownZone.zone
 			: null;
+	zoneRef.current = originZone;
 	const placesChanged = useRef(onPlacesChange);
 	placesChanged.current = onPlacesChange;
 	useEffect(() => {

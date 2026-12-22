@@ -71,12 +71,18 @@ function pounds(name: string) {
 		});
 }
 
-/** Validation for a Trip; `now` is injectable so time rules are testable. */
-export function createTripSchema(now: () => Date = () => new Date()) {
+/**
+ * Validation for a Trip; `now` is injectable so time rules are testable, and
+ * `originZone` tells the Origin's IANA zone while it is known.
+ */
+export function createTripSchema(
+	now: () => Date = () => new Date(),
+	originZone: () => string | null = () => null,
+) {
 	const departureTime = z.string().superRefine((value, ctx) => {
 		// The Origin's zone unknown, only what no zone could accept; the API
 		// judges the rest and its 422 is shown on this field.
-		const problem = departureProblem(value, now());
+		const problem = departureProblem(value, now(), originZone());
 		if (problem) ctx.addIssue({ code: "custom", message: problem });
 	});
 

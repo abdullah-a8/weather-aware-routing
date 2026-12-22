@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { fillTrip, placeSuggestions } from "@/test/places";
+import { fillTrip, PLACES, placeSuggestions } from "@/test/places";
 import { TripForm } from "./trip-form";
 
 function renderForm(props: Partial<ComponentProps<typeof TripForm>> = {}) {
@@ -433,6 +433,35 @@ describe("TripForm", () => {
 		).toBeInTheDocument();
 		expect(departureTime()).toHaveAttribute("aria-invalid", "true");
 		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("refuses a Departure Time the clocks skip at a known Origin, under the field, until that Origin changes", async () => {
+		browserAt("America/Denver", [2027, 3, 10, 12, 0]);
+		const { user, onSubmit } = renderForm({
+			prefill: {
+				origin: PLACES.Denver,
+				destination: PLACES["Salt Lake City"],
+				load_weight_lb: 42_000,
+			},
+			knownZone: { origin: PLACES.Denver, zone: "America/Denver" },
+		});
+		await pickDeparture(user, "March 14th", "02:30");
+		await user.click(submit());
+
+		expect(departureTime()).toHaveAccessibleDescription(
+			"In the Origin's local time Clocks skip this time that day",
+		);
+		expect(departureTime()).toHaveTextContent("Sun 14 Mar, 2:30 AM");
+		expect(onSubmit).not.toHaveBeenCalled();
+
+		// Salt Lake City's zone isn't known here: the API judges the time.
+		await user.click(
+			screen.getByRole("button", { name: "Swap Origin and Destination" }),
+		);
+		await user.click(submit());
+		expect(onSubmit).toHaveBeenCalledWith(
+			expect.objectContaining({ departure_time: "2027-03-14T02:30" }),
+		);
 	});
 
 	it("swaps Origin and Destination", async () => {

@@ -6,8 +6,10 @@ import type {
 	Place,
 	ScenarioPlanRequest,
 } from "@/api/types";
+import { useTopBar } from "@/components/map-sheet";
 import { Button } from "@/components/ui/button";
 import { samePlace } from "@/lib/place";
+import { cn } from "@/lib/utils";
 import { DepartureLoadFields } from "./departure-load-fields";
 import { PlacesField } from "./places-field";
 import {
@@ -31,7 +33,7 @@ type TripFormProps = {
 	/** An error the API reported against one field. */
 	fieldError?: { field: TripFieldName; message: string } | null;
 	/**
-	 * Ready-made starting points, in the top row beside the settings. Gets the
+	 * Ready-made starting points, beside the settings. Gets the
 	 * Sampling Interval and Hours of Service currently chosen in the form.
 	 */
 	presets?: (sampling: () => ScenarioPlanRequest) => ReactNode;
@@ -42,10 +44,15 @@ type TripFormProps = {
 	 * chosen, the Departure Time is read in that zone.
 	 */
 	knownZone?: { origin: Place; zone: string } | null;
-	/** Leads the card's top row (the brand mark). */
+	/** Leads the card's top row, or the bar (the brand mark). */
 	brand?: ReactNode;
 };
 
+/**
+ * The Trip's one form, as a card (a tablet's column, a phone's sheet) or, in
+ * the top bar, on one line from left to right. Each part keeps its key, so
+ * turning from one into the other loses nothing typed.
+ */
 export function TripForm({
 	onSubmit,
 	pending = false,
@@ -146,49 +153,90 @@ export function TripForm({
 		},
 	);
 
+	const topBar = useTopBar();
+	const lead = (
+		<div
+			key="brand"
+			className={cn("flex", topBar && "h-10 w-8 items-center justify-center")}
+		>
+			{brand}
+		</div>
+	);
+	const tools = (
+		<div
+			key="tools"
+			className={cn(
+				"flex items-center",
+				topBar ? "h-10 gap-0.5" : "ml-auto gap-1",
+			)}
+		>
+			{presets?.(sampling)}
+			<TripSettings
+				control={control}
+				open={settings.open}
+				focus={settings.focus}
+				onOpenChange={(open) => setSettings({ open, focus: "default" })}
+				onTareChange={() => {
+					// The Gross Weight limit is checked on the Load: a new Tare
+					// can clear or raise it, once the Load is being checked.
+					if (isSubmitted || touchedFields.load_weight_lb)
+						void form.trigger("load_weight_lb");
+				}}
+				disabled={pending}
+			/>
+		</div>
+	);
+	const fields = (
+		<fieldset
+			key="fields"
+			disabled={pending}
+			className={cn(
+				"flex min-w-0",
+				topBar ? "flex-1 items-start gap-2" : "basis-full flex-col gap-3",
+			)}
+		>
+			<legend className="sr-only">Trip</legend>
+			<PlacesField control={control} onSwap={swapPlaces} />
+			<DepartureLoadFields control={control} originZone={originZone} />
+		</fieldset>
+	);
+	const action = (
+		<div
+			key="action"
+			className={
+				topBar
+					? "w-38 shrink-0"
+					: // Sticky so the primary action never scrolls out of reach.
+						"sticky bottom-0 z-10 -mx-4 -mb-4 grow basis-full bg-background px-4 pb-4"
+			}
+		>
+			{status ?? (
+				<Button
+					type="submit"
+					disabled={pending}
+					// Keep focus in the field: leaving it would show its error first,
+					// moving this button out from under the pointer before the click.
+					onMouseDown={(event) => event.preventDefault()}
+					className="h-10 w-full"
+				>
+					Plan routes
+				</Button>
+			)}
+		</div>
+	);
+
 	return (
-		<form noValidate onSubmit={submit} className="flex flex-col gap-3">
-			<div className="flex items-center gap-1">
-				{brand}
-				<div className="ml-auto flex items-center gap-1">
-					{presets?.(sampling)}
-					<TripSettings
-						control={control}
-						open={settings.open}
-						focus={settings.focus}
-						onOpenChange={(open) => setSettings({ open, focus: "default" })}
-						onTareChange={() => {
-							// The Gross Weight limit is checked on the Load: a new Tare
-							// can clear or raise it, once the Load is being checked.
-							if (isSubmitted || touchedFields.load_weight_lb)
-								void form.trigger("load_weight_lb");
-						}}
-						disabled={pending}
-					/>
-				</div>
-			</div>
-
-			<fieldset disabled={pending} className="flex min-w-0 flex-col gap-3">
-				<legend className="sr-only">Trip</legend>
-				<PlacesField control={control} onSwap={swapPlaces} />
-				<DepartureLoadFields control={control} originZone={originZone} />
-			</fieldset>
-
-			{/* Sticky so the primary action never scrolls out of reach. */}
-			<div className="sticky bottom-0 z-10 -mx-4 -mb-4 bg-background px-4 pb-4">
-				{status ?? (
-					<Button
-						type="submit"
-						disabled={pending}
-						// Keep focus in the field: leaving it would show its error first,
-						// moving this button out from under the pointer before the click.
-						onMouseDown={(event) => event.preventDefault()}
-						className="h-10 w-full"
-					>
-						Plan routes
-					</Button>
-				)}
-			</div>
+		<form
+			noValidate
+			onSubmit={submit}
+			className={
+				topBar
+					? "flex items-start gap-2 p-2"
+					: "flex flex-wrap items-center gap-3 px-4 pt-1 pb-4 md:pt-4"
+			}
+		>
+			{/* In the order they stand on screen, for the Tab key. */}
+			{topBar ? [lead, fields, action, tools] : [lead, tools, fields, action]}
 		</form>
 	);
 }

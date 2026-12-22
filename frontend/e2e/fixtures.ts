@@ -1,4 +1,9 @@
-import { type APIRequestContext, test as base, expect } from "@playwright/test";
+import {
+	type APIRequestContext,
+	test as base,
+	expect,
+	type Locator,
+} from "@playwright/test";
 
 /** The app and its API, on this machine: the only hosts a test may reach. */
 const LOCAL = new Set(["127.0.0.1", "localhost"]);
@@ -54,4 +59,11 @@ export async function createScenarioPlan(
 	expect(response.status()).toBe(201);
 	const plan: { id: string } = await response.json();
 	return plan.id;
+}
+
+/** An element's box, or a failure that names it. */
+export async function boxOf(locator: Locator) {
+	const box = await locator.boundingBox();
+	if (!box) throw new Error(`${locator} is not laid out`);
+	return { ...box, right: box.x + box.width, bottom: box.y + box.height };
 }

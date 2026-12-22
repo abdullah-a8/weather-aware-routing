@@ -1,5 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
-import { createScenarioPlan, expect, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { boxOf, createScenarioPlan, expect, test } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
 	await page.goto("/");
@@ -50,15 +50,25 @@ test("refuses a Gross Weight over 80,000 lb", async ({ page, request }) => {
 	await expect(page).toHaveURL(/\/\?from=/);
 });
 
-/** An element's box, or a failure that names it. */
-async function boxOf(locator: Locator) {
-	const box = await locator.boundingBox();
-	if (!box) throw new Error(`${locator} is not laid out`);
-	return { ...box, right: box.x + box.width, bottom: box.y + box.height };
-}
-
 test.describe("the trip card on a 768 × 1024 tablet", () => {
 	test.use({ viewport: { width: 768, height: 1024 } });
+
+	test("stands at the map's top-left corner, its settings opening beside it", async ({
+		page,
+	}) => {
+		const card = await boxOf(page.getByRole("region", { name: "Trip" }));
+		expect([card.x, card.y, card.width]).toEqual([12, 12, 352]);
+		const settings = page.getByRole("button", { name: "Trip settings" });
+		const from = await boxOf(page.getByRole("combobox", { name: "Origin" }));
+		expect((await boxOf(settings)).bottom).toBeLessThan(from.y);
+
+		await settings.click();
+		await expect(async () => {
+			const popup = await boxOf(page.locator("[data-slot=popover-content]"));
+			expect(Math.round(popup.x)).toBe(card.right + 12);
+			expect(Math.round(popup.y)).toBe(card.y);
+		}).toPass();
+	});
 
 	test("holds From and To as one group as wide as the row and the button under it, their errors below it", async ({
 		page,
@@ -179,19 +189,32 @@ test("falls back from a blocked basemap as soon as its style fails, not after th
 	);
 });
 
-test("the map is drawn under every part of the screen the trip card leaves", async ({
-	page,
-}) => {
-	// Paint the map's own box magenta: any magenta on screen is a gap in the
-	// map canvas. Headless Chrome at 1x (software GL) culled the canvas under
-	// the card's sticky footer mirrored top to bottom, a blank band below it.
-	await page.addStyleTag({
-		content: ".maplibregl-map { background: #f0f !important; }",
-	});
-	await expect(page.locator(".maplibregl-map")).toHaveAttribute("data-basemap");
+// The trip card, and the top bar it turns into.
+for (const [width, height] of [
+	[1000, 900],
+	[1440, 900],
+]) {
+	test.describe(`on a ${width} × ${height} screen`, () => {
+		test.use({ viewport: { width, height } });
 
-	await expect.poll(() => magentaPixels(page)).toBe(0);
-});
+		test("the map is drawn under every part of the screen the trip panel leaves", async ({
+			page,
+		}) => {
+			// Paint the map's own box magenta: any magenta on screen is a gap in
+			// the map canvas. Headless Chrome at 1x (software GL) culled the canvas
+			// under the card's sticky footer mirrored top to bottom, a blank band
+			// below it.
+			await page.addStyleTag({
+				content: ".maplibregl-map { background: #f0f !important; }",
+			});
+			await expect(page.locator(".maplibregl-map")).toHaveAttribute(
+				"data-basemap",
+			);
+
+			await expect.poll(() => magentaPixels(page)).toBe(0);
+		});
+	});
+}
 
 /** How many pixels of a screenshot are pure magenta. */
 async function magentaPixels(page: Page): Promise<number> {

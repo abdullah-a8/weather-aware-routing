@@ -86,8 +86,9 @@ function Planner() {
 		<MapLayout
 			label="Trip"
 			sheet={TRIP_SHEET}
+			wide="bar"
 			panel={
-				<div className="flex min-h-full flex-col px-4 pt-1 pb-4 md:pt-4">
+				<>
 					<h1 className="sr-only">Plan a trip</h1>
 					<TripForm
 						brand={<BrandMark />}
@@ -117,7 +118,7 @@ function Planner() {
 						)}
 						status={createPlan.isPending ? <PlanProgress /> : null}
 					/>
-				</div>
+				</>
 			}
 			map={<TripMap origin={places.origin} destination={places.destination} />}
 		/>

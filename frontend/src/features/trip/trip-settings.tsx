@@ -18,7 +18,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useBesideCard } from "./beside-card";
+import { usePopoverPlacement } from "./popover-placement";
 import {
 	DEFAULT_TARE_LB,
 	SAMPLING_INTERVALS,
@@ -65,7 +65,7 @@ export function TripSettings({
 	const changed = interval !== 25 || tare !== DEFAULT_TARE_LB || !hos;
 	const tareRef = useRef<HTMLInputElement | null>(null);
 	const intervalRef = useRef<HTMLDivElement>(null);
-	const besideCard = useBesideCard();
+	const placement = usePopoverPlacement();
 
 	return (
 		<Popover open={open} onOpenChange={onOpenChange}>
@@ -102,7 +102,7 @@ export function TripSettings({
 				Changed from the defaults
 			</span>
 			<PopoverContent
-				{...besideCard}
+				{...placement}
 				initialFocus={() => {
 					if (focus === "keep") return false;
 					if (focus === "tare") return tareRef.current;

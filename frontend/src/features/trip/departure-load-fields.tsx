@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { type Control, useController, useWatch } from "react-hook-form";
+import { useTopBar } from "@/components/map-sheet";
 import { FieldError } from "@/components/ui/field";
 import {
 	Tooltip,
@@ -42,10 +43,18 @@ export function DepartureLoadFields({
 			? ` Up to ${formatPounds(MAX_GROSS_LB - tare)} lb with a ${formatPounds(tare)} lb tare.`
 			: "";
 	const loadHint = `Cargo only.${allowance} Heavier loads raise wind risk.`;
+	const topBar = useTopBar();
 	const departureHint = "In the Origin's local time";
 
 	return (
-		<div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-start gap-x-2 gap-y-1.5">
+		<div
+			className={cn(
+				"grid items-start gap-x-2 gap-y-1",
+				topBar
+					? "shrink-0 grid-cols-[12.5rem_6.5rem]"
+					: "grid-cols-[minmax(0,1fr)_7.5rem]",
+			)}
+		>
 			<Hinted hint={departureHint}>
 				<label htmlFor="departure_time" className="sr-only">
 					Departure Time
@@ -92,7 +101,8 @@ export function DepartureLoadFields({
 				className={cn(
 					"text-xs",
 					isOverGross(load.field.value, tare)
-						? "col-span-2"
+						? // In the bar, short of the settings, which open beside it.
+							cn("col-span-2", topBar && "max-w-60")
 						: "col-start-2 row-start-2",
 				)}
 			/>

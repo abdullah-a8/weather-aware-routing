@@ -2,6 +2,7 @@ import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { cn } from "cn";
 import { type Ref, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { useTopBar } from "@/components/map-sheet";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ import {
 	toCalendarDate,
 } from "./departure-options";
 import { parseDepartureTime } from "./departure-time";
+import { BELOW_TOP_BAR } from "./popover-placement";
 
 type DeparturePickerProps = {
 	/** The trigger's id, for its `<label>`. */
@@ -59,6 +61,7 @@ export function DeparturePicker({
 }: DeparturePickerProps) {
 	const [open, setOpen] = useState(false);
 	const popup = useRef<HTMLDivElement>(null);
+	const topBar = useTopBar();
 	const label = departureLabel(value, new Date(), originZone);
 
 	return (
@@ -99,6 +102,7 @@ export function DeparturePicker({
 			<PopoverContent
 				ref={popup}
 				align="start"
+				sideOffset={topBar ? BELOW_TOP_BAR : undefined}
 				// The chosen day, not the month buttons before it.
 				initialFocus={() =>
 					popup.current?.querySelector<HTMLElement>("td [tabindex='0']") ?? true

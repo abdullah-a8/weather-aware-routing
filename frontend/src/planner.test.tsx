@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiError, mockApi } from "./test/api";
@@ -47,6 +47,48 @@ async function planTrip(user: ReturnType<typeof userEvent.setup>) {
 	await fillTrip(user, { from: "Denver", to: "Salt Lake City", load: "42000" });
 	await user.click(screen.getByRole("button", { name: "Plan routes" }));
 }
+
+/** A screen of `width` px whose media queries follow it as it is resized. */
+function screenOf(width: number) {
+	let current = width;
+	const listeners = new Set<() => void>();
+	vi.stubGlobal("matchMedia", (query: string) => ({
+		get matches() {
+			const [, side, size, unit] =
+				/\((min|max)-width: (\d+)(px|rem)\)/.exec(query) ?? [];
+			if (!side) return false;
+			const px = Number(size) * (unit === "rem" ? 16 : 1);
+			return side === "min" ? current >= px : current <= px;
+		},
+		addEventListener: (_: string, listener: () => void) =>
+			listeners.add(listener),
+		removeEventListener: (_: string, listener: () => void) =>
+			listeners.delete(listener),
+	}));
+	return {
+		resizeTo(next: number) {
+			act(() => {
+				current = next;
+				for (const listener of [...listeners]) listener();
+			});
+		},
+	};
+}
+
+/** The trip panel's controls, by name, in Tab order. */
+const tabStops = () =>
+	[
+		...screen
+			.getByRole("region", { name: "Trip" })
+			.querySelectorAll<HTMLElement>("a, button, input"),
+	]
+		.filter((control) => control.tabIndex >= 0 && !control.ariaHidden)
+		.map(
+			(control) =>
+				control.getAttribute("aria-label") ??
+				(control as HTMLInputElement).labels?.[0]?.textContent ??
+				control.textContent,
+		);
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -355,6 +397,55 @@ describe("Planner", () => {
 		} finally {
 			vi.useRealTimers();
 			process.env.TZ = browserZone;
+		}
+	});
+
+	it("lays the trip out from left to right in the top bar from 1024 px up, and as a card below", async () => {
+		const wide = screenOf(1024);
+		await renderPlanner(() => Response.json({}));
+		await screen.findByRole("combobox", { name: "Origin" });
+
+		expect(tabStops()).toEqual([
+			"Weather-Aware Routing",
+			"Origin",
+			"Swap Origin and Destination",
+			"Destination",
+			"Departure Time",
+			"Load Weight",
+			"Plan routes",
+			"Recorded storms",
+			"Trip settings",
+		]);
+
+		wide.resizeTo(1023);
+		expect(tabStops()).toEqual([
+			"Weather-Aware Routing",
+			"Recorded storms",
+			"Trip settings",
+			"Origin",
+			"Swap Origin and Destination",
+			"Destination",
+			"Departure Time",
+			"Load Weight",
+			"Plan routes",
+		]);
+	});
+
+	it("keeps everything typed, a half-typed place too, as the window crosses 1024 px either way", async () => {
+		const wide = screenOf(1440);
+		const { user } = await renderPlanner(() => Response.json({}));
+		const origin = await screen.findByRole("combobox", { name: "Origin" });
+		const load = screen.getByRole("textbox", { name: "Load Weight" });
+		await user.type(load, "42k");
+		// The open list hides the rest of the form from screen readers.
+		await user.type(origin, "Den{Escape}");
+
+		for (const width of [900, 1440]) {
+			wide.resizeTo(width);
+			expect(screen.getByRole("combobox", { name: "Origin" })).toBe(origin);
+			expect(origin).toHaveValue("Den");
+			expect(screen.getByRole("textbox", { name: "Load Weight" })).toBe(load);
+			expect(load).toHaveValue("42k");
 		}
 	});
 });

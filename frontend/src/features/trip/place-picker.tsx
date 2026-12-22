@@ -10,11 +10,13 @@ import {
 } from "react";
 import type { Place, PlaceSuggestion } from "@/api/types";
 import { Icon } from "@/components/icon";
+import { useTopBar } from "@/components/map-sheet";
 import {
 	type PlaceSuggestions,
 	usePlaceSuggestions,
 } from "@/hooks/use-place-suggestions";
 import { cn } from "@/lib/utils";
+import { BELOW_TOP_BAR } from "./popover-placement";
 
 type PlacePickerProps = {
 	id: string;
@@ -47,6 +49,7 @@ export function PlacePicker({
 	leading,
 	className,
 }: PlacePickerProps) {
+	const topBar = useTopBar();
 	const [text, setText] = useState(value?.label ?? "");
 	// The value we last reported; anything else arriving in `value` came from
 	// outside (a prefilled Trip, the swap button) and replaces the text.
@@ -128,13 +131,14 @@ export function PlacePicker({
 			</div>
 			<Combobox.Portal hidden={!status && items.length === 0}>
 				<Combobox.Positioner
-					sideOffset={4}
+					sideOffset={topBar ? BELOW_TOP_BAR : 4}
 					align="start"
 					className="isolate z-50 outline-none"
 				>
 					<Combobox.Popup
 						aria-busy={search.isSearching || undefined}
-						className="w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition-[scale,opacity] duration-100 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0"
+						// Wider than a narrow field, so an address still reads.
+						className="w-[max(var(--anchor-width),20rem)] max-w-(--available-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition-[scale,opacity] duration-100 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0"
 					>
 						<div className="max-h-[min(var(--available-height),18rem)] overflow-y-auto overscroll-contain p-1">
 							<Combobox.Status>

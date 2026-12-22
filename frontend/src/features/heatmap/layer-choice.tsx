@@ -46,8 +46,8 @@ export function LayerChoice({ disabled }: { disabled: boolean }) {
 	) : (
 		<ToggleGroup
 			aria-label="Heatmap layer"
-			variant="outline"
-			spacing={0}
+			variant="segmented"
+			spacing={0.5}
 			value={[layer]}
 			disabled={disabled}
 			onValueChange={(values: string[]) => {
@@ -66,7 +66,8 @@ function LayerSegment({ value, label, hint }: (typeof LAYER_CHOICES)[number]) {
 	const item = (
 		<ToggleGroupItem
 			value={value}
-			className="h-9 px-2 text-xs md:h-8 md:px-2.5 md:@max-[40rem]:px-2 aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
+			// The whole height of the track takes a touch, not just the segment.
+			className="relative h-8 px-2 text-xs after:absolute after:inset-x-0 after:-inset-y-0.5 md:h-7 md:px-2.5 md:@max-[40rem]:px-2"
 		>
 			{label}
 		</ToggleGroupItem>

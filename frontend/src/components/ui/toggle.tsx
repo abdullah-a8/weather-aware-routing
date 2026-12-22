@@ -9,6 +9,9 @@ const toggleVariants = cva(
 			variant: {
 				default: "bg-transparent",
 				outline: "border border-input bg-transparent hover:bg-muted",
+				// One of a few on a track; the chosen one is lifted off it.
+				segmented:
+					"rounded-md text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-foreground/15",
 			},
 			size: {
 				default:

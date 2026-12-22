@@ -130,19 +130,20 @@ export function TripSettings({
 								ref={intervalRef}
 								aria-labelledby="sampling-label"
 								aria-describedby="sampling-help"
+								variant="segmented"
 								spacing={0.5}
 								value={[String(field.value)]}
 								onValueChange={(values: string[]) => {
 									const next = Number(values[0]);
 									if (next) field.onChange(next);
 								}}
-								className="grid w-full grid-cols-3 bg-muted p-0.5 dark:bg-background"
+								className="grid w-full grid-cols-3 dark:bg-background"
 							>
 								{SAMPLING_INTERVALS.map((mi) => (
 									<ToggleGroupItem
 										key={mi}
 										value={String(mi)}
-										className="h-8 rounded-md text-muted-foreground tabular-nums hover:bg-transparent aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-foreground/15"
+										className="h-8 tabular-nums aria-pressed:font-semibold"
 									>
 										{mi} mi
 									</ToggleGroupItem>

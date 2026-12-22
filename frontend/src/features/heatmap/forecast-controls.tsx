@@ -9,39 +9,17 @@ import {
 } from "react";
 import { Icon } from "@/components/icon";
 import { IconButton } from "@/components/icon-button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-	type PlanViewState,
-	usePlanView,
-	usePlanViewStore,
-} from "@/features/plan/plan-view-store";
+import { usePlanView, usePlanViewStore } from "@/features/plan/plan-view-store";
 import { forecastHourReadout } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { LayerChoice } from "./layer-choice";
 import { LegendStrip } from "./legend-strip";
-import { HEATMAP_SCALES, type HeatmapLayer } from "./scales";
+import type { HeatmapLayer } from "./scales";
 
 export const LAST_HOUR = 48;
 /** Playback covers the 48 hours in 16 seconds. */
 const HOURS_PER_SECOND = 3;
 const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48];
-
-const LAYER_CHOICES: {
-	value: PlanViewState["layer"];
-	label: string;
-	/** Only where the short label leaves something out. */
-	hint?: string;
-}[] = [
-	{ value: "risk", label: "Risk", hint: HEATMAP_SCALES.risk.label },
-	{ value: "wind", label: "Wind" },
-	{ value: "rain", label: "Rain" },
-	{ value: "snow", label: "Snow" },
-	{ value: "off", label: "Off", hint: "Hide the heatmap" },
-];
 
 type ForecastControlsProps = {
 	departureUtc: string;
@@ -95,13 +73,13 @@ export function ForecastControls({
 			aria-label="Forecast controls"
 			data-forecast-bar
 			className={cn(
-				"@container flex min-w-0 flex-col gap-1.5 rounded-2xl bg-background p-2 shadow-(--shadow-float) sm:gap-2 sm:p-2.5",
+				"@container flex min-w-0 flex-col gap-1 rounded-2xl bg-background px-2 py-1.5 shadow-(--shadow-float) md:gap-2 md:p-2.5",
 				className,
 			)}
 		>
 			{/* The Forecast Hour label is never cut short: on a narrower bar the
 			    layer choice and the colour strip take a row of their own. */}
-			<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:gap-x-3 md:gap-y-2">
 				<IconButton
 					variant="default"
 					label={playing ? "Pause" : "Play the next 48 hours"}
@@ -114,7 +92,7 @@ export function ForecastControls({
 								: { playing: true, hour: hour >= LAST_HOUR ? 0 : hour },
 						);
 					}}
-					className="size-10 rounded-full bg-foreground text-background md:size-8 transition-transform hover:scale-105 hover:bg-foreground focus-visible:ring-ring/60 active:scale-95"
+					className="size-9 rounded-full bg-foreground text-background md:size-8 transition-transform hover:scale-105 hover:bg-foreground focus-visible:ring-ring/60 active:scale-95"
 				>
 					{playing ? (
 						<Icon icon={PauseIcon} fill="currentColor" />
@@ -134,22 +112,11 @@ export function ForecastControls({
 					<span className="sr-only"> · </span>
 					{readout.clock}
 				</output>
-				<div className="flex items-center gap-3 @max-[42rem]:w-full @max-[42rem]:justify-between">
-					<ToggleGroup
-						aria-label="Heatmap layer"
-						variant="outline"
-						spacing={0}
-						value={[layer]}
-						disabled={weather !== "ready"}
-						onValueChange={(values: string[]) => {
-							const next = values[0] as PlanViewState["layer"] | undefined;
-							if (next) store.set({ layer: next });
-						}}
-					>
-						{LAYER_CHOICES.map((choice) => (
-							<LayerChoice key={choice.value} {...choice} />
-						))}
-					</ToggleGroup>
+				{/* From tablets up, on a bar under 42rem the layer choice and the
+				    strip share a row of their own; on a phone the layer choice
+				    stays beside the hour and the strip, when shown, wraps. */}
+				<div className="flex items-center gap-3 max-md:contents md:@max-[42rem]:w-full md:@max-[42rem]:justify-between">
+					<LayerChoice disabled={weather !== "ready"} />
 					<LegendStrip layer={layer} />
 				</div>
 			</div>
@@ -170,7 +137,7 @@ function HourScale() {
 		<div
 			aria-hidden="true"
 			data-hour-scale
-			className="relative mx-2 h-[1.1875rem] text-[0.6875rem] leading-none text-muted-foreground tabular-nums"
+			className="relative mx-2 h-[1.0625rem] text-[0.6875rem] md:h-[1.1875rem] leading-none text-muted-foreground tabular-nums"
 		>
 			{TICKS.map((tick) => {
 				const left = `${(tick / LAST_HOUR) * 100}%`;
@@ -187,7 +154,7 @@ function HourScale() {
 							<span
 								data-hour-label={end ?? ""}
 								className={cn(
-									"absolute top-2 whitespace-nowrap",
+									"absolute top-1.5 whitespace-nowrap md:top-2",
 									end === "start"
 										? ""
 										: end === "end"
@@ -203,24 +170,6 @@ function HourScale() {
 				);
 			})}
 		</div>
-	);
-}
-
-function LayerChoice({ value, label, hint }: (typeof LAYER_CHOICES)[number]) {
-	const item = (
-		<ToggleGroupItem
-			value={value}
-			className="h-10 px-2.5 md:h-8 md:text-xs @max-[40rem]:px-2 @max-[40rem]:text-xs aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
-		>
-			{label}
-		</ToggleGroupItem>
-	);
-	if (!hint) return item;
-	return (
-		<Tooltip>
-			<TooltipTrigger render={item} />
-			<TooltipContent>{hint}</TooltipContent>
-		</Tooltip>
 	);
 }
 
@@ -243,7 +192,7 @@ function HourSlider({ label }: { label: string }) {
 			}
 			className="px-2"
 		>
-			<Slider.Control className="relative flex h-6 w-full touch-none items-center select-none">
+			<Slider.Control className="relative flex h-5 w-full touch-none items-center select-none md:h-6">
 				<Slider.Track className="relative h-1.5 w-full rounded-full bg-muted">
 					<Slider.Indicator className="rounded-full bg-foreground/70" />
 					<Slider.Thumb

@@ -13,12 +13,16 @@ import { bandColours, HEATMAP_SCALES, type HeatmapLayer } from "./scales";
  * forecast bar: on Risk, the Risk Levels of the heatmap, the selected Route
  * and its Checkpoints (one palette); on a Risk Factor, its banded scale with
  * the spec thresholds and unit. Each swatch names itself in a tooltip; no
- * data is a hollow ring on every layer. It keeps one width on every layer,
- * and while Off, so the layer choice beside it never moves.
+ * data is a hollow ring on every layer. From tablets up it keeps one width
+ * on every layer, and while Off, so the layer choice beside it never moves.
  */
 export function LegendStrip({ layer }: { layer: HeatmapLayer | "off" }) {
-	const room =
-		"flex h-10 w-52 shrink-0 md:h-8 items-center justify-end gap-1.5 @max-[24rem]:w-auto";
+	// On a phone the Route's own colours explain Risk, and there is no room
+	// to keep: only a Risk Factor's scale shows, wrapping under the hour.
+	const room = cn(
+		"flex h-8 w-52 shrink-0 items-center justify-end gap-1.5 max-md:ml-auto @max-[24rem]:w-auto",
+		(layer === "off" || layer === "risk") && "max-md:hidden",
+	);
 	if (layer === "off")
 		return <div data-legend-strip aria-hidden="true" className={room} />;
 	const scale = HEATMAP_SCALES[layer];

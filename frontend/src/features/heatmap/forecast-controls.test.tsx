@@ -137,6 +137,56 @@ it("chooses the layer from one segmented control at every width, no native selec
 	);
 });
 
+it("on a phone narrower than 420 px, chooses the layer from one compact menu beside the hour", async () => {
+	vi.stubGlobal(
+		"matchMedia",
+		vi.fn((query: string) => ({
+			matches: ["(max-width: 767px)", "(max-width: 419px)"].includes(query),
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		})),
+	);
+	// Not playing: the menu may animate in on real frames.
+	vi.stubGlobal("requestAnimationFrame", (step: FrameRequestCallback) =>
+		setTimeout(() => step(performance.now()), 0),
+	);
+	const user = userEvent.setup();
+	const store = createPlanViewStore();
+	render(
+		<TooltipProvider delay={0}>
+			<PlanViewProvider store={store}>
+				<ForecastControls
+					departureUtc="2026-03-12T14:00:00Z"
+					originZone="America/Denver"
+					weather="ready"
+				/>
+			</PlanViewProvider>
+		</TooltipProvider>,
+	);
+	expect(
+		screen.queryByRole("group", { name: "Heatmap layer" }),
+	).not.toBeInTheDocument();
+	const layer = screen.getByRole("button", { name: "Heatmap layer: Risk" });
+	expect(layer).toHaveTextContent("Risk");
+
+	await user.click(layer);
+	const options = await screen.findAllByRole("menuitemradio");
+	expect(options.map((option) => option.textContent)).toEqual([
+		"Risk",
+		"Wind",
+		"Rain",
+		"Snow",
+		"Off",
+	]);
+	expect(options[0]).toHaveAttribute("aria-checked", "true");
+	await user.click(screen.getByRole("menuitemradio", { name: "Wind" }));
+
+	expect(store.get().layer).toBe("wind");
+	expect(
+		screen.getByRole("button", { name: "Heatmap layer: Wind" }),
+	).toHaveTextContent("Wind");
+});
+
 it("tells the page its height, so the floating panel can stop above it, and takes it back when it goes", () => {
 	vi.spyOn(
 		HTMLFieldSetElement.prototype,

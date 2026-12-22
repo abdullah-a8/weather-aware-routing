@@ -111,13 +111,17 @@ test("on a phone: replay a Scenario, open a Route's detail at full height, go ba
 	await sheet.getByRole("button", { name: "All routes" }).click();
 	await expect(handle(page, AT_HALF)).toBeVisible();
 
-	// The same segmented layer choice as on wider screens.
-	const wind = page
-		.getByRole("group", { name: "Heatmap layer" })
-		.getByRole("button", { name: "Wind" });
-	await expect(wind).toBeEnabled();
-	await wind.click();
-	await expect(wind).toHaveAttribute("aria-pressed", "true");
+	// Under 420 px the layer choice is one compact menu beside the hour.
+	const layer = page.getByRole("button", { name: "Heatmap layer: Risk" });
+	await expect(layer).toBeEnabled();
+	await layer.click();
+	await page.getByRole("menuitemradio", { name: "Wind" }).click();
+	await expect(
+		page.getByRole("button", { name: "Heatmap layer: Wind" }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("region", { name: "Heatmap: Wind" }),
+	).toBeVisible();
 });
 
 test.describe("on a 390 × 844 phone", () => {

@@ -47,7 +47,10 @@ export function BaseMap({
 				styles={basemap === "fallback" ? FALLBACK_STYLES : OPENFREEMAP_STYLES}
 				bounds={bounds}
 				fitBoundsOptions={{ padding: 24 }}
-				minZoom={2}
+				// Far enough out for a trip from coast to coast on a phone; held
+				// at 2, the camera would keep that trip's place but not its zoom,
+				// and show another part of the world.
+				minZoom={1}
 				// The ⓘ in the control stack carries every credit (MapCredits).
 				attributionControl={false}
 				className="bg-muted"

@@ -371,56 +371,129 @@ test.describe("on a 390 × 844 phone", () => {
 });
 
 test.describe("the planner's map on a phone", () => {
-	const label = (page: Page, place: string) =>
-		page.locator(".maplibregl-map").getByText(place, { exact: true });
+	type Spot = { label: string; lat: number; lng: number };
+	const DENVER = { label: "Denver, CO", lat: 39.7392, lng: -104.9903 };
+	const SALT_LAKE = {
+		label: "Salt Lake City, UT",
+		lat: 40.7608,
+		lng: -111.891,
+	};
 
-	/** Both places' labels stand whole in the map left above the sheet. */
-	async function expectPlacesInView(page: Page) {
+	/** Chooses both places by typing, which raises the sheet to full height. */
+	async function choose(page: Page, from: Spot, to: Spot) {
+		await page.route("**/api/places/suggest**", (route) => {
+			const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+			const suggestions = [from, to]
+				.filter((place) => place.label.startsWith(q))
+				.map((place) => ({ id: place.label, ...place }));
+			return route.fulfill({ json: { suggestions } });
+		});
+		await page.goto("/");
+		for (const [field, place] of [
+			["Origin", from],
+			["Destination", to],
+		] as const) {
+			await page
+				.getByRole("combobox", { name: field })
+				.fill(place.label.slice(0, 6));
+			await page.getByRole("option").click();
+		}
+	}
+
+	const labels = (page: Page) =>
+		page.locator(".maplibregl-map .maplibregl-marker");
+
+	/** Both places' boxes once they have stood still for 400 ms. */
+	async function restingLabels(page: Page) {
+		const boxes = () =>
+			Promise.all(
+				[0, 1].map((n) => boxOf(labels(page).nth(n).getByText(/, /))),
+			);
+		let resting = await boxes();
 		await expect(async () => {
-			const sheet = await boxOf(page.getByRole("region", { name: "Trip" }));
-			for (const place of ["Denver, CO", "Salt Lake City, UT"]) {
-				const box = await boxOf(label(page, place));
-				expect(box.y).toBeGreaterThanOrEqual(0);
-				expect(box.x).toBeGreaterThanOrEqual(0);
-				expect(box.right).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-				expect(box.bottom).toBeLessThanOrEqual(sheet.y);
-			}
+			const before = resting;
+			await page.waitForTimeout(400);
+			resting = await boxes();
+			expect(resting).toEqual(before);
 		}).toPass();
+		return resting;
+	}
+
+	/**
+	 * Both places' labels stand whole in the map left above the sheet, and
+	 * `apart` px from one another: framed, not specks in a wider view.
+	 */
+	async function expectFramed(page: Page, apart: number) {
+		const [a, b] = await restingLabels(page);
+		const sheet = await boxOf(page.getByRole("region", { name: "Trip" }));
+		for (const box of [a, b]) {
+			expect(box.y).toBeGreaterThanOrEqual(0);
+			expect(box.x).toBeGreaterThanOrEqual(0);
+			expect(box.right).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+			expect(box.bottom).toBeLessThanOrEqual(sheet.y);
+		}
+		const middle = (box: typeof a) => box.x + box.width / 2;
+		expect(Math.hypot(middle(a) - middle(b), a.y - b.y)).toBeGreaterThanOrEqual(
+			apart,
+		);
 	}
 
 	for (const [width, height] of [
 		[360, 740],
 		[390, 844],
 	]) {
-		test(`shows both places chosen in the raised sheet once it comes down, and as it goes up to half, at ${width} × ${height}`, async ({
+		test(`frames both places chosen in the raised sheet once it comes down, at ${width} × ${height}`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height });
-			await page.route("**/api/places/suggest**", (route) => {
-				const q = new URL(route.request().url()).searchParams.get("q") ?? "";
-				const suggestions = [
-					{ id: "a", label: "Denver, CO", lat: 39.7392, lng: -104.9903 },
-					{ id: "b", label: "Salt Lake City, UT", lat: 40.7608, lng: -111.891 },
-				].filter((place) => place.label.startsWith(q));
-				return route.fulfill({ json: { suggestions } });
-			});
-			await page.goto("/");
-			for (const [field, city] of [
-				["Origin", "Denver"],
-				["Destination", "Salt Lake"],
-			]) {
-				await page.getByRole("combobox", { name: field }).fill(city);
-				await page.getByRole("option").click();
-			}
+			await choose(page, DENVER, SALT_LAKE);
 
 			// Typing raised it to full height, with next to no map in view.
 			await handle(page, AT_FULL).click();
 			await expect(handle(page, AT_PEEK)).toBeVisible();
-			await expectPlacesInView(page);
+			await expectFramed(page, 150);
 
 			await handle(page, AT_PEEK).click();
 			await expect(handle(page, AT_HALF)).toBeVisible();
-			await expectPlacesInView(page);
+			await expectFramed(page, 150);
 		});
 	}
+
+	test("frames a trip from north to south again when the sheet comes up over it", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await choose(page, DENVER, {
+			label: "El Paso, TX",
+			lat: 31.7619,
+			lng: -106.485,
+		});
+		await handle(page, AT_FULL).click();
+		await expectFramed(page, 300);
+
+		await handle(page, AT_PEEK).click();
+		await expect(handle(page, AT_HALF)).toBeVisible();
+		await expectFramed(page, 200);
+	});
+
+	test("frames a trip from coast to coast between long addresses", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await choose(
+			page,
+			{
+				label: "1600 Amphitheatre Parkway, Mountain View, CA",
+				lat: 37.4224,
+				lng: -122.0842,
+			},
+			{ label: "350 5th Ave, New York, NY", lat: 40.7484, lng: -73.9857 },
+		);
+		await handle(page, AT_FULL).click();
+		await expectFramed(page, 150);
+
+		await handle(page, AT_PEEK).click();
+		await expect(handle(page, AT_HALF)).toBeVisible();
+		await expectFramed(page, 150);
+	});
 });

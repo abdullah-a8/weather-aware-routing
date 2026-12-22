@@ -32,6 +32,8 @@ function framePadding(
 ) {
 	const covers = mapCovers(container);
 	if (isPhone()) {
+		if (!places)
+			return { top: 56, right: 16, left: 16, bottom: covers.bottom + 12 };
 		const widest = Math.max(
 			0,
 			...[...markers.values()].map((m) => {

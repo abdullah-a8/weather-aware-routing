@@ -67,7 +67,7 @@ export function PlaceMarker({
 					)}
 					<MarkerLabel
 						position="top"
-						className="mb-2 rounded-md border bg-background px-1.5 py-0.5 font-sans text-xs font-semibold shadow-sm"
+						className="mb-2 max-w-40 truncate rounded-md border bg-background px-1.5 py-0.5 font-sans text-xs font-semibold shadow-sm"
 					>
 						{shortPlaceLabel(place.label)}
 					</MarkerLabel>

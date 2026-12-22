@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { useTopBar } from "@/components/map-sheet";
 import type { PopoverContent } from "@/components/ui/popover";
 import { usePhone } from "@/hooks/use-phone";
@@ -8,10 +9,26 @@ type Placement = Pick<
 >;
 
 /**
- * Below a 40 px control in the top bar: past the bar's own 8 px padding, so
- * what opens stands clear of it.
+ * In the top bar, what opens stands under the whole bar, in line with its
+ * trigger: errors under the fields grow the bar, and must stay in view. An
+ * anchor as wide as the trigger that ends where the bar does, followed as the
+ * bar grows and shrinks.
  */
-export const BELOW_TOP_BAR = 14;
+export function underTopBar(trigger: () => HTMLElement | null) {
+	return () => {
+		const from = trigger();
+		const bar = document.querySelector("[data-floating-panel]");
+		if (!from || !bar) return from;
+		return {
+			contextElement: bar,
+			getBoundingClientRect: () => {
+				const { left, top, width } = from.getBoundingClientRect();
+				const { bottom } = bar.getBoundingClientRect();
+				return new DOMRect(left, top, width, bottom - top);
+			},
+		};
+	};
+}
 
 /**
  * Where the trip card's popovers open: beside the card (the floating panel),
@@ -32,15 +49,12 @@ const BESIDE_CARD: Placement = {
  */
 const FROM_BUTTON: Placement = { side: "bottom", align: "end", sideOffset: 6 };
 
-/** Its icon buttons are 32 px tall, 4 px short of the fields' lower edge. */
-const FROM_TOP_BAR: Placement = {
-	...FROM_BUTTON,
-	sideOffset: BELOW_TOP_BAR + 4,
-};
-
 /** Where the recorded storms and the trip settings open from their button. */
-export function usePopoverPlacement(): Placement {
+export function usePopoverPlacement(
+	button: RefObject<HTMLElement | null>,
+): Placement {
 	const phone = usePhone();
-	if (useTopBar()) return FROM_TOP_BAR;
+	if (useTopBar())
+		return { ...FROM_BUTTON, anchor: underTopBar(() => button.current) };
 	return phone ? FROM_BUTTON : BESIDE_CARD;
 }

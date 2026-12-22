@@ -1,5 +1,6 @@
 import { CloudAngledZapIcon, Loading03Icon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 import { scenariosQueryOptions } from "@/api/queries";
 import type { Scenario } from "@/api/types";
 import { Icon } from "@/components/icon";
@@ -39,7 +40,8 @@ export function ScenarioPicker({
 	pendingSlug,
 	disabled,
 }: ScenarioPickerProps) {
-	const placement = usePopoverPlacement();
+	const button = useRef<HTMLButtonElement>(null);
+	const placement = usePopoverPlacement(button);
 	return (
 		<Popover>
 			<Tooltip>
@@ -48,6 +50,7 @@ export function ScenarioPicker({
 						<PopoverTrigger
 							render={
 								<Button
+									ref={button}
 									variant="ghost"
 									size="icon"
 									aria-label={LABEL}

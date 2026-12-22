@@ -101,8 +101,7 @@ export function DepartureLoadFields({
 				className={cn(
 					"text-xs",
 					isOverGross(load.field.value, tare)
-						? // In the bar, short of the settings, which open beside it.
-							cn("col-span-2", topBar && "max-w-60")
+						? "col-span-2"
 						: "col-start-2 row-start-2",
 				)}
 			/>

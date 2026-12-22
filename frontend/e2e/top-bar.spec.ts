@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { boxOf, createScenarioPlan, expect, test } from "./fixtures";
 
 const bar = (page: Page) => page.getByRole("region", { name: "Trip" });
@@ -41,6 +41,15 @@ async function expectPinsClearOfBar(page: Page) {
 		expect(label.right).toBeLessThanOrEqual(frame.right);
 		expect(label.bottom).toBeLessThanOrEqual(frame.bottom);
 	}
+}
+
+/** What opened stands under the bar, however far its errors have grown it. */
+async function expectPopupBelowErrors(page: Page, opened: Locator) {
+	await expect(async () => {
+		const surface = await boxOf(bar(page));
+		expect(surface.height).toBeGreaterThan(56);
+		expect((await boxOf(opened)).y).toBeGreaterThanOrEqual(surface.bottom);
+	}).toPass();
 }
 
 for (const [width, height] of [
@@ -154,11 +163,38 @@ for (const [width, height] of [
 
 			await page.getByRole("textbox", { name: "Load Weight" }).fill("50000");
 			await page.getByRole("button", { name: "Plan routes" }).click();
-			await expect(popup(page)).toBeVisible();
-			await expect(async () => {
-				const error = await boxOf(page.getByText(/lb gross is over/));
-				expect(error.right).toBeLessThanOrEqual((await boxOf(popup(page))).x);
-			}).toPass();
+			await expect(page.getByText(/lb gross is over/)).toBeVisible();
+			await expectPopupBelowErrors(page, popup(page));
+		});
+
+		test("what opens while errors show stands below them, not over them", async ({
+			page,
+		}) => {
+			await page.route("**/api/places/suggest**", (route) =>
+				route.fulfill({
+					json: {
+						suggestions: [
+							{ id: "a", label: "Denver, CO", lat: 39.7392, lng: -104.9903 },
+						],
+					},
+				}),
+			);
+			await page.goto("/");
+			await page.getByRole("button", { name: "Plan routes" }).click();
+			await expect(page.getByText("Pick a start from the list")).toBeVisible();
+
+			for (const trigger of [
+				page.getByRole("combobox", { name: "Departure Time" }),
+				page.getByRole("button", { name: "Recorded storms" }),
+				page.getByRole("button", { name: "Trip settings" }),
+			]) {
+				await trigger.click();
+				await expectPopupBelowErrors(page, popup(page));
+				await page.keyboard.press("Escape");
+				await expect(popup(page)).toHaveCount(0);
+			}
+			await page.getByRole("combobox", { name: "Origin" }).fill("Den");
+			await expectPopupBelowErrors(page, page.getByRole("option"));
 		});
 
 		test("planning, and its failure, leave the bar as it is, the toast under it", async ({

@@ -65,7 +65,8 @@ export function TripSettings({
 	const changed = interval !== 25 || tare !== DEFAULT_TARE_LB || !hos;
 	const tareRef = useRef<HTMLInputElement | null>(null);
 	const intervalRef = useRef<HTMLDivElement>(null);
-	const placement = usePopoverPlacement();
+	const button = useRef<HTMLButtonElement>(null);
+	const placement = usePopoverPlacement(button);
 
 	return (
 		<Popover open={open} onOpenChange={onOpenChange}>
@@ -75,6 +76,7 @@ export function TripSettings({
 						<PopoverTrigger
 							render={
 								<Button
+									ref={button}
 									variant="ghost"
 									size="icon"
 									disabled={disabled}

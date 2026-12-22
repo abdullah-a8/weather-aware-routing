@@ -45,6 +45,31 @@ describe("TripMap", () => {
 		);
 	});
 
+	it("frames the first place chosen without leaving its room on the camera, which framing both would add to until no map is left to fit them in", () => {
+		map.floatOver({ panelRight: 396 });
+		const padding = { top: 80, right: 104, bottom: 80, left: 476 };
+		const { rerender } = render(<TripMap origin={DENVER} destination={null} />);
+		expect(map.fitBounds).toHaveBeenLastCalledWith(
+			[
+				[-104.99, 39.74],
+				[-104.99, 39.74],
+			],
+			expect.objectContaining({ padding, maxZoom: 6 }),
+		);
+
+		rerender(<TripMap origin={DENVER} destination={SLC} />);
+
+		expect(map.fitBounds).toHaveBeenLastCalledWith(
+			[
+				[-111.89, 39.74],
+				[-104.99, 40.76],
+			],
+			expect.objectContaining({ padding }),
+		);
+		// MapLibre keeps the padding easeTo is given.
+		expect(map.easeTo).not.toHaveBeenCalled();
+	});
+
 	it("on a phone, frames the Origin and Destination in the map left above the sheet", () => {
 		vi.stubGlobal(
 			"matchMedia",

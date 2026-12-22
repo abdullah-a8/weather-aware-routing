@@ -155,12 +155,10 @@ function FitToPlaces({
 				{ padding, maxZoom: 9, duration },
 			);
 		} else if (places.length === 1) {
-			map.easeTo({
-				center: [places[0].lng, places[0].lat],
-				zoom: 6,
-				padding,
-				duration,
-			});
+			// Not easeTo: the padding it takes stays on the camera, and the next
+			// framing would add its own to it.
+			const at: [number, number] = [places[0].lng, places[0].lat];
+			map.fitBounds([at, at], { padding, maxZoom: 6, duration, linear: true });
 		} else {
 			// First frame jumps (no flight on load); later resets glide back.
 			map.fitBounds(CONTINENTAL_US, {

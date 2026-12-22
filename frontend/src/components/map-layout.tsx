@@ -36,8 +36,9 @@ export type SheetPoints = {
  */
 const FULL = 0.9;
 const SNAPS: SheetSnap[] = ["peek", "half", "full"];
+/** What a phone's keyboard opens for; a time field opens its own clock. */
 const TEXT_FIELD =
-	"textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button])";
+	"textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=time])";
 
 /** What the handle does next, cycling up and back to a peek. */
 const NEXT: Record<SheetSnap, { snap: SheetSnap; label: string }> = {

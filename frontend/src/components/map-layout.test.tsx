@@ -1,15 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapLayout, type SheetPoints } from "./map-layout";
-import {
-	type SheetSnap,
-	useLowerSheet,
-	useMapSheet,
-	useSheetRider,
-} from "./map-sheet";
+import { useLowerSheet, useMapSheet, useSheetRider } from "./map-sheet";
 
 const SHEET: SheetPoints = { peek: 252, half: 0.6, initial: "peek" };
 
@@ -29,9 +24,7 @@ function MapProbe() {
 	);
 }
 
-function layout(
-	props: { holdAt?: SheetSnap; sheet?: SheetPoints; header?: ReactNode } = {},
-) {
+function layout(props: Partial<ComponentProps<typeof MapLayout>> = {}) {
 	return (
 		<MapLayout
 			label="Plan"
@@ -149,6 +142,15 @@ describe("on a phone", () => {
 		await user.click(screen.getByRole("textbox", { name: "Origin" }));
 
 		expect(resting()).toHaveTextContent("full");
+	});
+
+	it("stays put for a time field, which opens the phone's own clock instead of a keyboard", async () => {
+		const user = userEvent.setup();
+		render(layout({ panel: <input type="time" aria-label="Time" /> }));
+
+		await user.click(screen.getByLabelText("Time"));
+
+		expect(resting()).toHaveTextContent("peek");
 	});
 
 	it("is never dismissed by Escape", async () => {

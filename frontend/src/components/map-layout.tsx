@@ -5,7 +5,6 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -23,14 +22,12 @@ import {
 /**
  * Where a page's phone sheet can rest, as Base UI snap points (px above 1,
  * a share of the screen up to 1), and where it starts. Full height is the
- * same everywhere, unless `riderAtFull`: then the sheet stops below what
- * rides on it (a Plan's forecast bar), which stays in view and usable.
+ * same everywhere.
  */
 export type SheetPoints = {
 	peek: number;
 	half: number;
 	initial: SheetSnap;
-	riderAtFull?: boolean;
 };
 
 /**
@@ -38,8 +35,6 @@ export type SheetPoints = {
  * down, about 52 px tall) stays clear of the sheet even on a 740 px phone.
  */
 const FULL = 0.9;
-/** Below the screen's top and between the rider and the sheet (its mb-2), px. */
-const RIDER_GAP = 8;
 const SNAPS: SheetSnap[] = ["peek", "half", "full"];
 const TEXT_FIELD =
 	"textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button])";
@@ -64,10 +59,10 @@ type MapLayoutProps = {
 	map: ReactNode;
 	sheet: SheetPoints;
 	/**
-	 * Holds a phone's sheet at full height while true (a Route's detail),
-	 * then returns it where it was.
+	 * Brings a phone's sheet to this height while set (half for a Route's
+	 * detail), then returns it where it was; the driver can still move it.
 	 */
-	expanded?: boolean;
+	holdAt?: SheetSnap;
 };
 
 /**
@@ -81,8 +76,7 @@ type MapLayoutProps = {
  * stays fully interactive: dragged, or stepped by its handle, between a
  * peek, half and full height, and never dismissed. Its content scrolls only
  * at full height, so below that a drag always moves the sheet. The forecast
- * bar rides on top of it; at full height it is set aside, unless the page
- * keeps it (`riderAtFull`), the sheet then stopping below it.
+ * bar rides on top of it; at full height it is set aside.
  */
 export function MapLayout({
 	label,
@@ -90,26 +84,24 @@ export function MapLayout({
 	panel,
 	map,
 	sheet,
-	expanded = false,
+	holdAt,
 }: MapLayoutProps) {
 	const phone = usePhone();
 	const [snap, setSnap] = useState(sheet.initial);
-	const [held, setHeld] = useState({ expanded, before: snap });
-	if (expanded !== held.expanded) {
-		setHeld({ expanded, before: expanded ? snap : held.before });
-		setSnap(expanded ? "full" : held.before);
+	const [held, setHeld] = useState({ holdAt, before: snap });
+	if (holdAt !== held.holdAt) {
+		const before = held.holdAt === undefined ? snap : held.before;
+		setHeld({ holdAt, before });
+		setSnap(holdAt ?? before);
 	}
 	const lowerSheet = useCallback(() => flushSync(() => setSnap("peek")), []);
 
 	const host = useRef<HTMLDivElement>(null);
 	const content = useRef<HTMLDivElement>(null);
 	const [rider, setRider] = useState<HTMLDivElement | null>(null);
-	const keepsRider = phone && !!sheet.riderAtFull;
-	const fullBelowRider = useFullBelow(keepsRider ? rider : null);
-	const full = fullBelowRider ?? FULL;
 	const points = useMemo(
-		() => [sheet.peek, sheet.half, full],
-		[sheet.peek, sheet.half, full],
+		() => [sheet.peek, sheet.half, FULL],
+		[sheet.peek, sheet.half],
 	);
 	// Below full height the content can't scroll: show its top.
 	useEffect(() => {
@@ -167,9 +159,6 @@ export function MapLayout({
 							initialFocus={false}
 							data-floating-panel
 							data-sheet={sheetState}
-							style={
-								fullBelowRider === null ? undefined : { height: fullBelowRider }
-							}
 							// From tablets up the column never moves. It clips to its own
 							// corners there: Chrome (software GL, 1x screens) otherwise
 							// takes the trip card's opaque sticky footer for a rectangle
@@ -200,7 +189,7 @@ export function MapLayout({
 							{phone && (
 								<div
 									ref={setRider}
-									inert={snap === "full" && !keepsRider}
+									inert={snap === "full"}
 									// Its slider and buttons never drag the sheet.
 									data-base-ui-swipe-ignore=""
 									className="absolute inset-x-2 bottom-full mb-2 transition-opacity duration-200 ease-out inert:opacity-0"
@@ -252,35 +241,6 @@ function PinnedHeader({
 			</div>
 		</>
 	);
-}
-
-/**
- * The sheet's full height, in px, that leaves `rider` (riding on top of it)
- * whole on screen; measured as the rider and the screen change size. Null
- * without a rider, or before it has a size.
- */
-function useFullBelow(rider: HTMLElement | null): number | null {
-	const [full, setFull] = useState<number | null>(null);
-	useLayoutEffect(() => {
-		if (!rider) {
-			setFull(null);
-			return;
-		}
-		const measure = () => {
-			const height = rider.offsetHeight;
-			setFull(height > 0 ? window.innerHeight - height - 2 * RIDER_GAP : null);
-		};
-		measure();
-		const observer =
-			typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
-		observer?.observe(rider);
-		window.addEventListener("resize", measure);
-		return () => {
-			observer?.disconnect();
-			window.removeEventListener("resize", measure);
-		};
-	}, [rider]);
-	return full;
 }
 
 /**

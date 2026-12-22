@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapLayout, type SheetPoints } from "./map-layout";
-import { useLowerSheet, useMapSheet, useSheetRider } from "./map-sheet";
+import {
+	type SheetSnap,
+	useLowerSheet,
+	useMapSheet,
+	useSheetRider,
+} from "./map-sheet";
 
 const SHEET: SheetPoints = { peek: 252, half: 0.6, initial: "peek" };
 
@@ -25,7 +30,7 @@ function MapProbe() {
 }
 
 function layout(
-	props: { expanded?: boolean; sheet?: SheetPoints; header?: ReactNode } = {},
+	props: { holdAt?: SheetSnap; sheet?: SheetPoints; header?: ReactNode } = {},
 ) {
 	return (
 		<MapLayout
@@ -101,21 +106,40 @@ describe("on a phone", () => {
 		expect(resting()).toHaveTextContent("peek");
 	});
 
-	it("holds it at full height while expanded, as for a Route's detail, then returns it where it was", async () => {
+	it("brings it to half height while asked to hold there, as for a Route's detail, then returns it where it was", async () => {
+		const user = userEvent.setup();
+		const view = render(layout());
+		expect(resting()).toHaveTextContent("peek");
+
+		view.rerender(layout({ holdAt: "half" }));
+		expect(resting()).toHaveTextContent("half");
+		// The driver can still raise it, and pinning lowers it meanwhile.
+		await user.click(
+			screen.getByRole("button", { name: "Raise the panel fully" }),
+		);
+		expect(resting()).toHaveTextContent("full");
+		await user.click(screen.getByRole("button", { name: "Pin a Checkpoint" }));
+		expect(resting()).toHaveTextContent("peek");
+
+		view.rerender(layout());
+		expect(resting()).toHaveTextContent("peek");
+	});
+
+	it("lowers it to half from full height for a held detail too, and back to full after", async () => {
 		const user = userEvent.setup();
 		const view = render(layout());
 		await user.click(
 			screen.getByRole("button", { name: "Raise the panel halfway" }),
 		);
+		await user.click(
+			screen.getByRole("button", { name: "Raise the panel fully" }),
+		);
 
-		view.rerender(layout({ expanded: true }));
-		expect(resting()).toHaveTextContent("full");
-		// Pinning from the detail lowers it meanwhile.
-		await user.click(screen.getByRole("button", { name: "Pin a Checkpoint" }));
-		expect(resting()).toHaveTextContent("peek");
-
-		view.rerender(layout({ expanded: false }));
+		view.rerender(layout({ holdAt: "half" }));
 		expect(resting()).toHaveTextContent("half");
+
+		view.rerender(layout());
+		expect(resting()).toHaveTextContent("full");
 	});
 
 	it("raises it to full height for a text field, which the keyboard would cover", async () => {
@@ -154,31 +178,6 @@ describe("on a phone", () => {
 		);
 
 		expect(bar.closest("[inert]")).not.toBeNull();
-	});
-
-	it("stops below what rides on it at full height when asked, as a Plan's forecast bar, which stays in view and usable", async () => {
-		// jsdom lays nothing out: the bar is 154 px tall, the screen 768 px.
-		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
-			function (this: HTMLElement) {
-				return this.firstElementChild?.textContent === "Forecast bar" ? 154 : 0;
-			},
-		);
-		const user = userEvent.setup();
-		render(layout({ sheet: { ...SHEET, riderAtFull: true } }));
-		const sheet = screen.getByRole("region", { name: "Plan" });
-		const bar = screen.getByText("Forecast bar");
-
-		await user.click(
-			screen.getByRole("button", { name: "Raise the panel halfway" }),
-		);
-		await user.click(
-			screen.getByRole("button", { name: "Raise the panel fully" }),
-		);
-
-		expect(resting()).toHaveTextContent("full");
-		expect(bar.closest("[inert]")).toBeNull();
-		// 8 px below the screen's top, then the bar, then 8 px to the sheet.
-		expect(sheet).toHaveStyle({ height: "598px" });
 	});
 });
 

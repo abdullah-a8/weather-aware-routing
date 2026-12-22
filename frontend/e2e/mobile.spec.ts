@@ -64,7 +64,7 @@ async function openScenarioPlan(
 	);
 }
 
-test("on a phone: replay a Scenario, open a Route's detail at full height, go back to the list and change the layer", async ({
+test("on a phone: replay a Scenario, open a Route's detail at half height, go back to the list and change the layer", async ({
 	page,
 }) => {
 	await page.goto("/");
@@ -86,9 +86,12 @@ test("on a phone: replay a Scenario, open a Route's detail at full height, go ba
 	const i80 = sheet.getByRole("article", { name: /via I-80 W/ });
 	await i80.getByRole("button", { name: /via I-80 W/ }).click();
 	await expect(page).toHaveURL(/\?route=route-1$/);
-	// The detail takes the sheet to full height, which stops below the
-	// forecast bar: it stays on screen and usable over the timeline.
-	await expect(handle(page, AT_FULL)).toBeVisible();
+	// The detail opens with the sheet at half, the map and the forecast bar
+	// in view above it and still usable.
+	await expect(
+		sheet.getByRole("heading", { level: 2, name: "via I-80 W" }),
+	).toBeVisible();
+	await expect(handle(page, AT_HALF)).toBeVisible();
 	const bar = page.getByRole("group", { name: "Forecast controls" });
 	await expect(async () => {
 		const b = await bar.boundingBox();
@@ -107,7 +110,12 @@ test("on a phone: replay a Scenario, open a Route's detail at full height, go ba
 			.getByRole("button", { name: /^Mile / }),
 	).toHaveCount(23);
 
-	// Back to the list, and the sheet back to half.
+	// Raised to read the timeline, the sheet sets the bar aside.
+	await handle(page, AT_HALF).click();
+	await expect(handle(page, AT_FULL)).toBeVisible();
+	await expect(page.locator("[inert] [data-forecast-bar]")).toHaveCount(1);
+
+	// Back to the list, and the sheet back to half, where it was.
 	await sheet.getByRole("button", { name: "All routes" }).click();
 	await expect(handle(page, AT_HALF)).toBeVisible();
 
@@ -187,25 +195,18 @@ test.describe("on a 390 × 844 phone", () => {
 		const y = grip.y + grip.height / 2;
 
 		// A slow drag up from the peek to about half the screen.
-		await touchDrag(page, { x, y }, { x, y: 400 }, { steps: 12, stepMs: 30 });
+		await touchDrag(page, { x, y }, { x, y: 420 }, { steps: 12, stepMs: 30 });
 		await expect(handle(page, AT_HALF)).toBeVisible();
-		await expect.poll(() => sheetTop(page)).toBe(844 - Math.round(844 * 0.6));
+		// 52% of the screen, as Base UI rounds it.
+		await expect.poll(() => sheetTop(page)).toBe(406);
 
-		// A quick flick up on a card goes on to full height, just below the
-		// forecast bar.
-		await touchDrag(page, { x, y: 480 }, { x, y: 180 }, { steps: 5 });
+		// A quick flick up on a card goes on to full height, the forecast bar
+		// stepping aside.
+		await touchDrag(page, { x, y: 500 }, { x, y: 180 }, { steps: 5 });
 		await expect(handle(page, AT_FULL)).toBeVisible();
-		await expect
-			.poll(async () => {
-				const bar = await page
-					.getByRole("group", { name: "Forecast controls" })
-					.boundingBox();
-				return (
-					(await sheetTop(page)) -
-					Math.round((bar?.y ?? 0) + (bar?.height ?? 0))
-				);
-			})
-			.toBeGreaterThanOrEqual(8);
+		// 90% of the screen, as Base UI rounds it.
+		await expect.poll(() => sheetTop(page)).toBe(85);
+		await expect(page.locator("[inert] [data-forecast-bar]")).toHaveCount(1);
 		await expect.poll(() => sheetSettled(page)).toBe(true);
 
 		// A quick flick down never dismisses it: it rests on a peek.
@@ -243,10 +244,10 @@ test.describe("on a 390 × 844 phone", () => {
 		}).toPass();
 
 		await label.tap();
-		await expect(handle(page, AT_FULL)).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "All routes" }),
 		).toBeVisible();
+		await expect(handle(page, AT_HALF)).toBeVisible();
 	});
 
 	test("a Checkpoint pinned from a Route's detail lowers the sheet to a peek and shows its whole popup clear of the forecast controls", async ({
@@ -258,6 +259,9 @@ test.describe("on a 390 × 844 phone", () => {
 			.getByRole("article", { name: /via I-70 W/ })
 			.getByRole("button", { name: /via I-70 W/ })
 			.click();
+		// The detail opens at half; the driver raises it to read the timeline.
+		await expect(handle(page, AT_HALF)).toBeVisible();
+		await handle(page, AT_HALF).click();
 		await expect(handle(page, AT_FULL)).toBeVisible();
 		await page
 			.getByRole("region", { name: "Checkpoint timeline for via I-70 W" })

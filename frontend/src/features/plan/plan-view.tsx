@@ -80,7 +80,7 @@ export function PlanView({
 			<MapLayout
 				label="Plan"
 				sheet={PLAN_SHEET}
-				expanded={detailRoute !== undefined}
+				holdAt={detailRoute ? "half" : undefined}
 				header={
 					<div className="flex flex-col gap-3 px-4 pt-1 pb-3 md:pt-4">
 						<PlanHeader plan={plan} />
@@ -139,17 +139,16 @@ export function PlanView({
 
 /**
  * A phone's sheet arrives at a peek, the summary and the recommended
- * Route's card over the map (252 px); half shows all three cards whole on a
- * 390 × 844 phone (60%: 506 px of the 489 they take; on a 740 px phone the
- * third is mostly in view). A Route's detail takes it to full height, which
- * stops below the forecast bar so the driver can still scrub and play the
- * forecast while reading the timeline.
+ * Route's card over the map (252 px). Half leaves over a third of a
+ * 390 × 844 phone's map in view above the forecast bar (52%: the first two
+ * cards whole, the third's name, Trip time and bar), and a Route's detail
+ * opens there, its numbers beside a map and forecast bar the driver can
+ * still scrub. Full height is for reading the timeline; the bar steps aside.
  */
 export const PLAN_SHEET: SheetPoints = {
 	peek: 252,
-	half: 0.6,
+	half: 0.52,
 	initial: "peek",
-	riderAtFull: true,
 };
 
 function findRoute(plan: Plan, id: string): Route {

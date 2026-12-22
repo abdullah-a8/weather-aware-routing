@@ -21,6 +21,9 @@ function formatDepartureTime(date: Date): string {
 }
 
 const HOUR_MS = 3_600_000;
+/** The API's window, judged in the Origin's zone. */
+const MAX_DEPARTURE_PAST_MS = HOUR_MS;
+const MAX_DEPARTURE_AHEAD_MS = 14 * 24 * HOUR_MS;
 
 /**
  * The default before the Origin's zone is known: tomorrow at 08:00 on the
@@ -62,4 +65,9 @@ export function departureBounds(
 		earliest: utcWallClock(at - pastMs + WESTMOST_OFFSET_MS),
 		latest: utcWallClock(at + aheadMs + EASTMOST_OFFSET_MS),
 	};
+}
+
+/** The wall-clock Departure Times the form lets through at `now`. */
+export function departureWindow(now: Date) {
+	return departureBounds(now, MAX_DEPARTURE_PAST_MS, MAX_DEPARTURE_AHEAD_MS);
 }

@@ -1,25 +1,14 @@
 import { z } from "zod";
 import type { CreatePlanRequest, Place, SamplingIntervalMi } from "@/api/types";
 import { formatPounds } from "@/lib/format";
-import {
-	departureBounds,
-	parseDepartureTime,
-	tomorrowMorning,
-} from "./departure-time";
+import { departureProblem } from "./departure-options";
+import { tomorrowMorning } from "./departure-time";
 
 export const DEFAULT_TARE_LB = 35_000;
 export const MAX_GROSS_LB = 80_000;
 export const SAMPLING_INTERVALS = [
 	10, 25, 50,
 ] as const satisfies readonly SamplingIntervalMi[];
-/** The API's window, judged in the Origin's zone. */
-const MAX_DEPARTURE_PAST_MS = 60 * 60_000;
-const MAX_DEPARTURE_AHEAD_MS = 14 * 24 * 60 * 60_000;
-
-/** The wall-clock Departure Times the form lets through at `now`. */
-export function departureWindow(now: Date) {
-	return departureBounds(now, MAX_DEPARTURE_PAST_MS, MAX_DEPARTURE_AHEAD_MS);
-}
 
 /** What the form holds. Field names match the API so its errors map 1:1. */
 export type TripFormValues = {
@@ -84,18 +73,11 @@ function pounds(name: string) {
 
 /** Validation for a Trip; `now` is injectable so time rules are testable. */
 export function createTripSchema(now: () => Date = () => new Date()) {
-	const departureTime = z.string().transform((value, ctx) => {
-		const fail = (message: string) => {
-			ctx.addIssue({ code: "custom", message });
-			return z.NEVER;
-		};
-		if (!parseDepartureTime(value)) return fail("Pick a departure time");
-		// Only what is out of the window in every zone; the API checks the
-		// Origin's zone and its 422 is shown on this field.
-		const { earliest, latest } = departureWindow(now());
-		if (value < earliest) return fail("Can't be more than an hour ago");
-		if (value > latest) return fail("Must be within 14 days");
-		return value;
+	const departureTime = z.string().superRefine((value, ctx) => {
+		// The Origin's zone unknown, only what no zone could accept; the API
+		// judges the rest and its 422 is shown on this field.
+		const problem = departureProblem(value, now());
+		if (problem) ctx.addIssue({ code: "custom", message: problem });
 	});
 
 	return z

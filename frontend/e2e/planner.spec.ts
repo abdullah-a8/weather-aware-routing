@@ -49,7 +49,7 @@ test.describe("in the Origin's zone", () => {
 	// form's own tomorrow the Origin's.
 	test.use({ timezoneId: "America/Denver" });
 
-	test("an earlier Plan's Trip departs tomorrow at 8:00 AM, named as at its Origin, changed from the keyboard in a day and time popover level with the Load", async ({
+	test("an earlier Plan's Trip departs tomorrow at 8:00 AM, named as at its Origin, changed from the keyboard on a calendar with the time under it, level with the Load", async ({
 		page,
 		request,
 	}) => {
@@ -65,25 +65,41 @@ test.describe("in the Origin's zone", () => {
 
 		await departs.focus();
 		await page.keyboard.press("ArrowDown");
-		const days = page.getByRole("listbox", { name: "Day" });
-		await expect(
-			days.getByRole("option", { name: /^Tomorrow, / }),
-		).toBeFocused();
-		// The day after tomorrow, then a quarter hour later.
-		await page.keyboard.press("ArrowDown");
+		const calendar = page.getByRole("grid");
+		const chosen = calendar.getByRole("gridcell", { selected: true });
+		await expect(chosen.getByRole("button")).toBeFocused();
+		// The day after tomorrow, then a time typed as in any time field.
+		await page.keyboard.press("ArrowRight");
 		await page.keyboard.press("Enter");
 		await page.keyboard.press("Tab");
-		await expect(
-			page.getByRole("listbox", { name: "Time" }).getByRole("option", {
-				name: "8:00 AM",
-			}),
-		).toBeFocused();
-		await page.keyboard.press("ArrowDown");
+		await expect(page.getByLabel("Time", { exact: true })).toBeFocused();
+		await page.keyboard.type("0817AM");
 		await page.keyboard.press("Enter");
 
-		await expect(departs).toHaveText(/^\w{3} \d{1,2} \w{3}, 8:15 AM$/);
+		await expect(departs).toHaveText(/^\w{3} \d{1,2} \w{3}, 8:17 AM$/);
 		await expect(departs).toBeFocused();
-		await expect(days).toBeHidden();
+		await expect(calendar).toBeHidden();
+	});
+
+	test("a time half cleared stays as the driver left it, and the last whole one stands", async ({
+		page,
+	}) => {
+		const departs = page.getByRole("combobox", { name: "Departure Time" });
+		await departs.click();
+		const time = page.getByLabel("Time", { exact: true });
+		await expect(time).toHaveValue("08:00");
+		await time.focus();
+		// The hour alone is cleared: the browser's field then has no value.
+		await page.keyboard.press("Backspace");
+
+		await expect(time).toHaveValue("");
+		await expect(page.getByText("Enter a time")).toBeVisible();
+		await expect(departs).toHaveText(/, 8:00 AM$/);
+		// The minutes and AM were left alone, so the hour completes it.
+		await page.keyboard.type("11");
+		await expect(time).toHaveValue("11:00");
+		await expect(departs).toHaveText(/, 11:00 AM$/);
+		await expect(page.getByText("Enter a time")).toBeHidden();
 	});
 });
 

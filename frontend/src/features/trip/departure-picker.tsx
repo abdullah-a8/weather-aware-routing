@@ -2,21 +2,25 @@ import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { cn } from "cn";
 import { type Ref, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { Calendar } from "@/components/ui/calendar";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTitle,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { useBesideCard } from "./beside-card";
+import { zonedDayKey } from "@/lib/time";
 import {
-	type DepartureDay,
 	departureDays,
 	departureLabel,
-	departureTimes,
+	departureProblem,
+	fromCalendarDate,
 	moveToDay,
+	toCalendarDate,
 } from "./departure-options";
-import { OptionList } from "./option-list";
+import { parseDepartureTime } from "./departure-time";
 
 type DeparturePickerProps = {
 	/** The trigger's id, for its `<label>`. */
@@ -27,7 +31,7 @@ type DeparturePickerProps = {
 	onBlur: () => void;
 	/**
 	 * The Origin's IANA zone when known (a Plan's Trip): days are named
-	 * relative to its today, and times its clocks skip are disabled.
+	 * relative to its today, and times its clocks skip are refused.
 	 */
 	originZone?: string | null;
 	ref?: Ref<HTMLButtonElement>;
@@ -38,10 +42,9 @@ type DeparturePickerProps = {
 };
 
 /**
- * The Departure Time as a day and a quarter hour, picked from two lists that
- * hold exactly the window the form accepts. Picking a day keeps the popover
- * open for the time (the time stays where the day allows it); picking a time
- * closes it, so changing just the time is two clicks.
+ * The Departure Time on a month calendar, holding the days the form accepts,
+ * with the time under it. Picking a day keeps the popover open for the time
+ * (the time stays where the day allows it); Enter in the time closes it.
  */
 export function DeparturePicker({
 	id,
@@ -55,10 +58,8 @@ export function DeparturePicker({
 	...aria
 }: DeparturePickerProps) {
 	const [open, setOpen] = useState(false);
-	const daysRef = useRef<HTMLDivElement | null>(null);
-	const now = new Date();
-	const label = departureLabel(value, now, originZone);
-	const besideCard = useBesideCard();
+	const popup = useRef<HTMLDivElement>(null);
+	const label = departureLabel(value, new Date(), originZone);
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
@@ -96,88 +97,120 @@ export function DeparturePicker({
 				</span>
 			</PopoverTrigger>
 			<PopoverContent
-				{...besideCard}
+				ref={popup}
+				align="start"
+				// The chosen day, not the month buttons before it.
 				initialFocus={() =>
-					daysRef.current?.querySelector<HTMLElement>("[tabindex='0']") ?? true
+					popup.current?.querySelector<HTMLElement>("td [tabindex='0']") ?? true
 				}
-				className="flex w-auto flex-col gap-2 overflow-hidden p-2"
+				className="w-auto p-3"
 			>
-				<div className="flex flex-col gap-0.5 px-2.5 pt-2">
-					<PopoverTitle>Departure time</PopoverTitle>
-					<p className="text-xs text-muted-foreground">
-						In the Origin's local time
-					</p>
-				</div>
-				<DepartureLists
+				<PopoverTitle className="sr-only">Departure time</PopoverTitle>
+				<DepartureDay value={value} zone={originZone} onChange={onChange} />
+				<DepartureClock
+					// A day picked fills a cleared time in again.
+					key={value.slice(0, 10)}
 					value={value}
-					now={now}
 					zone={originZone}
-					daysRef={daysRef}
-					onPickDay={(date) =>
-						onChange(moveToDay(value, date, now, originZone))
-					}
-					onPickTime={(time) => {
-						onChange(time);
-						setOpen(false);
-					}}
+					onChange={onChange}
+					onDone={() => setOpen(false)}
 				/>
 			</PopoverContent>
 		</Popover>
 	);
 }
 
-type DepartureListsProps = {
+type PartProps = {
 	value: string;
-	now: Date;
 	zone?: string | null;
-	daysRef: Ref<HTMLDivElement>;
-	onPickDay: (date: string) => void;
-	onPickTime: (value: string) => void;
+	onChange: (value: string) => void;
 };
 
-function DepartureLists({
-	value,
-	now,
-	zone,
-	daysRef,
-	onPickDay,
-	onPickTime,
-}: DepartureListsProps) {
-	const days = departureDays(now, zone);
-	const date = shownDay(value, days);
-	const times = departureTimes(date, now, value, zone);
+/** Never on screen: marks no day as today. */
+const NO_DAY = new Date(0);
+
+function DepartureDay({ value, zone, onChange }: PartProps) {
+	const now = new Date();
+	const { first, last } = departureDays(now);
+	const chosen = value.slice(0, 10);
+	const inWindow = chosen >= first && chosen <= last;
 	return (
-		// Shrinks with the room the popup has (a phone's, over the sheet or
-		// the map above it), so only the lists scroll, never the popup.
-		<div className="grid min-h-0 flex-1 grid-cols-[8rem_6.5rem] grid-rows-[minmax(0,1fr)] gap-1">
-			<OptionList
-				ref={daysRef}
-				label="Day"
-				options={days.map((day) => ({
-					value: day.date,
-					label: day.label,
-					name: day.name,
-				}))}
-				selected={value.slice(0, 10)}
-				onPick={onPickDay}
-				className="h-full max-h-64"
-			/>
-			<OptionList
-				label="Time"
-				options={times}
-				selected={value}
-				onPick={onPickTime}
-				className="h-full max-h-64"
-			/>
-		</div>
+		<Calendar
+			mode="single"
+			required
+			// The same height in every month, so its buttons never move away.
+			fixedWeeks
+			showOutsideDays
+			defaultMonth={toCalendarDate(inWindow ? chosen : first)}
+			startMonth={toCalendarDate(first)}
+			endMonth={toCalendarDate(last)}
+			// The browser's today may not be the Origin's, so none until its
+			// zone is known.
+			today={zone ? toCalendarDate(zonedDayKey(now, zone)) : NO_DAY}
+			selected={chosen ? toCalendarDate(chosen) : undefined}
+			disabled={(date) => {
+				const day = fromCalendarDate(date);
+				return day < first || day > last;
+			}}
+			onSelect={(date) =>
+				onChange(moveToDay(value, fromCalendarDate(date), new Date(), zone))
+			}
+		/>
 	);
 }
 
-/** The day whose times to list: the value's, else the window's end nearest it. */
-function shownDay(value: string, days: DepartureDay[]): string {
-	const date = value.slice(0, 10);
-	const first = days[0].date;
-	const last = days[days.length - 1].date;
-	if (date < first || !date) return first;
-	return date > last ? last : date;
+/**
+ * The time of day, typed or picked in the browser's own time field. It is
+ * written as typed, never corrected: one the form refuses says why. While
+ * the field is cleared, or half typed, the last time stands.
+ */
+function DepartureClock({
+	value,
+	zone,
+	onChange,
+	onDone,
+}: PartProps & { onDone: () => void }) {
+	const [cleared, setCleared] = useState(false);
+	const problem = cleared
+		? "Enter a time"
+		: departureProblem(value, new Date(), zone);
+	const set = parseDepartureTime(value) !== null;
+	const day = set ? value.slice(0, 10) : departureDays(new Date()).first;
+	return (
+		<div className="mt-2 flex flex-col gap-1.5 border-t pt-3">
+			<div className="flex items-center gap-2.5">
+				<Label htmlFor="departure_clock">Time</Label>
+				<Input
+					id="departure_clock"
+					type="time"
+					value={set && !cleared ? value.slice(11) : ""}
+					onChange={(event) => {
+						const typed = event.target.value;
+						setCleared(!typed);
+						if (typed) onChange(`${day}T${typed}`);
+					}}
+					onKeyDown={(event) => {
+						if (event.key !== "Enter") return;
+						event.preventDefault();
+						onDone();
+					}}
+					aria-invalid={problem ? true : undefined}
+					aria-describedby="departure_clock-help departure_clock-error"
+					className="h-9 w-auto tabular-nums"
+				/>
+				<span
+					id="departure_clock-help"
+					className="ml-auto text-xs text-muted-foreground"
+				>
+					Origin's local time
+				</span>
+			</div>
+			{/* Not an alert: the form's own error, under the trigger, is one. */}
+			{problem && (
+				<p id="departure_clock-error" className="text-destructive">
+					{problem}
+				</p>
+			)}
+		</div>
+	);
 }

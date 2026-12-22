@@ -132,35 +132,51 @@ test("on a phone: replay a Scenario, open a Route's detail at half height, go ba
 	).toBeVisible();
 });
 
+for (const [width, height] of [
+	[390, 844],
+	[360, 740],
+]) {
+	test.describe(`on a ${width} × ${height} phone`, () => {
+		test.use({ viewport: { width, height } });
+
+		test("the Departure Time calendar fits whole on screen with its time field, at the sheet's half and full height", async ({
+			page,
+		}) => {
+			await page.goto("/");
+			const departs = page.getByRole("combobox", { name: "Departure Time" });
+			const popup = page.locator("[data-slot=popover-content]");
+			const expectWhole = async () => {
+				await expect(page.getByLabel("Time", { exact: true })).toBeVisible();
+				await expect(async () => {
+					const box = await popup.boundingBox();
+					if (!box) throw new Error("not laid out");
+					expect(box.x).toBeGreaterThanOrEqual(0);
+					expect(box.x + box.width).toBeLessThanOrEqual(width);
+					expect(box.y).toBeGreaterThanOrEqual(0);
+					expect(box.y + box.height).toBeLessThanOrEqual(height);
+				}).toPass();
+				expect(
+					await popup.evaluate((n) => n.scrollHeight <= n.clientHeight),
+				).toBe(true);
+			};
+
+			await departs.click();
+			await expectWhole();
+			await page.getByLabel("Time", { exact: true }).fill("09:00");
+			await page.keyboard.press("Escape");
+			// By date: the Origin's zone isn't known before planning.
+			await expect(departs).toHaveText(/^\w{3} \d{1,2} \w{3}, 9:00 AM$/);
+
+			await handle(page, AT_HALF).click();
+			await expect(handle(page, AT_FULL)).toBeVisible();
+			await departs.click();
+			await expectWhole();
+		});
+	});
+}
+
 test.describe("on a 390 × 844 phone", () => {
 	test.use({ viewport: { width: 390, height: 844 } });
-
-	test("the Departure Time popover fits on screen, only its lists scrolling", async ({
-		page,
-	}) => {
-		await page.goto("/");
-		await page.getByRole("combobox", { name: "Departure Time" }).click();
-
-		const popup = page.locator("[data-slot=popover-content]");
-		await expect(page.getByRole("listbox", { name: "Time" })).toBeVisible();
-		const box = await popup.boundingBox();
-		expect(box?.x).toBeGreaterThanOrEqual(0);
-		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
-		expect(box?.y).toBeGreaterThanOrEqual(0);
-		expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(844);
-		expect(
-			await popup.evaluate((node) => node.scrollHeight <= node.clientHeight),
-		).toBe(true);
-
-		await page
-			.getByRole("listbox", { name: "Time" })
-			.getByRole("option", { name: "9:00 AM" })
-			.click();
-		// By date: the Origin's zone isn't known before planning.
-		await expect(
-			page.getByRole("combobox", { name: "Departure Time" }),
-		).toHaveText(/^\w{3} \d{1,2} \w{3}, 9:00 AM$/);
-	});
 
 	test("the trip settings open whole on screen with the sheet at full height", async ({
 		page,

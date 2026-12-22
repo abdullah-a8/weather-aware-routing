@@ -44,12 +44,13 @@ function renderPicker(initial: string, originZone?: string) {
 }
 
 const trigger = () => screen.getByRole("combobox", { name: "Departure Time" });
-const days = () => screen.getByRole("listbox", { name: "Day" });
-const times = () => screen.getByRole("listbox", { name: "Time" });
-const day = (name: string) => within(days()).getByRole("option", { name });
-const time = (name: string) => within(times()).getByRole("option", { name });
-const selected = (list: HTMLElement) =>
-	within(list).getByRole("option", { selected: true });
+const time = () => screen.getByLabelText("Time");
+const month = (name: string) => screen.getByRole("grid", { name });
+/** A day's button, by its full date, e.g. "December 22nd, 2026". */
+const day = (date: string) =>
+	screen.getByRole("button", { name: new RegExp(date) });
+const selectedDay = () =>
+	within(screen.getByRole("gridcell", { selected: true })).getByRole("button");
 
 describe("DeparturePicker", () => {
 	it("reads the chosen day and time on a collapsed trigger", () => {
@@ -59,82 +60,168 @@ describe("DeparturePicker", () => {
 		expect(trigger()).toHaveAttribute("aria-expanded", "false");
 	});
 
-	it("names the days relative to the Origin's today once its zone is known", async () => {
-		const { user } = renderPicker("2026-12-22T08:00", "America/New_York");
-
-		// 14:30 in New York.
-		expect(trigger()).toHaveTextContent("Tomorrow, 8:00 AM");
-		await user.click(trigger());
-		expect(within(days()).getAllByRole("option")[0]).toHaveAccessibleName(
-			"Today, Mon 21 Dec",
-		);
-	});
-
-	it("lists the window's days and the chosen day's times, the value selected", async () => {
+	it("opens on the chosen day's month and time, saying whose clock it is", async () => {
 		const { user } = renderPicker("2026-12-22T08:00");
 
 		await user.click(trigger());
 
-		const dayOptions = within(days()).getAllByRole("option");
-		expect(dayOptions).toHaveLength(16);
-		expect(dayOptions[0]).toHaveAccessibleName("Mon 21 Dec");
-		expect(dayOptions[15]).toHaveAccessibleName("Tue 5 Jan");
-		expect(selected(days())).toHaveAccessibleName("Tue 22 Dec");
-		expect(within(times()).getAllByRole("option")).toHaveLength(96);
-		expect(selected(times())).toHaveAccessibleName("8:00 AM");
+		expect(month("December 2026")).toBeVisible();
+		expect(selectedDay()).toHaveAccessibleName(/^Tuesday, December 22nd, 2026/);
+		expect(time()).toHaveValue("08:00");
+		expect(time()).toHaveAccessibleDescription("Origin's local time");
 	});
 
-	it("writes the picked time and closes, focus back on the trigger", async () => {
+	it("allows only the window's days, and only its months", async () => {
 		const { user, onChange } = renderPicker("2026-12-22T08:00");
-
 		await user.click(trigger());
-		await user.click(time("9:30 AM"));
 
-		expect(onChange).toHaveBeenLastCalledWith("2026-12-22T09:30");
-		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-		expect(trigger()).toHaveTextContent("Tue 22 Dec, 9:30 AM");
-		expect(trigger()).toHaveFocus();
+		expect(day("December 20th, 2026")).toBeDisabled();
+		expect(day("December 21st, 2026")).toBeEnabled();
+		await user.click(day("December 20th, 2026"));
+		expect(onChange).not.toHaveBeenCalled();
+		const previous = screen.getByRole("button", { name: /Previous Month/ });
+		const next = screen.getByRole("button", { name: /Next Month/ });
+		expect(previous).toHaveAttribute("aria-disabled", "true");
+
+		await user.click(next);
+
+		expect(month("January 2027")).toBeVisible();
+		expect(day("January 5th, 2027")).toBeEnabled();
+		expect(day("January 6th, 2027")).toBeDisabled();
+		expect(next).toHaveAttribute("aria-disabled", "true");
 	});
 
 	it("keeps the time on a picked day, staying open for the time", async () => {
-		const { user, onChange } = renderPicker("2026-12-22T08:00");
+		const { user, onChange } = renderPicker("2026-12-22T08:05");
 
 		await user.click(trigger());
-		await user.click(day("Mon 28 Dec"));
+		await user.click(day("December 28th, 2026"));
 
-		expect(onChange).toHaveBeenLastCalledWith("2026-12-28T08:00");
-		expect(selected(days())).toHaveAccessibleName("Mon 28 Dec");
-		expect(selected(times())).toHaveAccessibleName("8:00 AM");
+		expect(onChange).toHaveBeenLastCalledWith("2026-12-28T08:05");
+		expect(selectedDay()).toHaveAccessibleName(/December 28th, 2026/);
+		expect(time()).toHaveValue("08:05");
 	});
 
 	it("moves a time the picked day doesn't allow to the nearest one it does", async () => {
 		const { user, onChange } = renderPicker("2026-12-22T05:00");
 
 		await user.click(trigger());
-		await user.click(day("Mon 21 Dec"));
+		await user.click(day("December 21st, 2026"));
 
 		expect(onChange).toHaveBeenLastCalledWith("2026-12-21T06:30");
-		expect(selected(times())).toHaveAccessibleName("6:30 AM");
+		expect(time()).toHaveValue("06:30");
 	});
 
-	it("disables the times outside the window", async () => {
+	it("writes the time typed, to the minute, and closes on Enter, focus back on the trigger", async () => {
+		const { user, onChange } = renderPicker("2026-12-22T08:00");
+
+		await user.click(trigger());
+		await user.clear(time());
+		await user.type(time(), "09:07");
+		expect(onChange).toHaveBeenLastCalledWith("2026-12-22T09:07");
+		expect(trigger()).toHaveAttribute("aria-expanded", "true");
+		await user.keyboard("{Enter}");
+
+		await waitFor(() => expect(screen.queryByRole("grid")).toBeNull());
+		expect(trigger()).toHaveTextContent("Tue 22 Dec, 9:07 AM");
+		await waitFor(() => expect(trigger()).toHaveFocus());
+	});
+
+	it("keeps the last time while the field is cleared, asking for one, and writes nothing", async () => {
+		const { user, onChange } = renderPicker("2026-12-22T08:00");
+
+		await user.click(trigger());
+		await user.clear(time());
+
+		expect(time()).toHaveValue("");
+		expect(time()).toBeInvalid();
+		expect(time()).toHaveAccessibleDescription(
+			"Origin's local time Enter a time",
+		);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(trigger()).toHaveTextContent("Tue 22 Dec, 8:00 AM");
+
+		// A day picked meanwhile brings the time it kept back into the field.
+		await user.click(day("December 23rd, 2026"));
+		expect(onChange).toHaveBeenLastCalledWith("2026-12-23T08:00");
+		expect(time()).toHaveValue("08:00");
+		expect(time()).toBeValid();
+	});
+
+	it("keeps a time outside the window as typed, saying what is wrong with it", async () => {
 		const { user, onChange } = renderPicker("2026-12-21T15:00");
 
 		await user.click(trigger());
+		await user.clear(time());
+		await user.type(time(), "06:29");
 
-		expect(time("6:15 AM")).toHaveAttribute("aria-disabled", "true");
-		expect(time("6:30 AM")).not.toHaveAttribute("aria-disabled");
-		await user.click(time("6:15 AM"));
-		expect(onChange).not.toHaveBeenCalled();
+		expect(onChange).toHaveBeenLastCalledWith("2026-12-21T06:29");
+		expect(time()).toHaveValue("06:29");
+		expect(time()).toBeInvalid();
+		expect(time()).toHaveAccessibleDescription(
+			"Origin's local time Can't be more than an hour ago",
+		);
 	});
 
-	it("shows a value off the quarter hours as selected", async () => {
-		const { user } = renderPicker("2026-12-23T09:07");
+	it("keeps a time the Origin's clocks skip as typed, saying so once its zone is known", async () => {
+		vi.setSystemTime(new Date(Date.UTC(2027, 2, 10, 19)));
+		const { user, onChange } = renderPicker(
+			"2027-03-14T08:00",
+			"America/Denver",
+		);
 
-		expect(trigger()).toHaveTextContent("Wed 23 Dec, 9:07 AM");
+		await user.click(trigger());
+		await user.clear(time());
+		await user.type(time(), "02:30");
+
+		expect(onChange).toHaveBeenLastCalledWith("2027-03-14T02:30");
+		expect(time()).toHaveValue("02:30");
+		expect(time()).toHaveAccessibleDescription(
+			"Origin's local time Clocks skip this time that day",
+		);
+	});
+
+	it("marks the Origin's today, not the browser's, once its zone is known", async () => {
+		// 01:00 on Tue 22 Dec in Kiritimati (UTC+14) is 01:00 on Mon 21 Dec
+		// in Honolulu (UTC-10).
+		process.env.TZ = "Pacific/Kiritimati";
+		vi.setSystemTime(new Date(Date.UTC(2026, 11, 21, 11)));
+		const { user } = renderPicker("2026-12-22T08:00", "Pacific/Honolulu");
+
+		expect(trigger()).toHaveTextContent("Tomorrow, 8:00 AM");
 		await user.click(trigger());
 
-		expect(selected(times())).toHaveAccessibleName("9:07 AM");
+		expect(screen.getByRole("button", { name: /^Today/ })).toHaveAccessibleName(
+			"Today, Monday, December 21st, 2026",
+		);
+	});
+
+	it("marks no day as today while the Origin's zone is unknown", async () => {
+		const { user } = renderPicker("2026-12-22T08:00");
+
+		await user.click(trigger());
+
+		expect(screen.queryByRole("button", { name: /^Today/ })).toBeNull();
+	});
+
+	it.each([
+		// The clocks skip midnight that day in the browser's zone.
+		["America/Santiago", [2026, 9, 1], "2026-09-05", "September 6th", "06"],
+		// They go forward, then back, at the Origin.
+		["Pacific/Kiritimati", [2027, 3, 10], "2027-03-13", "March 14th", "14"],
+		["Pacific/Auckland", [2026, 10, 25], "2026-10-31", "November 1st", "01"],
+	] as const)("writes the day clicked with the browser in %s, over a clock change", async (zone, today, from, clicked, date) => {
+		process.env.TZ = zone;
+		vi.setSystemTime(new Date(Date.UTC(today[0], today[1] - 1, today[2], 12)));
+		const { user, onChange } = renderPicker(`${from}T08:00`, "America/Denver");
+
+		await user.click(trigger());
+		await user.click(day(`${clicked}, ${today[0]}`));
+
+		expect(onChange).toHaveBeenLastCalledWith(
+			expect.stringMatching(new RegExp(`-${date}T08:00$`)),
+		);
+		expect(selectedDay()).toHaveAccessibleName(new RegExp(clicked));
 	});
 
 	it("is driven from the keyboard", async () => {
@@ -142,29 +229,17 @@ describe("DeparturePicker", () => {
 
 		trigger().focus();
 		await user.keyboard("{ArrowDown}");
-		await waitFor(() => expect(day("Tue 22 Dec")).toHaveFocus());
+		await waitFor(() => expect(day("December 22nd, 2026")).toHaveFocus());
 
-		await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-		expect(onChange).toHaveBeenLastCalledWith("2026-12-24T08:00");
-		await user.keyboard("{Home}");
-		expect(day("Mon 21 Dec")).toHaveFocus();
-		await user.keyboard("{Enter}");
-		expect(onChange).toHaveBeenLastCalledWith("2026-12-21T08:00");
+		await user.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+		expect(onChange).toHaveBeenLastCalledWith("2026-12-30T08:00");
+		// On into January, which the grid follows.
+		await user.keyboard("{ArrowRight}{ArrowRight}{Enter}");
+		expect(month("January 2027")).toBeVisible();
+		expect(onChange).toHaveBeenLastCalledWith("2027-01-01T08:00");
 
 		await user.tab();
-		expect(time("8:00 AM")).toHaveFocus();
-		// Home skips the times before the window opens.
-		await user.keyboard("{Home}");
-		expect(time("6:30 AM")).toHaveFocus();
-		await user.keyboard("{ArrowUp}");
-		expect(time("6:30 AM")).toHaveFocus();
-		await user.keyboard("{End}");
-		expect(time("11:45 PM")).toHaveFocus();
-		await user.keyboard("{ArrowUp}{Enter}");
-
-		expect(onChange).toHaveBeenLastCalledWith("2026-12-21T23:30");
-		await waitFor(() => expect(trigger()).toHaveFocus());
-		expect(trigger()).toHaveAttribute("aria-expanded", "false");
+		expect(time()).toHaveFocus();
 	});
 
 	it("closes on Escape without changing the value, focus back on the trigger", async () => {
@@ -173,8 +248,8 @@ describe("DeparturePicker", () => {
 		await user.click(trigger());
 		await user.keyboard("{Escape}");
 
-		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-		expect(trigger()).toHaveFocus();
+		await waitFor(() => expect(screen.queryByRole("grid")).toBeNull());
+		await waitFor(() => expect(trigger()).toHaveFocus());
 		expect(onChange).not.toHaveBeenCalled();
 	});
 });

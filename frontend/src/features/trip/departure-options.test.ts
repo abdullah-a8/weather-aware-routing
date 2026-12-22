@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
 	departureDays,
 	departureLabel,
-	departureTimes,
+	departureProblem,
+	fromCalendarDate,
 	moveToDay,
+	toCalendarDate,
 } from "./departure-options";
 
 const zoneBefore = process.env.TZ;
@@ -22,196 +24,86 @@ afterAll(() => {
 const NOON = () => new Date(2026, 11, 21, 12, 30);
 
 describe("departureDays", () => {
-	it("lists every day of the window by date while the Origin's zone is unknown", () => {
-		const days = departureDays(NOON());
-
-		expect(days).toHaveLength(16);
-		// No Today or Tomorrow: the browser's today may not be the Origin's.
-		expect(days.slice(0, 3)).toEqual([
-			{ date: "2026-12-21", label: "Mon 21 Dec", name: "Mon 21 Dec" },
-			{ date: "2026-12-22", label: "Tue 22 Dec", name: "Tue 22 Dec" },
-			{ date: "2026-12-23", label: "Wed 23 Dec", name: "Wed 23 Dec" },
-		]);
-		expect(days.at(-1)).toEqual({
-			date: "2027-01-05",
-			label: "Tue 5 Jan",
-			name: "Tue 5 Jan",
+	it("spans the window's days, a day behind and ahead of the browser's for the zones there", () => {
+		expect(departureDays(NOON())).toEqual({
+			first: "2026-12-21",
+			last: "2027-01-05",
 		});
-	});
-
-	it("starts the day before when an hour ago at UTC-12 is still that day", () => {
 		// 00:30 in Denver: an hour ago at UTC-12 is 20 Dec 18:30.
-		const days = departureDays(new Date(2026, 11, 21, 0, 30));
-
-		expect(days[0]).toEqual({
-			date: "2026-12-20",
-			label: "Sun 20 Dec",
-			name: "Sun 20 Dec",
-		});
+		expect(departureDays(new Date(2026, 11, 21, 0, 30)).first).toBe(
+			"2026-12-20",
+		);
 	});
 
-	it("names yesterday, today and tomorrow as they are in the Origin's zone once it is known", () => {
-		// 01:00 on 22 Dec in New York is still 21 Dec, 23:00, in Denver. The
-		// window opens at 21 Dec 17:00, wall clock.
-		const late = new Date(Date.UTC(2026, 11, 22, 6, 0));
-
-		expect(departureDays(late, "America/Denver").slice(0, 3)).toEqual([
-			{ date: "2026-12-21", label: "Today", name: "Today, Mon 21 Dec" },
-			{ date: "2026-12-22", label: "Tomorrow", name: "Tomorrow, Tue 22 Dec" },
-			{ date: "2026-12-23", label: "Wed 23 Dec", name: "Wed 23 Dec" },
-		]);
-		expect(departureDays(late, "America/New_York").slice(0, 3)).toEqual([
-			{ date: "2026-12-21", label: "Yesterday", name: "Yesterday, Mon 21 Dec" },
-			{ date: "2026-12-22", label: "Today", name: "Today, Tue 22 Dec" },
-			{ date: "2026-12-23", label: "Tomorrow", name: "Tomorrow, Wed 23 Dec" },
-		]);
-	});
-
-	it("leaves out a first day whose last 15-minute step is already too early", () => {
+	it("leaves out a first day whose last quarter hour is already too early", () => {
 		// The window opens at 21 Dec 23:50, after that day's 23:45.
 		const days = departureDays(new Date(Date.UTC(2026, 11, 22, 12, 50)));
 
-		expect(days[0].date).toBe("2026-12-22");
-	});
-
-	it("runs over the end of February into March without a gap", () => {
-		const days = departureDays(new Date(2027, 1, 20, 12, 0));
-
-		expect(days.map((day) => day.date)).toEqual([
-			"2027-02-20",
-			"2027-02-21",
-			"2027-02-22",
-			"2027-02-23",
-			"2027-02-24",
-			"2027-02-25",
-			"2027-02-26",
-			"2027-02-27",
-			"2027-02-28",
-			"2027-03-01",
-			"2027-03-02",
-			"2027-03-03",
-			"2027-03-04",
-			"2027-03-05",
-			"2027-03-06",
-			"2027-03-07",
-		]);
-	});
-
-	it("lists each day once across the spring and autumn clock changes", () => {
-		const spring = departureDays(new Date(2026, 2, 1, 12, 0));
-		const autumn = departureDays(new Date(2026, 9, 25, 12, 0));
-
-		expect(spring.filter((day) => day.date === "2026-03-08")).toEqual([
-			{ date: "2026-03-08", label: "Sun 8 Mar", name: "Sun 8 Mar" },
-		]);
-		expect(spring.map((day) => day.date).slice(6, 9)).toEqual([
-			"2026-03-07",
-			"2026-03-08",
-			"2026-03-09",
-		]);
-		expect(autumn.map((day) => day.date).slice(6, 9)).toEqual([
-			"2026-10-31",
-			"2026-11-01",
-			"2026-11-02",
-		]);
+		expect(days.first).toBe("2026-12-22");
 	});
 });
 
-describe("departureTimes", () => {
-	it("offers a day's 96 quarter hours in 12-hour time", () => {
-		const times = departureTimes("2026-12-23", NOON(), "2026-12-23T09:00");
-
-		expect(times).toHaveLength(96);
-		expect(times.slice(0, 3)).toEqual([
-			{ value: "2026-12-23T00:00", label: "12:00 AM", disabled: false },
-			{ value: "2026-12-23T00:15", label: "12:15 AM", disabled: false },
-			{ value: "2026-12-23T00:30", label: "12:30 AM", disabled: false },
-		]);
-		expect(times[52]).toEqual({
-			value: "2026-12-23T13:00",
-			label: "1:00 PM",
-			disabled: false,
-		});
-		expect(times.at(-1)?.label).toBe("11:45 PM");
-	});
-
-	it("disables the first day's times before the window opens", () => {
-		const times = departureTimes("2026-12-21", NOON(), "2026-12-22T08:00");
-		const enabled = times.filter((time) => !time.disabled);
-
-		expect(times.find((t) => t.label === "6:15 AM")?.disabled).toBe(true);
-		expect(enabled[0]).toEqual({
-			value: "2026-12-21T06:30",
-			label: "6:30 AM",
-			disabled: false,
-		});
-	});
-
-	it("disables the last day's times after the window closes", () => {
-		const times = departureTimes("2027-01-05", NOON(), "2026-12-22T08:00");
-		const enabled = times.filter((time) => !time.disabled);
-
-		expect(enabled.at(-1)?.label).toBe("9:30 AM");
-		expect(times.find((t) => t.label === "9:45 AM")?.disabled).toBe(true);
-	});
-
-	it("keeps a time off the quarter hours in its place when it is the value", () => {
-		const times = departureTimes("2026-12-23", NOON(), "2026-12-23T09:07");
-
-		expect(times).toHaveLength(97);
-		expect(times.slice(36, 39).map((time) => time.label)).toEqual([
-			"9:00 AM",
-			"9:07 AM",
-			"9:15 AM",
-		]);
-	});
-
-	it("lists every wall-clock time once on the days the clocks change", () => {
-		const spring = departureTimes("2026-03-08", new Date(2026, 2, 1, 12));
-		const autumn = departureTimes("2026-11-01", new Date(2026, 9, 25, 12));
-
-		for (const times of [spring, autumn]) {
-			expect(new Set(times.map((time) => time.value)).size).toBe(96);
+describe("calendar dates", () => {
+	it.each([
+		"America/Denver",
+		"Pacific/Kiritimati",
+		"Pacific/Pago_Pago",
+		// Its clocks skip midnight on 6 Sep 2026.
+		"America/Santiago",
+	])("turn a day into the browser's own date and back, by its parts, in %s", (zone) => {
+		process.env.TZ = zone;
+		for (const day of ["2026-09-06", "2026-03-08", "2026-11-01"]) {
+			const date = toCalendarDate(day);
+			expect(
+				[date.getFullYear(), date.getMonth() + 1, date.getDate()].join("-"),
+			).toBe(day.replaceAll("-0", "-"));
+			expect(fromCalendarDate(date)).toBe(day);
 		}
-		// 2:30 AM doesn't exist in Denver that day, but may at the Origin,
-		// whose zone isn't known.
-		expect(spring[10]).toEqual({
-			value: "2026-03-08T02:30",
-			label: "2:30 AM",
-			disabled: false,
-		});
-		expect(autumn.filter((time) => time.label === "1:30 AM")).toHaveLength(1);
+		process.env.TZ = "America/Denver";
+	});
+});
+
+describe("departureProblem", () => {
+	it("finds nothing wrong with a time in the window, off the quarter hours or not", () => {
+		expect(departureProblem("2026-12-21T06:30", NOON())).toBeNull();
+		expect(departureProblem("2026-12-23T09:07", NOON())).toBeNull();
+		expect(departureProblem("2027-01-05T09:30", NOON())).toBeNull();
 	});
 
-	it("disables the hour the clocks skip at the Origin once its zone is known", () => {
-		const times = (date: string) =>
-			departureTimes(
-				date,
-				new Date(Date.UTC(2027, 2, 1, 19)),
-				undefined,
-				"America/Denver",
-			);
-		const skipped = (date: string) =>
-			times(date)
-				.filter((time) => time.disabled)
-				.map((time) => time.label);
+	it("says what is wrong with a time outside the window, or with none", () => {
+		expect(departureProblem("2026-12-21T06:29", NOON())).toBe(
+			"Can't be more than an hour ago",
+		);
+		expect(departureProblem("2027-01-05T09:31", NOON())).toBe(
+			"Must be within 14 days",
+		);
+		expect(departureProblem("", NOON())).toBe("Pick a departure time");
+	});
 
-		expect(skipped("2027-03-14")).toEqual([
-			"2:00 AM",
-			"2:15 AM",
-			"2:30 AM",
-			"2:45 AM",
-		]);
-		expect(skipped("2027-03-13")).toEqual([]);
-		// The autumn hour repeats instead: each wall clock exists.
+	it("refuses the hour the clocks skip at the Origin, once its zone is known", () => {
+		const march = new Date(Date.UTC(2027, 2, 10, 19));
+		const problem = (value: string, zone?: string) =>
+			departureProblem(value, march, zone);
+
+		for (const time of ["02:00", "02:30", "02:59"])
+			expect(problem(`2027-03-14T${time}`, "America/Denver")).toBe(
+				"Clocks skip this time that day",
+			);
+		expect(problem("2027-03-14T01:59", "America/Denver")).toBeNull();
+		expect(problem("2027-03-14T03:00", "America/Denver")).toBeNull();
+		expect(problem("2027-03-14T02:30", "America/Phoenix")).toBeNull();
+		// The Origin's zone unknown, it may well exist there.
+		expect(problem("2027-03-14T02:30")).toBeNull();
+	});
+
+	it("allows the hour the clocks repeat in autumn", () => {
 		expect(
-			departureTimes(
-				"2026-11-01",
+			departureProblem(
+				"2026-11-01T01:30",
 				new Date(Date.UTC(2026, 9, 25, 18)),
-				undefined,
 				"America/Denver",
-			).filter((time) => time.disabled),
-		).toEqual([]);
+			),
+		).toBeNull();
 	});
 });
 

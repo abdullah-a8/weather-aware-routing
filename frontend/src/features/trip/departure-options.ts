@@ -1,9 +1,8 @@
 import { formatZonedDay, zonedDayKey } from "@/lib/time";
-import { parseDepartureTime } from "./departure-time";
-import { departureWindow } from "./trip-schema";
+import { departureWindow, parseDepartureTime } from "./departure-time";
 
 /**
- * What the Departure Time picker offers. The value is a wall-clock string in
+ * What the Departure Time picker allows. The value is a wall-clock string in
  * the Origin's local time ("YYYY-MM-DDTHH:MM"), so days and times here are
  * wall-clock too: calendar arithmetic in UTC, never in the browser's zone, so
  * a clock change in either zone can't skip or repeat a day or a time.
@@ -11,18 +10,8 @@ import { departureWindow } from "./trip-schema";
  * The Origin's IANA zone is usually unknown here (the API finds it), so days
  * go by their date: the browser's "today" may not be the Origin's. When it is
  * known (the form starts from a Plan's Trip), days are named relative to the
- * Origin's today, and the wall-clock times its clocks skip are disabled.
+ * Origin's today, and the wall-clock times its clocks skip are refused.
  */
-
-/** A day of the window: "2026-12-22", "Tue 22 Dec" (or "Tomorrow", "Tomorrow, Tue 22 Dec"). */
-export type DepartureDay = { date: string; label: string; name: string };
-
-/** A time on a day: its value, "3:00 PM", and whether the window allows it. */
-export type DepartureTimeOption = {
-	value: string;
-	label: string;
-	disabled: boolean;
-};
 
 const STEP_MINUTES = 15;
 /** Where a day without a time to keep starts, as the default does. */
@@ -50,23 +39,14 @@ const RELATIVE = new Map([
 	[1, "Tomorrow"],
 ]);
 
-/**
- * "Wed 23 Dec", or in a known zone "Tomorrow", with its full name for screen
- * readers.
- */
-function describeDay(
-	date: string,
-	now: Date,
-	zone?: string | null,
-): DepartureDay {
-	const day = formatZonedDay(`${date}T00:00:00Z`, "UTC");
-	if (!zone) return { date, label: day, name: day };
-	const today = zonedDayKey(now, zone);
-	for (const [offset, relative] of RELATIVE) {
-		if (addDays(today, offset) === date)
-			return { date, label: relative, name: `${relative}, ${day}` };
+/** "Wed 23 Dec", or in a known zone "Tomorrow". */
+function dayLabel(date: string, now: Date, zone?: string | null): string {
+	if (zone) {
+		const today = zonedDayKey(now, zone);
+		for (const [offset, relative] of RELATIVE)
+			if (addDays(today, offset) === date) return relative;
 	}
-	return { date, label: day, name: day };
+	return formatZonedDay(`${date}T00:00:00Z`, "UTC");
 }
 
 /** "15:07" → "3:07 PM". */
@@ -112,57 +92,55 @@ function existsIn(value: string, zone: string): boolean {
 	);
 }
 
-/** Whether the window allows `value` and, in a known zone, its clocks read it. */
-function allowed(value: string, now: Date, zone?: string | null): boolean {
+/**
+ * What is wrong with `value`, in the form's words, or null: not a time,
+ * outside the window or, in a known zone, skipped by its clocks.
+ */
+export function departureProblem(
+	value: string,
+	now: Date,
+	zone?: string | null,
+): string | null {
+	if (!parseDepartureTime(value)) return "Pick a departure time";
 	const { earliest, latest } = departureWindow(now);
-	return (
-		value >= earliest && value <= latest && (!zone || existsIn(value, zone))
-	);
+	if (value < earliest) return "Can't be more than an hour ago";
+	if (value > latest) return "Must be within 14 days";
+	if (zone && !existsIn(value, zone)) return "Clocks skip this time that day";
+	return null;
 }
 
 /** The quarter hours of `date` that can be picked. */
 function allowedSteps(date: string, now: Date, zone?: string | null): string[] {
-	return STEPS.map((time) => `${date}T${time}`).filter((value) =>
-		allowed(value, now, zone),
+	return STEPS.map((time) => `${date}T${time}`).filter(
+		(value) => !departureProblem(value, now, zone),
 	);
 }
 
 /**
- * Every day of the window `departureWindow(now)` opens, first to last,
- * leaving out a first day on which no quarter hour is late enough.
+ * The first and last day of the window `departureWindow(now)` opens, leaving
+ * out a first day on which no quarter hour is late enough.
  */
-export function departureDays(now: Date, zone?: string | null): DepartureDay[] {
+export function departureDays(now: Date): { first: string; last: string } {
 	const { earliest, latest } = departureWindow(now);
-	let date = earliest.slice(0, 10);
-	if (allowedSteps(date, now).length === 0) date = addDays(date, 1);
-	const days: DepartureDay[] = [];
-	for (const last = latest.slice(0, 10); date <= last; date = addDays(date, 1))
-		days.push(describeDay(date, now, zone));
-	return days;
+	const opens = earliest.slice(0, 10);
+	return {
+		first: allowedSteps(opens, now).length > 0 ? opens : addDays(opens, 1),
+		last: latest.slice(0, 10),
+	};
 }
 
 /**
- * The quarter hours of `date`, those outside the window (or, in a known zone,
- * skipped by its clocks) disabled. `current`,
- * the value now in the form, is listed in its place even off the quarter hours
- * (e.g. 09:07), so the list always shows what is chosen.
+ * "2026-12-22" as the browser-local date react-day-picker works with, and
+ * back: by its year, month and day, never through UTC or an instant, so the
+ * browser's zone and its clock changes can't move the day.
  */
-export function departureTimes(
-	date: string,
-	now: Date,
-	current?: string,
-	zone?: string | null,
-): DepartureTimeOption[] {
-	const values = STEPS.map((time) => `${date}T${time}`);
-	if (current?.startsWith(`${date}T`) && !values.includes(current)) {
-		values.push(current);
-		values.sort();
-	}
-	return values.map((value) => ({
-		value,
-		label: formatClock(value.slice(11)),
-		disabled: !allowed(value, now, zone),
-	}));
+export function toCalendarDate(day: string): Date {
+	const [year, month, date] = day.split("-").map(Number);
+	return new Date(year, month - 1, date);
+}
+
+export function fromCalendarDate(date: Date): string {
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /**
@@ -178,7 +156,7 @@ export function moveToDay(
 ): string {
 	const time = parseDepartureTime(value) ? value.slice(11) : FALLBACK_TIME;
 	const moved = `${date}T${time}`;
-	if (allowed(moved, now, zone)) return moved;
+	if (!departureProblem(moved, now, zone)) return moved;
 	const steps = allowedSteps(date, now, zone);
 	return steps.find((step) => step > moved) ?? steps.at(-1) ?? moved;
 }
@@ -193,6 +171,6 @@ export function departureLabel(
 	zone?: string | null,
 ): string {
 	if (!parseDepartureTime(value)) return "";
-	const day = describeDay(value.slice(0, 10), now, zone);
-	return `${day.label}, ${formatClock(value.slice(11))}`;
+	const day = dayLabel(value.slice(0, 10), now, zone);
+	return `${day}, ${formatClock(value.slice(11))}`;
 }

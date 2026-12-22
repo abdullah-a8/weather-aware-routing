@@ -37,15 +37,16 @@ const tareWeight = () => screen.getByRole("textbox", { name: "Tare weight" });
 const departureTime = () =>
 	screen.getByRole("combobox", { name: "Departure Time" });
 
-/** Opens the Departure Time picker and picks a day, then a time. */
+/** Opens the Departure Time picker, picks a day, then types a time. */
 async function pickDeparture(
 	user: ReturnType<typeof userEvent.setup>,
 	day: string,
 	time: string,
 ) {
 	await user.click(departureTime());
-	await user.click(screen.getByRole("option", { name: day }));
-	await user.click(screen.getByRole("option", { name: time }));
+	await user.click(screen.getByRole("button", { name: new RegExp(day) }));
+	await user.clear(screen.getByLabelText("Time"));
+	await user.type(screen.getByLabelText("Time"), `${time}{Enter}`);
 }
 
 /** A tooltip on screen, by its text (a hidden copy may describe the control). */
@@ -143,7 +144,7 @@ describe("TripForm", () => {
 			to: "Salt Lake City",
 			load: "42000",
 		});
-		await pickDeparture(user, "Wed 23 Dec", "2:45 PM");
+		await pickDeparture(user, "December 23rd", "14:45");
 		expect(departureTime()).toHaveTextContent("Wed 23 Dec, 2:45 PM");
 		await user.click(submit());
 
@@ -402,7 +403,7 @@ describe("TripForm", () => {
 	it("shows the Departure Time and Load errors under their row, each describing its field", async () => {
 		const { user } = renderForm();
 
-		await pickDeparture(user, "Mon 21 Dec", "6:30 AM");
+		await pickDeparture(user, "December 21st", "06:30");
 		// Two hours later, with the form still open, 6:30 AM is too long ago.
 		browserAt("America/Denver", [2026, 12, 21, 14, 30]);
 		await user.click(submit());
@@ -423,7 +424,7 @@ describe("TripForm", () => {
 			to: "Salt Lake City",
 			load: "42000",
 		});
-		await pickDeparture(user, "Mon 21 Dec", "6:30 AM");
+		await pickDeparture(user, "December 21st", "06:30");
 		browserAt("America/Denver", [2026, 12, 21, 14, 30]);
 		await user.click(submit());
 

@@ -228,6 +228,9 @@ export class FakeMap {
 	stop = vi.fn();
 	center = { lng: -100, lat: 40 };
 	getCenter = () => this.center;
+	bearing = 0;
+	getBearing = () => this.bearing;
+	getPitch = () => 0;
 	triggerRepaint = vi.fn();
 	setMissingStyleImageResolver = vi.fn();
 	images = new Set<string>();

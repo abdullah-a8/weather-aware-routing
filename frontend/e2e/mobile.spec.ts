@@ -496,4 +496,18 @@ test.describe("the planner's map on a phone", () => {
 		await expect(handle(page, AT_HALF)).toBeVisible();
 		await expectFramed(page, 150);
 	});
+
+	test("frames places chosen on a phone held sideways, too short to show them, once it is turned upright", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 740, height: 360 });
+		await choose(page, DENVER, SALT_LAKE);
+		// One step down, to half: 48 px of map is still too little.
+		await handle(page, AT_FULL).press("ArrowDown");
+		await expect(handle(page, AT_HALF)).toBeVisible();
+
+		await page.setViewportSize({ width: 360, height: 740 });
+
+		await expectFramed(page, 150);
+	});
 });

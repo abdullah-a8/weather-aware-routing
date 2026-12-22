@@ -142,6 +142,13 @@ describe("TripMap", () => {
 
 			expect(map.fitBounds).toHaveBeenCalledTimes(1);
 		});
+
+		it("leaves the map as the driver turned it", () => {
+			map.bearing = 137.8;
+			growOver(110);
+
+			expect(map.fitBounds).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	it("frames the first place chosen without leaving its room on the camera, which framing both would add to until no map is left to fit them in", () => {

@@ -80,6 +80,66 @@ describe("TripMap", () => {
 		);
 	});
 
+	describe("when errors grow the top bar", () => {
+		let resized: () => void;
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.stubGlobal(
+				"ResizeObserver",
+				class {
+					constructor(callback: () => void) {
+						resized = callback;
+					}
+					observe() {}
+					disconnect() {}
+				},
+			);
+			map.floatOver({ topBarBottom: 68 });
+			render(<TripMap origin={DENVER} destination={SLC} />);
+			map.fire("moveend", undefined);
+			expect(map.fitBounds).toHaveBeenCalledTimes(1);
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		/** Grows the bar to 136 px, with both labels' tops at `labelTop`. */
+		function growOver(labelTop: number) {
+			vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+				new DOMRect(500, labelTop, 70, 22),
+			);
+			map.floatOver({ topBarBottom: 136 });
+			resized();
+			vi.advanceTimersByTime(200);
+		}
+
+		it("frames the places again under it once it covers one", () => {
+			growOver(110);
+
+			expect(map.fitBounds).toHaveBeenCalledTimes(2);
+			expect(map.fitBounds).toHaveBeenLastCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					padding: { top: 216, right: 104, bottom: 80, left: 80 },
+				}),
+			);
+		});
+
+		it("leaves the map alone while both places stay in view", () => {
+			growOver(140);
+
+			expect(map.fitBounds).toHaveBeenCalledTimes(1);
+		});
+
+		it("leaves the map where the driver moved it", () => {
+			map.center = { lng: -98, lat: 41 };
+			growOver(110);
+
+			expect(map.fitBounds).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	it("frames the first place chosen without leaving its room on the camera, which framing both would add to until no map is left to fit them in", () => {
 		map.floatOver({ panelRight: 396 });
 		const padding = { top: 80, right: 104, bottom: 80, left: 476 };

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { useCallback, useEffect, useRef } from "react";
 import { CONTINENTAL_US } from "@/components/base-map";
 import { markerBox } from "@/components/label-room";
 import { mapCovers, useTopBar } from "@/components/map-sheet";
@@ -41,6 +42,23 @@ function framePadding(
 		: { top: covers.top + 24, right: 56, bottom: 24, left: covers.left + 24 };
 }
 
+/** How the map stood when the places were last framed. */
+type Framing = {
+	/** The map's size and what covers it, as text to compare. */
+	room: string;
+	/** Where the camera came to rest, or null while it glides there. */
+	camera: string | null;
+};
+
+/** Longer than MapLibre takes to follow a resize (it waits 50 ms). */
+const SETTLE_MS = 150;
+
+/**
+ * Frames the places when they change, or the panel turns into the top bar or
+ * back, but not when a theme swap reloads the style. Between those, errors
+ * can grow the bar and the window change size: the places are framed again
+ * only if that covered one and the driver hasn't moved the map since.
+ */
 export function FitToPlaces({
 	origin,
 	destination,
@@ -52,13 +70,34 @@ export function FitToPlaces({
 }) {
 	const { map, isLoaded } = useMap();
 	const topBar = useTopBar();
-	// Re-frame when the places change, or the panel turns into the top bar or
-	// back, but not when a theme swap reloads the style.
 	const framedKey = useRef<string | null>(null);
+	const framing = useRef<Framing | null>(null);
+
+	const frame = useCallback(
+		(firstFrame: boolean) => {
+			if (!map) return;
+			// Ends a glide still under way, so the next rest is this one's.
+			map.stop();
+			framing.current = { room: roomOf(map), camera: null };
+			fitTo(map, placesOf(origin, destination), markers, firstFrame);
+		},
+		[map, origin, destination, markers],
+	);
+
+	useEffect(() => {
+		if (!map) return;
+		const rest = () => {
+			if (framing.current?.camera === null)
+				framing.current.camera = cameraOf(map);
+		};
+		map.on("moveend", rest);
+		return () => {
+			map.off("moveend", rest);
+		};
+	}, [map]);
 
 	useEffect(() => {
 		if (!map || !isLoaded) return;
-		const places = [origin, destination].filter((p): p is MapPlace => !!p);
 		const key = [origin, destination]
 			.map((p) => (p ? `${p.lat},${p.lng}` : "-"))
 			.concat(topBar ? "bar" : "")
@@ -68,38 +107,102 @@ export function FitToPlaces({
 		framedKey.current = key;
 		// A resize brought the change, which the map itself hears of later.
 		if (!firstFrame) map.resize();
-		const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
-			.matches;
-		const duration = animate ? 900 : 0;
-		const padding = framePadding(
-			map.getContainer(),
-			places.length > 0,
-			markers,
-		);
+		frame(firstFrame);
+	}, [map, isLoaded, origin, destination, topBar, frame]);
 
-		if (places.length === 2) {
-			const lngs = places.map((p) => p.lng);
-			const lats = places.map((p) => p.lat);
-			map.fitBounds(
-				[
-					[Math.min(...lngs), Math.min(...lats)],
-					[Math.max(...lngs), Math.max(...lats)],
-				],
-				{ padding, maxZoom: 9, duration },
-			);
-		} else if (places.length === 1) {
-			// Not easeTo: the padding it takes stays on the camera, and the next
-			// framing would add its own to it.
-			const at: [number, number] = [places[0].lng, places[0].lat];
-			map.fitBounds([at, at], { padding, maxZoom: 6, duration, linear: true });
-		} else {
-			// First frame jumps (no flight on load); later resets glide back.
-			map.fitBounds(CONTINENTAL_US, {
-				padding,
-				duration: firstFrame ? 0 : duration,
-			});
-		}
-	}, [map, isLoaded, origin, destination, markers, topBar]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the bar is another panel to watch.
+	useEffect(() => {
+		if (!map || !isLoaded || typeof ResizeObserver === "undefined") return;
+		const container = map.getContainer();
+		const panel = container
+			.closest("main")
+			?.querySelector("[data-floating-panel]");
+		let settled: ReturnType<typeof setTimeout>;
+		const observer = new ResizeObserver(() => {
+			clearTimeout(settled);
+			settled = setTimeout(() => {
+				const last = framing.current;
+				// A phone's sheet is moved by the driver, over a map left as it is.
+				if (!last || isPhone() || last.room === roomOf(map)) return;
+				const gliding = last.camera === null;
+				if (!gliding && last.camera !== cameraOf(map)) return;
+				if (gliding || isCovered(container, markers)) frame(false);
+			}, SETTLE_MS);
+		});
+		observer.observe(container);
+		if (panel) observer.observe(panel);
+		return () => {
+			clearTimeout(settled);
+			observer.disconnect();
+		};
+	}, [map, isLoaded, markers, topBar, frame]);
 
 	return null;
+}
+
+function placesOf(...places: (MapPlace | null)[]): MapPlace[] {
+	return places.filter((p): p is MapPlace => !!p);
+}
+
+function roomOf(map: MapLibreMap): string {
+	const container = map.getContainer();
+	const { clientWidth, clientHeight } = container;
+	const { top, left, bottom } = mapCovers(container);
+	return [clientWidth, clientHeight, top, left, bottom].join();
+}
+
+function cameraOf(map: MapLibreMap): string {
+	const { lng, lat } = map.getCenter();
+	return [lng.toFixed(5), lat.toFixed(5), map.getZoom().toFixed(3)].join();
+}
+
+/** Whether a place's glyph or label reaches under the panel or off the map. */
+function isCovered(container: HTMLElement, markers: Markers): boolean {
+	const frame = container.getBoundingClientRect();
+	const covers = mapCovers(container);
+	return [...markers.values()].some((marker) => {
+		const box = markerBox(marker);
+		return (
+			!!box &&
+			(box.top < frame.top + covers.top ||
+				box.left < frame.left + covers.left ||
+				box.right > frame.right ||
+				box.bottom > frame.bottom - covers.bottom)
+		);
+	});
+}
+
+function fitTo(
+	map: MapLibreMap,
+	places: MapPlace[],
+	markers: Markers,
+	firstFrame: boolean,
+) {
+	const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
+		.matches;
+	const duration = animate ? 900 : 0;
+	const padding = framePadding(map.getContainer(), places.length > 0, markers);
+
+	if (places.length === 2) {
+		const lngs = places.map((p) => p.lng);
+		const lats = places.map((p) => p.lat);
+		map.fitBounds(
+			[
+				[Math.min(...lngs), Math.min(...lats)],
+				[Math.max(...lngs), Math.max(...lats)],
+			],
+			{ padding, maxZoom: 9, duration },
+		);
+	} else if (places.length === 1) {
+		// Not easeTo: the padding it takes stays on the camera, and the next
+		// framing would add its own to it.
+		const at: [number, number] = [places[0].lng, places[0].lat];
+		map.fitBounds([at, at], { padding, maxZoom: 6, duration, linear: true });
+	} else {
+		// First frame jumps (no flight on load); later resets glide back.
+		map.fitBounds(CONTINENTAL_US, {
+			padding,
+			duration: firstFrame ? 0 : duration,
+		});
+	}
 }

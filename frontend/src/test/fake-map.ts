@@ -225,6 +225,9 @@ export class FakeMap {
 	getContainer = () => this.container;
 	getZoom = () => this.zoom;
 	resize = vi.fn();
+	stop = vi.fn();
+	center = { lng: -100, lat: 40 };
+	getCenter = () => this.center;
 	triggerRepaint = vi.fn();
 	setMissingStyleImageResolver = vi.fn();
 	images = new Set<string>();

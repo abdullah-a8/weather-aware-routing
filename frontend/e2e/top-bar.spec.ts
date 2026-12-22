@@ -30,11 +30,14 @@ async function openFilled(
 }
 
 /** Both pins' labels sit whole in the map left under the bar. */
-async function expectPinsClearOfBar(page: Page) {
+async function expectPinsClearOfBar(
+	page: Page,
+	places = ["Denver, CO", "Salt Lake City, UT"],
+) {
 	const map = page.locator(".maplibregl-map");
 	const frame = await boxOf(map);
 	const { bottom } = await boxOf(bar(page));
-	for (const place of ["Denver, CO", "Salt Lake City, UT"]) {
+	for (const place of places) {
 		const label = await boxOf(map.getByText(place, { exact: true }));
 		expect(label.y).toBeGreaterThanOrEqual(bottom);
 		expect(label.x).toBeGreaterThanOrEqual(0);
@@ -269,4 +272,103 @@ test("the window crossing 1024 px turns the card into the bar with the Trip in i
 	await expect(load).toHaveValue("41,250");
 	expect((await boxOf(bar(page))).height).toBe(56);
 	await expect(() => expectPinsClearOfBar(page)).toPass();
+});
+
+test.describe("with one pin right under the bar", () => {
+	const TRIP = ["Denver, CO", "El Paso, TX"];
+
+	/** Chooses Denver and El Paso, due south of it, and waits for the camera. */
+	async function chooseNorthToSouth(page: Page) {
+		await page.route("**/api/places/suggest**", (route) => {
+			const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+			const suggestions = [
+				{ id: "a", label: "Denver, CO", lat: 39.7392, lng: -104.9903 },
+				{ id: "b", label: "El Paso, TX", lat: 31.7619, lng: -106.485 },
+			].filter((place) => place.label.startsWith(q));
+			return route.fulfill({ json: { suggestions } });
+		});
+		await page.goto("/");
+		for (const [field, city] of [
+			["Origin", "Denver"],
+			["Destination", "El Paso"],
+		]) {
+			await page.getByRole("combobox", { name: field }).fill(city);
+			await page.getByRole("option").click();
+		}
+		await mapAtRest(page);
+		await expectPinsClearOfBar(page, TRIP);
+	}
+
+	const labelAt = (page: Page, place: string) =>
+		boxOf(page.locator(".maplibregl-map").getByText(place, { exact: true }));
+
+	/** Waits until the pins have stood still for longer than the map waits to re-frame. */
+	async function mapAtRest(page: Page) {
+		await expect(async () => {
+			const before = await labelAt(page, "Denver, CO");
+			await page.waitForTimeout(400);
+			expect(await labelAt(page, "Denver, CO")).toEqual(before);
+		}).toPass();
+	}
+
+	/** Plans, for the API to refuse the time in a sentence of four lines. */
+	async function planToALongError(page: Page) {
+		await page.route("**/api/plans", (route) =>
+			route.fulfill({
+				status: 422,
+				json: {
+					code: "validation_error",
+					message:
+						"02:30 on 14 March 2027 does not exist at the Origin: the clocks spring forward over it. Pick a time outside the skipped hour.",
+					field: "departure_time",
+				},
+			}),
+		);
+		await page.getByRole("textbox", { name: "Load Weight" }).fill("42000");
+		await page.getByRole("button", { name: "Plan routes" }).click();
+		await expect(bar(page).getByText(/does not exist at/)).toBeVisible();
+		expect((await boxOf(bar(page))).height).toBeGreaterThan(100);
+	}
+
+	test("a long error that grows the bar over it frames the pins again", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1024, height: 768 });
+		await chooseNorthToSouth(page);
+
+		await planToALongError(page);
+
+		await mapAtRest(page);
+		await expectPinsClearOfBar(page, TRIP);
+	});
+
+	test("a smaller window, still with the bar, frames the pins again", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await chooseNorthToSouth(page);
+
+		await page.setViewportSize({ width: 1280, height: 720 });
+
+		await mapAtRest(page);
+		await expectPinsClearOfBar(page, TRIP);
+	});
+
+	test("a map the driver has moved stays where they left it", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1024, height: 768 });
+		await chooseNorthToSouth(page);
+		await page.mouse.move(700, 400);
+		await page.mouse.down();
+		await page.mouse.move(640, 380, { steps: 5 });
+		await page.mouse.up();
+		await mapAtRest(page);
+		const left = await labelAt(page, "El Paso, TX");
+
+		await planToALongError(page);
+
+		await mapAtRest(page);
+		expect(await labelAt(page, "El Paso, TX")).toEqual(left);
+	});
 });

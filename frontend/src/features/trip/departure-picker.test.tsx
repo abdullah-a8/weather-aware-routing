@@ -127,6 +127,25 @@ describe("DeparturePicker", () => {
 		await waitFor(() => expect(trigger()).toHaveFocus());
 	});
 
+	it("keeps the picked day through a time the browser's own clocks skip", async () => {
+		// Nuuk skips 11 PM to midnight on 27 Mar 2027; the Origin may not.
+		process.env.TZ = "America/Nuuk";
+		vi.setSystemTime(new Date(Date.UTC(2027, 2, 20, 19, 30)));
+		const { user, onChange } = renderPicker("2027-03-21T08:00");
+
+		await user.click(trigger());
+		await user.click(day("March 27th, 2027"));
+		await user.clear(time());
+		await user.type(time(), "23:30");
+		expect(onChange).toHaveBeenLastCalledWith("2027-03-27T23:30");
+		expect(time()).toHaveValue("23:30");
+		await user.clear(time());
+		await user.type(time(), "22:30");
+
+		expect(onChange).toHaveBeenLastCalledWith("2027-03-27T22:30");
+		expect(selectedDay()).toHaveAccessibleName(/March 27th, 2027/);
+	});
+
 	it("keeps the last time while the field is cleared, asking for one, and writes nothing", async () => {
 		const { user, onChange } = renderPicker("2026-12-22T08:00");
 

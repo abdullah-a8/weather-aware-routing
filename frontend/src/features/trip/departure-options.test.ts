@@ -80,6 +80,29 @@ describe("departureProblem", () => {
 		expect(departureProblem("", NOON())).toBe("Pick a departure time");
 	});
 
+	it.each([
+		// Its clocks skip 11 PM to midnight on 27 Mar 2027.
+		"America/Nuuk",
+		// Its clocks skip midnight to 1 AM on 28 Mar 2027.
+		"Asia/Beirut",
+	])("takes a time the browser's own clocks skip, in %s", (zone) => {
+		process.env.TZ = zone;
+		const march = new Date(Date.UTC(2027, 2, 20, 19, 30));
+		for (const value of ["2027-03-27T23:30", "2027-03-28T00:30"]) {
+			expect(departureProblem(value, march, "America/Denver")).toBeNull();
+			expect(departureLabel(value, march)).not.toBe("");
+		}
+		process.env.TZ = "America/Denver";
+	});
+
+	it.each([
+		"2026-12-22T24:00",
+		"2026-12-22T08:60",
+		"2026-13-01T08:00",
+	])("finds %s to be no time at all", (value) => {
+		expect(departureProblem(value, NOON())).toBe("Pick a departure time");
+	});
+
 	it("refuses the hour the clocks skip at the Origin, once its zone is known", () => {
 		const march = new Date(Date.UTC(2027, 2, 10, 19));
 		const problem = (value: string, zone?: string) =>

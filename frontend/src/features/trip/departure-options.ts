@@ -1,5 +1,5 @@
 import { formatZonedDay, zonedDayKey } from "@/lib/time";
-import { departureWindow, parseDepartureTime } from "./departure-time";
+import { departureWindow, isDepartureTime } from "./departure-time";
 
 /**
  * What the Departure Time picker allows. The value is a wall-clock string in
@@ -101,7 +101,7 @@ export function departureProblem(
 	now: Date,
 	zone?: string | null,
 ): string | null {
-	if (!parseDepartureTime(value)) return "Pick a departure time";
+	if (!isDepartureTime(value)) return "Pick a departure time";
 	const { earliest, latest } = departureWindow(now);
 	if (value < earliest) return "Can't be more than an hour ago";
 	if (value > latest) return "Must be within 14 days";
@@ -154,7 +154,7 @@ export function moveToDay(
 	now: Date,
 	zone?: string | null,
 ): string {
-	const time = parseDepartureTime(value) ? value.slice(11) : FALLBACK_TIME;
+	const time = isDepartureTime(value) ? value.slice(11) : FALLBACK_TIME;
 	const moved = `${date}T${time}`;
 	if (!departureProblem(moved, now, zone)) return moved;
 	const steps = allowedSteps(date, now, zone);
@@ -170,7 +170,7 @@ export function departureLabel(
 	now: Date,
 	zone?: string | null,
 ): string {
-	if (!parseDepartureTime(value)) return "";
+	if (!isDepartureTime(value)) return "";
 	const day = dayLabel(value.slice(0, 10), now, zone);
 	return `${day}, ${formatClock(value.slice(11))}`;
 }

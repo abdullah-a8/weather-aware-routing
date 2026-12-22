@@ -21,7 +21,7 @@ import {
 	moveToDay,
 	toCalendarDate,
 } from "./departure-options";
-import { parseDepartureTime } from "./departure-time";
+import { isDepartureTime } from "./departure-time";
 import { BELOW_TOP_BAR } from "./popover-placement";
 
 type DeparturePickerProps = {
@@ -178,7 +178,7 @@ function DepartureClock({
 	const problem = cleared
 		? "Enter a time"
 		: departureProblem(value, new Date(), zone);
-	const set = parseDepartureTime(value) !== null;
+	const set = isDepartureTime(value);
 	const day = set ? value.slice(0, 10) : departureDays(new Date()).first;
 	return (
 		<div className="mt-2 flex flex-col gap-1.5 border-t pt-3">

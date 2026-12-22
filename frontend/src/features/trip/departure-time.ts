@@ -6,13 +6,19 @@
  */
 const PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
-export function parseDepartureTime(value: string): Date | null {
+/**
+ * Whether `value` is a day and a time some clock can show. Checked by its
+ * parts in UTC, never in the browser's zone, whose own clocks may skip a time
+ * the Origin's read.
+ */
+export function isDepartureTime(value: string): boolean {
 	const match = PATTERN.exec(value);
-	if (!match) return null;
+	if (!match) return false;
 	const [year, month, day, hour, minute] = match.slice(1).map(Number);
-	const date = new Date(year, month - 1, day, hour, minute);
+	if (hour > 23 || minute > 59) return false;
+	const date = new Date(Date.UTC(year, month - 1, day));
 	// Reject roll-overs such as 2026-02-30.
-	return date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+	return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function formatDepartureTime(date: Date): string {

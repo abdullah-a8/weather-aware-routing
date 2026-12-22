@@ -565,28 +565,46 @@ describe("TripForm", () => {
 		expect(settings()).not.toHaveAccessibleDescription();
 	});
 
-	it("explains each trip setting in a tooltip", async () => {
+	it("explains each trip setting in a tooltip on its name, pointed at or focused, and to screen readers with its control", async () => {
 		const { user } = renderForm();
 		await user.hover(settings());
 		expect(await screen.findByText("Trip settings")).toBeVisible();
 		await user.click(settings());
+		// No icon stands beside a name to be asked about.
+		expect(screen.queryByRole("button", { name: /^About/ })).toBeNull();
 
-		await user.hover(
-			screen.getByRole("button", { name: "About sampling interval" }),
-		);
+		await user.hover(screen.getByText("Sampling interval"));
 		expect(
 			await findTooltip("Road distance between checkpoints"),
 		).toBeVisible();
-		await user.hover(screen.getByRole("button", { name: "About tare weight" }));
-		expect(await findTooltip("The empty truck and trailer")).toBeVisible();
-		await user.hover(
-			screen.getByRole("button", { name: "About hours of service" }),
-		);
 		expect(
-			await findTooltip(
-				"Adds the 30-minute breaks and 10-hour rests federal limits require",
-			),
-		).toBeVisible();
+			screen.getByRole("group", { name: "Sampling interval" }),
+		).toHaveAccessibleDescription("Road distance between checkpoints");
+
+		await user.hover(screen.getByText("Tare weight"));
+		expect(await findTooltip("The empty truck and trailer")).toBeVisible();
+		expect(tareWeight()).toHaveAccessibleDescription(
+			"The empty truck and trailer",
+		);
+
+		await user.unhover(screen.getByText("Tare weight"));
+		act(() => screen.getByText("Hours of service").focus());
+		const rules =
+			"Adds the 30-minute breaks and 10-hour rests federal limits require";
+		expect(await findTooltip(rules)).toBeVisible();
+		expect(
+			screen.getByRole("switch", { name: "Hours of service" }),
+		).toHaveAccessibleDescription(rules);
+	});
+
+	it("opens the trip settings on the interval chosen, not on a name's tooltip", async () => {
+		const { user } = renderForm();
+
+		await user.click(settings());
+
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "25 mi" })).toHaveFocus(),
+		);
 	});
 
 	it("reports the chosen places so the map can show them", async () => {

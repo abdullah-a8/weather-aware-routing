@@ -1,7 +1,6 @@
 import { Settings02Icon } from "@hugeicons/core-free-icons";
-import { type ReactNode, useRef } from "react";
+import { useRef } from "react";
 import { type Control, Controller, useWatch } from "react-hook-form";
-import { HelpTip } from "@/components/help-tip";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -65,6 +64,7 @@ export function TripSettings({
 	});
 	const changed = interval !== 25 || tare !== DEFAULT_TARE_LB || !hos;
 	const tareRef = useRef<HTMLInputElement | null>(null);
+	const intervalRef = useRef<HTMLDivElement>(null);
 	const besideCard = useBesideCard();
 
 	return (
@@ -103,9 +103,12 @@ export function TripSettings({
 			</span>
 			<PopoverContent
 				{...besideCard}
-				initialFocus={
-					focus === "tare" ? tareRef : focus === "keep" ? false : true
-				}
+				initialFocus={() => {
+					if (focus === "keep") return false;
+					if (focus === "tare") return tareRef.current;
+					// Past the first name, whose tooltip would open at once.
+					return intervalRef.current?.querySelector("[aria-pressed=true]");
+				}}
 				className="flex flex-col gap-4"
 			>
 				<PopoverTitle>{LABEL}</PopoverTitle>
@@ -113,34 +116,31 @@ export function TripSettings({
 					control={control}
 					name="sampling_interval_mi"
 					render={({ field }) => (
-						<div className="flex flex-col gap-1.5">
-							<SettingLabel
+						<div className="flex flex-col gap-2">
+							<SettingName
 								id="sampling-label"
-								help={
-									<HelpTip id="sampling-help" topic="sampling interval">
-										Road distance between checkpoints
-									</HelpTip>
-								}
+								helpId="sampling-help"
+								help="Road distance between checkpoints"
 							>
 								Sampling interval
-							</SettingLabel>
+							</SettingName>
 							<ToggleGroup
+								ref={intervalRef}
 								aria-labelledby="sampling-label"
 								aria-describedby="sampling-help"
-								variant="outline"
-								spacing={0}
+								spacing={0.5}
 								value={[String(field.value)]}
 								onValueChange={(values: string[]) => {
 									const next = Number(values[0]);
 									if (next) field.onChange(next);
 								}}
-								className="grid w-full grid-cols-3"
+								className="grid w-full grid-cols-3 bg-muted p-0.5 dark:bg-background"
 							>
 								{SAMPLING_INTERVALS.map((mi) => (
 									<ToggleGroupItem
 										key={mi}
 										value={String(mi)}
-										className="h-9 tabular-nums aria-pressed:bg-foreground aria-pressed:font-semibold aria-pressed:text-background aria-pressed:hover:bg-foreground/90"
+										className="h-8 rounded-md text-muted-foreground tabular-nums hover:bg-transparent aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-foreground/15"
 									>
 										{mi} mi
 									</ToggleGroupItem>
@@ -154,32 +154,33 @@ export function TripSettings({
 					name="tare_weight_lb"
 					render={({ field, fieldState }) => (
 						<div className="flex flex-col gap-1.5">
-							<SettingLabel
-								htmlFor="tare_weight_lb"
-								help={
-									<HelpTip id="tare_weight_lb-help" topic="tare weight">
-										The empty truck and trailer
-									</HelpTip>
-								}
-							>
-								Tare weight
-							</SettingLabel>
-							<WeightInput
-								id="tare_weight_lb"
-								ref={(node) => {
-									field.ref(node);
-									tareRef.current = node;
-								}}
-								value={field.value}
-								onChange={(value) => {
-									field.onChange(value);
-									onTareChange?.();
-								}}
-								onBlur={field.onBlur}
-								aria-invalid={fieldState.invalid || undefined}
-								aria-describedby="tare_weight_lb-help tare_weight_lb-error"
-								className="h-9"
-							/>
+							<div className="flex items-center justify-between gap-3">
+								<SettingName
+									htmlFor="tare_weight_lb"
+									helpId="tare_weight_lb-help"
+									help="The empty truck and trailer"
+								>
+									Tare weight
+								</SettingName>
+								<div className="w-28">
+									<WeightInput
+										id="tare_weight_lb"
+										ref={(node) => {
+											field.ref(node);
+											tareRef.current = node;
+										}}
+										value={field.value}
+										onChange={(value) => {
+											field.onChange(value);
+											onTareChange?.();
+										}}
+										onBlur={field.onBlur}
+										aria-invalid={fieldState.invalid || undefined}
+										aria-describedby="tare_weight_lb-help tare_weight_lb-error"
+										className="h-9"
+									/>
+								</div>
+							</div>
 							<FieldError
 								id="tare_weight_lb-error"
 								errors={[fieldState.error]}
@@ -192,17 +193,13 @@ export function TripSettings({
 					name="hours_of_service"
 					render={({ field }) => (
 						<div className="flex items-center justify-between gap-3">
-							<SettingLabel
+							<SettingName
 								htmlFor="hours_of_service"
-								help={
-									<HelpTip id="hours_of_service-help" topic="hours of service">
-										Adds the 30-minute breaks and 10-hour rests federal limits
-										require
-									</HelpTip>
-								}
+								helpId="hours_of_service-help"
+								help="Adds the 30-minute breaks and 10-hour rests federal limits require"
 							>
 								Hours of service
-							</SettingLabel>
+							</SettingName>
 							<Switch
 								id="hours_of_service"
 								nativeButton
@@ -220,32 +217,45 @@ export function TripSettings({
 }
 
 /**
- * A setting's name with its ⓘ. The ⓘ sits beside the label, not inside it,
- * so pointing at it never toggles or focuses the control.
+ * A setting's name, which explains itself in a tooltip on hover or keyboard
+ * focus. Screen readers get the help as the control's description, through
+ * the hidden copy.
  */
-function SettingLabel({
+function SettingName({
 	id,
 	htmlFor,
+	helpId,
 	help,
 	children,
 }: {
-	/** For a group the label names by `aria-labelledby`. */
+	/** For a group the name labels by `aria-labelledby`. */
 	id?: string;
 	/** For a single control. */
 	htmlFor?: string;
-	help: ReactNode;
+	helpId: string;
+	help: string;
 	children: string;
 }) {
 	return (
-		<div className="flex items-center gap-1.5">
-			{htmlFor ? (
-				<Label htmlFor={htmlFor}>{children}</Label>
-			) : (
-				<span id={id} className="text-sm leading-none font-medium">
+		<>
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						<Label
+							id={id}
+							htmlFor={htmlFor}
+							tabIndex={0}
+							className="w-fit rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+						/>
+					}
+				>
 					{children}
-				</span>
-			)}
-			{help}
-		</div>
+				</TooltipTrigger>
+				<TooltipContent>{help}</TooltipContent>
+			</Tooltip>
+			<span id={helpId} hidden>
+				{help}
+			</span>
+		</>
 	);
 }

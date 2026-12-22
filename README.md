@@ -1,5 +1,7 @@
 # Weather-Aware Truck Routing
 
+**Live app: https://weather-aware-routing-psi.vercel.app**
+
 A React + Django app that helps a truck driver choose between three routes for a trip. For each route it forecasts the weather the truck will meet at every Checkpoint, at the moment the truck gets there. It classifies that weather into Risk Levels adjusted for the load, and recommends one route with a one-sentence reason.
 
 Enter an Origin, a Destination, a Departure Time and a Load Weight. You get:
@@ -247,7 +249,7 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 
 ## Deployment
 
-> **Pending: not deployed yet, so there are no public URLs.** The plan is the frontend on Vercel and Django with Postgres on Railway ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). What deploying needs:
+The app runs at https://weather-aware-routing-psi.vercel.app: the frontend on Vercel, Django with Postgres on Railway in US East ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). The API has no address of its own to visit; it is served under `/api` there. To deploy it again from scratch:
 
 **Railway (API and Postgres).** A Postgres service, and a service from this repository with root directory `/backend`, built from its `Dockerfile`. The container runs migrations on start and listens on Railway's `PORT`. Health check path: `/api/health` (200 once the database answers). Set:
 
@@ -279,7 +281,6 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 - **Forecast reach.** Beyond Open-Meteo's 16-day forecast, ETAs are Unknown. A Plan is a snapshot: it does not update itself as forecasts change.
 - **Scenario forecasts are archived best-match model output**, not exactly the forecast that was published that morning.
 - **Abuse protection is per IP, plus the HERE budgets.** There are no accounts, so someone with many addresses can use up a day's HERE budget for everyone. The place-search cache is per process.
-- **Not deployed yet** (see Deployment).
 
 ## Data and licences
 

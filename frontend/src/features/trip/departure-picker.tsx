@@ -22,7 +22,7 @@ import {
 	toCalendarDate,
 } from "./departure-options";
 import { isDepartureTime } from "./departure-time";
-import { underTopBar } from "./popover-placement";
+import { byPanel } from "./popover-placement";
 
 type DeparturePickerProps = {
 	/** The trigger's id, for its `<label>`. */
@@ -102,9 +102,7 @@ export function DeparturePicker({
 			<PopoverContent
 				ref={popup}
 				align="start"
-				anchor={
-					topBar ? underTopBar(() => document.getElementById(id)) : undefined
-				}
+				anchor={topBar ? byPanel(() => document.getElementById(id)) : undefined}
 				// The chosen day, not the month buttons before it.
 				initialFocus={() =>
 					popup.current?.querySelector<HTMLElement>("td [tabindex='0']") ?? true

@@ -9,33 +9,34 @@ type Placement = Pick<
 >;
 
 /**
- * In the top bar, what opens stands under the whole bar, in line with its
- * trigger: errors under the fields grow the bar, and must stay in view. An
- * anchor as wide as the trigger that ends where the bar does, followed as the
- * bar grows and shrinks.
+ * What opens from the panel stands by the panel, not its trigger alone. In
+ * the top bar that is under the whole bar, in line with the trigger: errors
+ * under the fields grow the bar, and must stay in view. By the card it is
+ * the card itself. Read each time it is measured, so what is open follows the
+ * bar as it grows and the panel as it turns from one into the other.
  */
-export function underTopBar(trigger: () => HTMLElement | null) {
+export function byPanel(trigger: () => HTMLElement | null) {
 	return () => {
 		const from = trigger();
-		const bar = document.querySelector("[data-floating-panel]");
-		if (!from || !bar) return from;
+		const panel = document.querySelector<HTMLElement>("[data-floating-panel]");
+		if (!from || !panel) return from;
 		return {
-			contextElement: bar,
+			contextElement: panel,
 			getBoundingClientRect: () => {
+				const box = panel.getBoundingClientRect();
+				if (panel.dataset.floatingPanel !== "bar") return box;
 				const { left, top, width } = from.getBoundingClientRect();
-				const { bottom } = bar.getBoundingClientRect();
-				return new DOMRect(left, top, width, bottom - top);
+				return new DOMRect(left, top, width, box.bottom - top);
 			},
 		};
 	};
 }
 
 /**
- * Where the trip card's popovers open: beside the card (the floating panel),
- * level with its top, so the field a setting explains stays in view.
+ * Where the trip card's popovers open: beside the card, level with its top,
+ * so the field a setting explains stays in view.
  */
 const BESIDE_CARD: Placement = {
-	anchor: () => document.querySelector("[data-floating-panel]"),
 	side: "right",
 	align: "start",
 	// The gap between floating surfaces (--panel-inset).
@@ -54,7 +55,10 @@ export function usePopoverPlacement(
 	button: RefObject<HTMLElement | null>,
 ): Placement {
 	const phone = usePhone();
-	if (useTopBar())
-		return { ...FROM_BUTTON, anchor: underTopBar(() => button.current) };
-	return phone ? FROM_BUTTON : BESIDE_CARD;
+	const topBar = useTopBar();
+	if (phone) return FROM_BUTTON;
+	return {
+		...(topBar ? FROM_BUTTON : BESIDE_CARD),
+		anchor: byPanel(() => button.current),
+	};
 }

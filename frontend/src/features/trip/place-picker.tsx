@@ -16,7 +16,7 @@ import {
 	usePlaceSuggestions,
 } from "@/hooks/use-place-suggestions";
 import { cn } from "@/lib/utils";
-import { underTopBar } from "./popover-placement";
+import { byPanel } from "./popover-placement";
 
 type PlacePickerProps = {
 	id: string;
@@ -132,7 +132,7 @@ export function PlacePicker({
 			<Combobox.Portal hidden={!status && items.length === 0}>
 				<Combobox.Positioner
 					anchor={
-						topBar ? underTopBar(() => document.getElementById(id)) : undefined
+						topBar ? byPanel(() => document.getElementById(id)) : undefined
 					}
 					sideOffset={topBar ? 6 : 4}
 					align="start"

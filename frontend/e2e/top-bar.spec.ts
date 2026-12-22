@@ -372,3 +372,32 @@ test.describe("with one pin right under the bar", () => {
 		expect(await labelAt(page, "El Paso, TX")).toEqual(left);
 	});
 });
+
+test("an open popover follows its button as the window crosses 1024 px, beside the card or under the bar", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+
+	for (const name of ["Recorded storms", "Trip settings"]) {
+		const button = page.getByRole("button", { name });
+		const underBar = async () => {
+			const [opened, from] = [await boxOf(popup(page)), await boxOf(button)];
+			expect(Math.round(opened.y - (await boxOf(bar(page))).bottom)).toBe(6);
+			expect(Math.round(opened.right)).toBe(Math.round(from.right));
+		};
+		await button.click();
+		await expect(underBar).toPass();
+
+		await page.setViewportSize({ width: 1000, height: 900 });
+		await expect(async () => {
+			const [opened, card] = [await boxOf(popup(page)), await boxOf(bar(page))];
+			expect([opened.x, opened.y]).toEqual([card.right + 12, card.y]);
+		}).toPass();
+
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await expect(underBar).toPass();
+		await page.keyboard.press("Escape");
+		await expect(popup(page)).toHaveCount(0);
+	}
+});

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { act, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { pageStates } from "@/router";
 import { routeTree } from "@/routeTree.gen";
 
 /**
@@ -19,6 +20,7 @@ export async function renderApp(path: string) {
 	});
 	const router = createRouter({
 		routeTree,
+		...pageStates,
 		history: createMemoryHistory({ initialEntries: [path] }),
 		context: { queryClient },
 	});

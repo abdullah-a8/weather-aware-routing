@@ -421,6 +421,49 @@ test("an unknown Plan link says it was not found", async ({ page }) => {
 	await expect(page.getByRole("link", { name: "Plan a trip" })).toBeVisible();
 });
 
+test("a page that crashes says so, and a reload brings it back", async ({
+	page,
+	request,
+}) => {
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	// A Plan without its Recommendation, which the page can't draw.
+	await page.route(`**/api/plans/${id}`, async (route) => {
+		const response = await route.fetch();
+		const { recommendation: _, ...plan } = await response.json();
+		await route.fulfill({ response, json: plan });
+	});
+	await page.goto(`/plan/${id}`);
+
+	const message = page.getByRole("alert");
+	await expect(
+		message.getByRole("heading", { level: 1, name: "Something went wrong" }),
+	).toBeVisible();
+	await expect(message).not.toContainText("undefined");
+	await expect(
+		message.getByRole("link", { name: "Plan a trip" }),
+	).toBeVisible();
+
+	await page.unroute(`**/api/plans/${id}`);
+	await message.getByRole("button", { name: "Reload" }).click();
+	await expect(
+		page.getByRole("heading", { level: 1, name: /Denver, CO/ }),
+	).toBeVisible();
+});
+
+test("an address with no page says it was not found, and leads to the planner", async ({
+	page,
+}) => {
+	await page.goto("/no/such/page");
+
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Page not found" }),
+	).toBeVisible();
+	await page.getByRole("link", { name: "Plan a trip" }).click();
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Plan a trip" }),
+	).toBeAttached();
+});
+
 /**
  * The endpoint labels sit in the map left in view: inside the map, right of
  * the floating panel and above the forecast bar.

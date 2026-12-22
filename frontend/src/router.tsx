@@ -1,10 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
+import { PageCrashed, PageNotFound } from "@/components/page-states";
 import { routeTree } from "./routeTree.gen";
 
 export interface RouterContext {
 	queryClient: QueryClient;
 }
+
+/** What stands in for a page that crashed, or that doesn't exist. */
+export const pageStates = {
+	defaultErrorComponent: PageCrashed,
+	defaultNotFoundComponent: PageNotFound,
+};
 
 export function getRouter() {
 	const queryClient = new QueryClient({
@@ -15,6 +22,7 @@ export function getRouter() {
 
 	const router = createTanStackRouter({
 		routeTree,
+		...pageStates,
 		context: { queryClient },
 		scrollRestoration: true,
 		defaultPreload: "intent",

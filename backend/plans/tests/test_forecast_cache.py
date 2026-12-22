@@ -499,7 +499,7 @@ async def test_a_fetch_failing_after_its_only_requester_was_cancelled_reports_no
         request.cancel()
         with pytest.raises(asyncio.CancelledError):
             await request
-        inner.release.set()  # the shielded fetch goes on, and fails upstream
+        inner.release.set()  # the fetch goes on, and fails upstream
         for _ in range(20):
             await asyncio.sleep(0)
         del request

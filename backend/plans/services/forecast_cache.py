@@ -234,8 +234,10 @@ class CachingForecastProvider:
         Shared cells are read back from the database once those fetches finish; any they did
         not get (failed, stale for a refresh, or a narrower window) go round again, so they
         join a fetch another waiting request started meanwhile rather than fetching them a
-        second time. Cells this request fetches itself are final. Fetches are shielded so a
-        cancelled request never cancels one another request is waiting on.
+        second time. Cells this request fetches itself are final. ``asyncio.wait`` leaves what
+        it waits for running, so a cancelled request never cancels a fetch another request is
+        waiting on (``asyncio.shield`` would too, but some Python 3.14 releases then report
+        the fetch's failure as unhandled).
         """
         found: dict[str, HourlyForecast] = {}
         pending = list(missing)
@@ -244,11 +246,14 @@ class CachingForecastProvider:
             waited = [c for c in pending if c.id in in_flight]
             own = [c for c in pending if c.id not in in_flight]
             if own:
-                found |= await asyncio.shield(self._start_fetch(own, start, end))
+                fetch = self._start_fetch(own, start, end)
+                await asyncio.wait([fetch])
+                found |= fetch.result()
             if not waited:
                 break
             shared = {in_flight[c.id] for c in waited if c.id in in_flight}
-            await asyncio.gather(*(asyncio.shield(f) for f in shared), return_exceptions=True)
+            if shared:
+                await asyncio.wait(shared)
             found |= await self._cached((c.id for c in waited), *window, fresh_since)
             pending = [c for c in waited if c.id not in found]
         return found

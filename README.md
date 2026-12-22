@@ -1,6 +1,6 @@
 # Weather-Aware Truck Routing
 
-**Live app: https://weather-aware-routing-psi.vercel.app**
+**Live app: https://weather-aware-routing-psi.vercel.app**. To see severe weather at once, open **Recorded storms** in the planner and pick one.
 
 A React + Django app that helps a truck driver choose between three routes for a trip. For each route it forecasts the weather the truck will meet at every Checkpoint, at the moment the truck gets there. It classifies that weather into Risk Levels adjusted for the load, and recommends one route with a one-sentence reason.
 
@@ -9,7 +9,7 @@ Enter an Origin, a Destination, a Departure Time and a Load Weight. You get:
 - three Routes from HERE truck routing, drawn on the map and coloured by Risk Level;
 - Checkpoints every 10, 25 or 50 road miles, each with its ETA (including Hours of Service breaks and rests), wind, gust, rain, snow, Risk Level and Governing Factor;
 - a Route Summary per Route: distance, Drive Time, Trip Time, arrival, Risk Miles per level and Average Risk;
-- a Recommendation that explains itself, e.g. *"Recommended: I‑70 W avoids 75 No Travel miles on I‑80 W, for 40 min more Trip Time."*;
+- a Recommendation that explains itself, e.g. *"Avoids 75 mi of No Travel on I‑80 W · +40 min"*;
 - a weather heatmap over the trip Corridor with a 0–48 hour Forecast Hour slider and playback;
 - a permanent link per Plan (`/plan/<id>`), and recorded storm Scenarios that replay offline.
 
@@ -219,7 +219,7 @@ cd backend && set -a && . ./.env && set +a && uv run python -m providers.scenari
 - **Property tests** (Hypothesis) check invariants: Coverages sum to the Route's length, more load or worse weather never lowers a level, and the Recommendation does not depend on the order the Routes are listed in, except complete ties, which keep the given order.
 - **Provider tests** run against recorded real HERE and Open-Meteo responses with respx. **Plan and API tests** run against Postgres.
 - **Frontend tests** (Vitest + Testing Library) render the Plan view from the Scenario Plans recorded from the API, and drive the map layers against a recording fake map.
-- **End-to-end tests** (Playwright, Chromium, desktop and a Pixel 7 viewport) start Django on port 8100, on its own `weather_routing_e2e` database (created if missing, so test Plans and rate-limit counts never land in the development database), and the production build on 3100, then exercise the planner, form validation, a Scenario replay, Route selection and its link, the Checkpoint timeline, the heatmap layer, slider and playback, reload, Not Found and the theme. Every Plan is a Scenario replay. Every external host is blocked: a request to anything other than the local servers fails the test, except the OpenFreeMap basemap, which is allowed to fail (the map then falls back to a plain local style). One test asserts that the Routes and the heatmap are really drawn, before and after a theme switch. Locally, running servers on those ports are reused. Before the first run: `pnpm exec playwright install chromium`.
+- **End-to-end tests** (Playwright, Chromium, desktop and a Pixel 7 viewport) start Django on port 8100, on its own `weather_routing_e2e` database (created if missing, so test Plans and rate-limit counts never land in the development database), and the production build on 3100, then exercise the planner, form validation, a Scenario replay, Route selection and its link, the Checkpoint timeline, the heatmap layer, slider and playback, reload, moving between pages, an unknown Plan, an unknown address, a crashed page and the theme. Every Plan is a Scenario replay. Every external host is blocked: a request to anything other than the local servers fails the test, except the OpenFreeMap basemap, which is allowed to fail (the map then falls back to a plain local style); one test serves a small stand-in for it with a label layer, to cover what only runs on a basemap with labels. One test asserts that the Routes and the heatmap are really drawn, before and after a theme switch. Locally, running servers on those ports are reused. Before the first run: `pnpm exec playwright install chromium`.
 
 CI (`.github/workflows/ci.yml`) runs all of the above, checks that `openapi.json` and the generated types are up to date, and uploads the Playwright report when the end-to-end job fails.
 
@@ -249,7 +249,7 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 
 ## Deployment
 
-The app runs at https://weather-aware-routing-psi.vercel.app: the frontend on Vercel, Django with Postgres on Railway in US East ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). The API has no address of its own to visit; it is served under `/api` there. Vercel and Railway each deploy every push to `main`. To deploy it again from scratch:
+The app runs at https://weather-aware-routing-psi.vercel.app: the frontend on Vercel, Django with Postgres on Railway in US East ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). The API has no address of its own to visit; it is served under `/api` there. Vercel deploys every push to `main` at once; Railway waits for CI to pass first. To deploy it again from scratch:
 
 **Railway (API and Postgres).** A Postgres service, and a service from this repository with root directory `/backend`, built from its `Dockerfile`. The container runs migrations on start and listens on Railway's `PORT`. Health check path: `/api/health` (200 once the database answers). Set:
 
@@ -288,4 +288,4 @@ The app runs at https://weather-aware-routing-psi.vercel.app: the frontend on Ve
 - **Routes and places:** [HERE](https://www.here.com/) Routing v8 and Autosuggest, under HERE's terms of service for your API key.
 - **Map:** [OpenFreeMap](https://openfreemap.org/) styles and tiles, data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
 
-The app credits all three on every page.
+The app credits all three in the map's ⓘ button.

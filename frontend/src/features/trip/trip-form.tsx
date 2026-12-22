@@ -101,6 +101,15 @@ export function TripForm({
 		placesChanged.current?.(origin, destination);
 	}, [origin, destination]);
 
+	// The Departure Time is judged on the Origin's clock: another Origin can
+	// clear its error, the API's too, or give it one.
+	const { trigger, getFieldState } = form;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs for a new Origin.
+	useEffect(() => {
+		const { isTouched, invalid } = getFieldState("departure_time");
+		if (isTouched || invalid) void trigger("departure_time");
+	}, [origin, trigger, getFieldState]);
+
 	const { reset } = form;
 	useEffect(() => {
 		if (prefill) reset({ ...defaultTripValues(new Date()), ...prefill });

@@ -458,6 +458,10 @@ describe("TripForm", () => {
 		await user.click(
 			screen.getByRole("button", { name: "Swap Origin and Destination" }),
 		);
+		await waitFor(() => expect(departureTime()).toBeValid());
+		expect(departureTime()).toHaveAccessibleDescription(
+			"In the Origin's local time",
+		);
 		await user.click(submit());
 		expect(onSubmit).toHaveBeenCalledWith(
 			expect.objectContaining({ departure_time: "2027-03-14T02:30" }),

@@ -62,10 +62,14 @@ export function useLabelRoom(
 			paint: { "icon-opacity": 0 },
 		});
 		return () => {
-			// The style may already be gone (a theme swap replaces it).
-			if (map.getLayer(id)) map.removeLayer(id);
-			if (map.getSource(id)) map.removeSource(id);
-			if (map.hasImage(id)) map.removeImage(id);
+			try {
+				// A theme swap may already have replaced the style they were in.
+				if (map.getLayer(id)) map.removeLayer(id);
+				if (map.getSource(id)) map.removeSource(id);
+				if (map.hasImage(id)) map.removeImage(id);
+			} catch {
+				// The map is already gone, and `hasImage` throws without one.
+			}
 		};
 	}, [map, isLoaded, id, lng, lat, marker]);
 }

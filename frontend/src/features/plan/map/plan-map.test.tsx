@@ -599,6 +599,27 @@ describe("RouteLabels", () => {
 			expect.objectContaining({ width: 120, height: 22 }),
 		);
 	});
+
+	it("leaves the page in peace when the map was removed before the labels", () => {
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+			new DOMRect(440, 389, 120, 22),
+		);
+		const { unmount } = render(
+			withStore(
+				<RouteLabels
+					plan={PLAN}
+					selectedId={I70.id}
+					onSelectRoute={() => {}}
+				/>,
+			),
+		);
+		expect(map.addImage).toHaveBeenCalledTimes(3);
+
+		// React cleans up a parent (the map) before its children (the labels).
+		map.remove();
+
+		expect(unmount).not.toThrow();
+	});
 });
 
 describe("TruckMarker", () => {

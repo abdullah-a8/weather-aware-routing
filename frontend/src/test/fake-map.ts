@@ -234,13 +234,30 @@ export class FakeMap {
 	triggerRepaint = vi.fn();
 	setMissingStyleImageResolver = vi.fn();
 	images = new Set<string>();
-	hasImage = (id: string) => this.images.has(id);
+	hasImage = (id: string) => {
+		if (this.removed)
+			throw new TypeError(
+				"Cannot read properties of undefined (reading 'getImage')",
+			);
+		return this.images.has(id);
+	};
 	addImage = vi.fn((id: string) => {
 		this.images.add(id);
 	});
 	removeImage = vi.fn((id: string) => {
 		this.images.delete(id);
 	});
+
+	private removed = false;
+	/**
+	 * As MapLibre's: the style goes with the map, after which looking up a layer
+	 * or a source finds nothing, but looking up an image throws.
+	 */
+	remove = () => {
+		this.removed = true;
+		this.layers = [];
+		this.sources.clear();
+	};
 
 	/** Fires a map event, as for a pointer over `layer` (or the map). */
 	fire(

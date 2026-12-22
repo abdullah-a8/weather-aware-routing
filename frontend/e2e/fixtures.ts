@@ -3,6 +3,7 @@ import {
 	test as base,
 	expect,
 	type Locator,
+	type Page,
 } from "@playwright/test";
 
 /** The app and its API, on this machine: the only hosts a test may reach. */
@@ -59,6 +60,30 @@ export async function createScenarioPlan(
 	expect(response.status()).toBe(201);
 	const plan: { id: string } = await response.json();
 	return plan.id;
+}
+
+/**
+ * Serves a basemap that loads and has a label layer, like the real one, which
+ * the other tests go without. Call it before opening a page.
+ */
+export async function serveLabelledBasemap(page: Page) {
+	await page.route(`https://${BASEMAP}/styles/*`, (route) =>
+		route.fulfill({
+			json: {
+				version: 8,
+				sources: {
+					places: {
+						type: "geojson",
+						data: { type: "FeatureCollection", features: [] },
+					},
+				},
+				layers: [
+					{ id: "background", type: "background" },
+					{ id: "place-labels", type: "symbol", source: "places" },
+				],
+			},
+		}),
+	);
 }
 
 /** An element's box, or a failure that names it. */

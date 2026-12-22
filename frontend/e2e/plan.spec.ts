@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
-import { createScenarioPlan, expect, test } from "./fixtures";
+import {
+	createScenarioPlan,
+	expect,
+	serveLabelledBasemap,
+	test,
+} from "./fixtures";
 
 /** A Route Summary card, by Route label (e.g. "via I-80 W"). */
 const card = (page: Page, label: string) =>
@@ -372,6 +377,39 @@ test("the map's ⓘ control credits every data source, with working links", asyn
 			name: "Weather data by Open-Meteo.com",
 		}),
 	).toHaveCount(0);
+});
+
+test("moves between a Plan and the planner on a basemap with labels, each leaving its map behind", async ({
+	page,
+	request,
+}) => {
+	const crashes: string[] = [];
+	page.on("pageerror", (error) => crashes.push(error.message));
+	page.on("console", (message) => {
+		if (message.type() === "error") crashes.push(message.text());
+	});
+	await serveLabelledBasemap(page);
+	const id = await createScenarioPlan(request, "wyoming-high-wind");
+	const map = page.locator(".maplibregl-map");
+	const planner = page.getByRole("heading", { level: 1, name: "Plan a trip" });
+
+	// The Plan, to the planner with its Trip filled in.
+	await openPlan(page, `/plan/${id}`);
+	await expect(map).toHaveAttribute("data-routes-drawn", "dark");
+	await page.getByRole("link", { name: "Edit trip" }).click();
+	await expect(planner).toBeAttached();
+	await expect(map.getByText("Denver, CO", { exact: true })).toBeVisible();
+
+	// The planner, both its places on the map, to a new Plan.
+	await page.getByRole("button", { name: "Recorded storms" }).click();
+	await page.getByRole("button", { name: /High wind on I-80/ }).click();
+	await expect(page).toHaveURL(/\/plan\/[\w-]+$/);
+	await expect(map).toHaveAttribute("data-routes-drawn", "dark");
+
+	// And home by the app's mark.
+	await page.getByRole("link", { name: "Weather-Aware Routing" }).click();
+	await expect(planner).toBeAttached();
+	expect(crashes).toEqual([]);
 });
 
 test("an unknown Plan link says it was not found", async ({ page }) => {

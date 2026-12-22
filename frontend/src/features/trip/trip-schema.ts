@@ -125,7 +125,7 @@ export function createTripSchema(
 		});
 }
 
-export type TripSchema = ReturnType<typeof createTripSchema>;
+type TripSchema = ReturnType<typeof createTripSchema>;
 export type ValidTrip = z.output<TripSchema>;
 
 export function toCreatePlanRequest(trip: ValidTrip): CreatePlanRequest {

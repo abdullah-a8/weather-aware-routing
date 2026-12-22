@@ -29,7 +29,7 @@ export function placeSuggestions(q: string): Response {
 }
 
 /** Types a city into a place picker and chooses it from the list. */
-export async function pickPlace(
+async function pickPlace(
 	user: User,
 	name: "Origin" | "Destination",
 	city: City,

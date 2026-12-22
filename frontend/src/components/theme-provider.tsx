@@ -5,7 +5,7 @@ import type { Theme } from "@/lib/risk";
  * Must match the inline script in index.html, which applies the theme before
  * first paint so the page never flashes the other one.
  */
-export const THEME_STORAGE_KEY = "theme";
+const THEME_STORAGE_KEY = "theme";
 
 const DARK_SYSTEM = "(prefers-color-scheme: dark)";
 

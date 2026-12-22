@@ -36,7 +36,7 @@ export type PlanViewStore = {
 	subscribe: (listener: () => void) => () => void;
 };
 
-export const INITIAL_PLAN_VIEW: PlanViewState = {
+const INITIAL_PLAN_VIEW: PlanViewState = {
 	hour: 0,
 	playing: false,
 	layer: "risk",

@@ -22,7 +22,7 @@ const SUMMARY_KEYS: Record<RiskStatus, keyof RouteSummary> = {
 	unknown: "unknown_mi",
 };
 
-export function riskMiles(
+function riskMiles(
 	summary: RouteSummary,
 ): { status: RiskStatus; miles: number }[] {
 	return RISK_STATUSES.map((status) => ({

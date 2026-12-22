@@ -61,7 +61,7 @@ function utcWallClock(instant: number): string {
  * still accept, given the API's window of `pastMs` before and `aheadMs` after
  * `now`. Inclusive; they compare as strings, like the values themselves.
  */
-export function departureBounds(
+function departureBounds(
 	now: Date,
 	pastMs: number,
 	aheadMs: number,

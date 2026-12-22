@@ -16,7 +16,7 @@ import { LayerChoice } from "./layer-choice";
 import { LegendStrip } from "./legend-strip";
 import type { HeatmapLayer } from "./scales";
 
-export const LAST_HOUR = 48;
+const LAST_HOUR = 48;
 /** Playback covers the 48 hours in 16 seconds. */
 const HOURS_PER_SECOND = 3;
 const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48];

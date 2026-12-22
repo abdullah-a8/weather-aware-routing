@@ -97,7 +97,7 @@ export function zonedDayKey(moment: Moment, zone: string): string {
 }
 
 /** The moment `hours` after the Departure Time. */
-export function forecastMoment(departureUtc: string, hours: number): number {
+function forecastMoment(departureUtc: string, hours: number): number {
 	return Date.parse(departureUtc) + hours * HOUR_MS;
 }
 

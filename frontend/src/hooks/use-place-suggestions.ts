@@ -4,7 +4,7 @@ import { ApiError, unwrap } from "@/api/http";
 import type { PlaceSuggestion } from "@/api/types";
 import { useDebouncedValue } from "./use-debounced-value";
 
-export const PLACE_QUERY_MIN_LENGTH = 3;
+const PLACE_QUERY_MIN_LENGTH = 3;
 const DEBOUNCE_MS = 250;
 
 export type PlaceSuggestions = {

@@ -13,8 +13,9 @@ import { useAppTheme } from "@/components/theme-provider";
 /**
  * Toasts are for events (an error, a copied link), never for states. They
  * stack top-centre, three at most, on the popover surface with a coloured
- * icon only. From tablets up they centre over the map beside the floating
- * panel, so they never cover it. On phones they keep clear of the map's
+ * icon only. From tablets up they centre over the map left beside the
+ * floating panel, or under the planner's top bar, so they never cover it.
+ * On phones they keep clear of the map's
  * control stack at the right edge.
  */
 const Toaster = (props: ToasterProps) => {
@@ -25,9 +26,10 @@ const Toaster = (props: ToasterProps) => {
 			theme={theme}
 			position="top-center"
 			visibleToasts={3}
+			offset={{ top: "calc(var(--map-top) + 24px)" }}
 			// Phones: centred between 52 px margins, short of the 32 px controls.
 			mobileOffset={{ top: 8, left: 52, right: 52 }}
-			className="toaster group md:left-[calc((var(--panel-width)+var(--panel-inset)+100vw)/2)]! md:max-lg:[--width:20rem]!"
+			className="toaster group md:left-(--map-center)! md:max-lg:[--width:20rem]! in-data-top-bar:max-xl:[--width:20rem]!"
 			icons={{
 				success: <Icon icon={CheckmarkCircle02Icon} />,
 				info: <Icon icon={InformationCircleIcon} />,

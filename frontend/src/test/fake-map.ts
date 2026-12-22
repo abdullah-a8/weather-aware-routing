@@ -48,18 +48,37 @@ export class FakeMap {
 	};
 
 	/**
-	 * Floats the panel column (its right edge, in px) and the forecast bar
-	 * (its top edge) over the map, as MapLayout does from tablets up.
+	 * Floats the panel column (its right edge, in px) or the planner's top bar
+	 * (its bottom edge), and the forecast bar (its top edge) over the map, as
+	 * MapLayout does from tablets up.
 	 */
-	floatOver({ panelRight, barTop }: { panelRight?: number; barTop?: number }) {
-		const rect = (box: Partial<DOMRect>) => ({
-			dataset: {},
+	floatOver({
+		panelRight,
+		topBarBottom,
+		barTop,
+	}: {
+		panelRight?: number;
+		topBarBottom?: number;
+		barTop?: number;
+	}) {
+		const rect = (box: Partial<DOMRect>, dataset = {}) => ({
+			dataset,
 			getBoundingClientRect: () => box,
 		});
+		const panel =
+			topBarBottom !== undefined
+				? rect(
+						// Along the top, clear of the control stack at the right.
+						{ left: 12, right: 944, bottom: topBarBottom },
+						{ floatingPanel: "bar" },
+					)
+				: panelRight !== undefined
+					? rect({ right: panelRight })
+					: null;
 		this.page = {
 			querySelector: (selector: string) =>
-				selector === "[data-floating-panel]" && panelRight !== undefined
-					? rect({ right: panelRight })
+				selector === "[data-floating-panel]"
+					? panel
 					: selector === "[data-forecast-bar]" && barTop !== undefined
 						? rect({ top: barTop })
 						: null,
@@ -205,6 +224,7 @@ export class FakeMap {
 	getCanvas = () => this.canvas;
 	getContainer = () => this.container;
 	getZoom = () => this.zoom;
+	resize = vi.fn();
 	triggerRepaint = vi.fn();
 	setMissingStyleImageResolver = vi.fn();
 	images = new Set<string>();

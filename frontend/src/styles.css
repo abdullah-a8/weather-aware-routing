@@ -61,6 +61,10 @@
      start beside it. */
   --panel-inset: 0.75rem;
   --panel-width: 22rem;
+  /* The middle and the top of the map left in view, for what centres over
+     it: beside the panel, or under the planner's top bar (MapLayout). */
+  --map-center: calc((var(--panel-width) + var(--panel-inset) + 100vw) / 2);
+  --map-top: 0px;
 
   --background: oklch(0.985 0.003 110);
   --foreground: oklch(0.22 0.012 250);
@@ -127,6 +131,11 @@
   :root {
     --panel-width: 24rem;
   }
+}
+
+:root[data-top-bar] {
+  --map-center: 50vw;
+  --map-top: calc(var(--panel-inset) + var(--top-bar-height));
 }
 
 @layer base {

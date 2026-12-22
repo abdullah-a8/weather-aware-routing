@@ -14,6 +14,16 @@ export function useMapSheet(): SheetSnap | null {
 }
 
 /**
+ * Whether the panel stands as one bar along the top now, instead of a column
+ * or a sheet; provided by MapLayout.
+ */
+export const TopBarContext = createContext(false);
+
+export function useTopBar(): boolean {
+	return useContext(TopBarContext);
+}
+
+/**
  * Lowers a phone's sheet to a peek, at once, so the map can measure the room
  * it leaves; provided by MapLayout.
  */
@@ -35,12 +45,14 @@ export function useSheetRider(): HTMLElement | null {
 
 /**
  * How far what floats over the map reaches into it, in px: from the left, the
- * panel column (tablets up, MapLayout); from the bottom, a Plan's forecast
- * bar, or on phones the sheet and the bar riding on it. Measured, so the
+ * panel column (tablets up, MapLayout), or from the top, the bar it can stand
+ * as instead; from the bottom, a Plan's forecast bar, or on phones the sheet
+ * and the bar riding on it. Measured, so the
  * camera frames content in the map left in view, whatever their size. Zero
  * for whatever isn't there.
  */
 export function mapCovers(container: HTMLElement): {
+	top: number;
 	left: number;
 	bottom: number;
 } {
@@ -49,12 +61,13 @@ export function mapCovers(container: HTMLElement): {
 	const panel = page?.querySelector<HTMLElement>("[data-floating-panel]");
 	const bar = page?.querySelector<HTMLElement>("[data-forecast-bar]");
 	if (panel?.dataset.sheet) {
-		return { left: 0, bottom: sheetCover(panel, bar, frame) };
+		return { top: 0, left: 0, bottom: sheetCover(panel, bar, frame) };
 	}
+	const box = panel?.getBoundingClientRect();
+	const topBar = panel?.dataset.floatingPanel === "bar";
 	return {
-		left: panel
-			? Math.max(0, panel.getBoundingClientRect().right - frame.left)
-			: 0,
+		top: box && topBar ? Math.max(0, box.bottom - frame.top) : 0,
+		left: box && !topBar ? Math.max(0, box.right - frame.left) : 0,
 		bottom: bar
 			? Math.max(0, frame.bottom - bar.getBoundingClientRect().top)
 			: 0,

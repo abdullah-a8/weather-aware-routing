@@ -5,18 +5,20 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { usePhone } from "@/hooks/use-phone";
+import { usePhone, useWideScreen } from "@/hooks/use-phone";
 import { cn } from "@/lib/utils";
 import {
 	LowerSheetContext,
 	MapSheetContext,
 	SheetRiderContext,
 	type SheetSnap,
+	TopBarContext,
 } from "./map-sheet";
 
 /**
@@ -39,6 +41,25 @@ const SNAPS: SheetSnap[] = ["peek", "half", "full"];
 /** What a phone's keyboard opens for; a time field opens its own clock. */
 const TEXT_FIELD =
 	"textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=time])";
+
+/**
+ * On a phone, the sheet; from tablets up, the column, which never moves. The
+ * column clips to its own corners: Chrome (software GL, 1x screens) otherwise
+ * takes the trip card's opaque sticky footer for a rectangle covering the map
+ * canvas and culls the canvas under its mirror image, leaving a blank band
+ * below the card. A phone's forecast bar rides outside the sheet, so phones
+ * don't clip.
+ */
+const SHEET_OR_COLUMN =
+	"inset-x-0 bottom-0 h-[90%] rounded-t-2xl [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] transition-transform duration-200 ease-out data-swiping:duration-0 md:inset-x-auto md:top-(--panel-inset) md:bottom-auto md:left-(--panel-inset) md:h-auto md:max-h-[calc(100%-2*var(--panel-inset))] md:w-(--panel-width) md:overflow-clip md:rounded-2xl md:[transform:none] md:transition-none md:max-lg:group-has-[[data-forecast-bar]]/main:max-h-[calc(100%-3*var(--panel-inset)-var(--forecast-bar-height))]";
+
+/**
+ * Along the top at the panel's inset, short of the map's control stack (32 px
+ * at the same inset), growing downward. On very wide screens it stops at
+ * 72rem and stands in the middle. Clips like the column, for the same reason.
+ */
+const TOP_BAR =
+	"top-(--panel-inset) right-[calc(2rem+2*var(--panel-inset))] left-(--panel-inset) mx-auto max-w-6xl overflow-clip rounded-2xl xl:left-[calc(2rem+2*var(--panel-inset))]";
 
 /** What the handle does next, cycling up and back to a peek. */
 const NEXT: Record<SheetSnap, { snap: SheetSnap; label: string }> = {
@@ -64,6 +85,11 @@ type MapLayoutProps = {
 	 * detail), then returns it where it was; the driver can still move it.
 	 */
 	holdAt?: SheetSnap;
+	/**
+	 * How the panel stands from 1024 px up: the same column as on a tablet, or
+	 * one bar along the top, its content laid out for it (`useTopBar`).
+	 */
+	wide?: "column" | "bar";
 };
 
 /**
@@ -71,7 +97,8 @@ type MapLayoutProps = {
  * over its top-left corner as a column that scrolls inside (sized by the
  * `--panel-*` tokens; the map frames its content beside it). Below 1024 px a
  * forecast bar spans the bottom, so the column stops above it (the bar
- * publishes its height as `--forecast-bar-height`).
+ * publishes its height as `--forecast-bar-height`). From 1024 px up a page
+ * can have it stand as one bar along the top instead (`wide="bar"`).
  *
  * On phones the same panel is a non-modal Base UI Drawer over the map, which
  * stays fully interactive: dragged, or stepped by its handle, between a
@@ -86,8 +113,11 @@ export function MapLayout({
 	map,
 	sheet,
 	holdAt,
+	wide = "column",
 }: MapLayoutProps) {
 	const phone = usePhone();
+	const wideScreen = useWideScreen();
+	const topBar = wide === "bar" && wideScreen && !phone;
 	const [snap, setSnap] = useState(sheet.initial);
 	const [held, setHeld] = useState({ holdAt, before: snap });
 	if (holdAt !== held.holdAt) {
@@ -98,6 +128,8 @@ export function MapLayout({
 	const lowerSheet = useCallback(() => flushSync(() => setSnap("peek")), []);
 
 	const host = useRef<HTMLDivElement>(null);
+	// State, not a ref: the portal mounts it after the first effects have run.
+	const [popup, setPopup] = useState<HTMLElement | null>(null);
 	const content = useRef<HTMLDivElement>(null);
 	const [rider, setRider] = useState<HTMLDivElement | null>(null);
 	const points = useMemo(
@@ -110,6 +142,8 @@ export function MapLayout({
 			content.current.scrollTop = 0;
 		}
 	}, [phone, snap]);
+
+	usePublishedBar(popup, topBar);
 
 	// Focus on what the sheet hides, or in a text field (a phone's keyboard
 	// will cover the lower screen), raises it to full height. Not what rides
@@ -126,91 +160,115 @@ export function MapLayout({
 
 	const sheetState = phone ? snap : undefined;
 	return (
-		<main
-			data-sheet={sheetState}
-			// Clipped, not hidden: focus on what a phone's sheet hides must not
-			// scroll the page to it.
-			className="group/main relative h-dvh overflow-clip"
-		>
-			<div ref={host} />
-			<Drawer.Root
-				open
-				modal={false}
-				disablePointerDismissal
-				// Never dismissed: not by a swipe, Escape or a click on the map,
-				// and an Escape still reaches the map's popups.
-				onOpenChange={(_, details) => {
-					details.cancel();
-					details.allowPropagation();
-				}}
-				snapPoints={phone ? points : undefined}
-				snapPoint={points[SNAPS.indexOf(snap)]}
-				// A swipe that would dismiss it rests it on a peek instead.
-				onSnapPointChange={(point, details) => {
-					const next = SNAPS[points.indexOf(point as number)];
-					if (!next) details.cancel();
-					setSnap(next ?? "peek");
-				}}
+		<TopBarContext value={topBar}>
+			<main
+				data-sheet={sheetState}
+				// Clipped, not hidden: focus on what a phone's sheet hides must not
+				// scroll the page to it.
+				className="group/main relative h-dvh overflow-clip"
 			>
-				<Drawer.Portal container={host}>
-					<Drawer.Viewport className="pointer-events-none absolute inset-0 z-20">
-						<Drawer.Popup
-							role="region"
-							aria-label={label}
-							initialFocus={false}
-							data-floating-panel
-							data-sheet={sheetState}
-							// From tablets up the column never moves. It clips to its own
-							// corners there: Chrome (software GL, 1x screens) otherwise
-							// takes the trip card's opaque sticky footer for a rectangle
-							// covering the map canvas and culls the canvas under its
-							// mirror image, leaving a blank band below the card. A phone's
-							// forecast bar rides outside the sheet, so phones don't clip.
-							data-base-ui-swipe-ignore={phone ? undefined : ""}
-							onFocus={raiseForFocus}
-							className="pointer-events-auto absolute inset-x-0 bottom-0 flex h-[90%] flex-col rounded-t-2xl bg-background shadow-(--shadow-float) outline-none [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] transition-transform duration-200 ease-out data-swiping:duration-0 md:inset-x-auto md:top-(--panel-inset) md:bottom-auto md:left-(--panel-inset) md:h-auto md:max-h-[calc(100%-2*var(--panel-inset))] md:w-(--panel-width) md:overflow-clip md:rounded-2xl md:[transform:none] md:transition-none md:max-lg:group-has-[[data-forecast-bar]]/main:max-h-[calc(100%-3*var(--panel-inset)-var(--forecast-bar-height))]"
-						>
-							{phone && <SheetHandle snap={snap} onSnap={setSnap} />}
-							<Drawer.Content
-								ref={content}
-								data-panel-scroll
+				<div ref={host} />
+				<Drawer.Root
+					open
+					modal={false}
+					disablePointerDismissal
+					// Never dismissed: not by a swipe, Escape or a click on the map,
+					// and an Escape still reaches the map's popups.
+					onOpenChange={(_, details) => {
+						details.cancel();
+						details.allowPropagation();
+					}}
+					snapPoints={phone ? points : undefined}
+					snapPoint={points[SNAPS.indexOf(snap)]}
+					// A swipe that would dismiss it rests it on a peek instead.
+					onSnapPointChange={(point, details) => {
+						const next = SNAPS[points.indexOf(point as number)];
+						if (!next) details.cancel();
+						setSnap(next ?? "peek");
+					}}
+				>
+					<Drawer.Portal container={host}>
+						<Drawer.Viewport className="pointer-events-none absolute inset-0 z-20">
+							<Drawer.Popup
+								ref={setPopup}
+								role="region"
+								aria-label={label}
+								initialFocus={false}
+								data-floating-panel={topBar ? "bar" : ""}
+								data-sheet={sheetState}
+								data-base-ui-swipe-ignore={phone ? undefined : ""}
+								onFocus={raiseForFocus}
 								className={cn(
-									"min-h-0 flex-1 overflow-y-hidden overscroll-contain group-data-[sheet=full]/main:overflow-y-auto md:rounded-2xl",
-									header === undefined
-										? "md:overflow-y-auto"
-										: "md:flex md:flex-col md:overflow-y-hidden",
+									"pointer-events-auto absolute flex flex-col bg-background shadow-(--shadow-float) outline-none",
+									topBar ? TOP_BAR : SHEET_OR_COLUMN,
 								)}
 							>
-								{header === undefined ? (
-									panel
-								) : (
-									<PinnedHeader header={header}>{panel}</PinnedHeader>
+								{phone && <SheetHandle snap={snap} onSnap={setSnap} />}
+								<Drawer.Content
+									ref={content}
+									data-panel-scroll
+									className={cn(
+										"min-h-0 flex-1 overflow-y-hidden overscroll-contain group-data-[sheet=full]/main:overflow-y-auto md:rounded-2xl",
+										header === undefined
+											? "md:overflow-y-auto"
+											: "md:flex md:flex-col md:overflow-y-hidden",
+									)}
+								>
+									{header === undefined ? (
+										panel
+									) : (
+										<PinnedHeader header={header}>{panel}</PinnedHeader>
+									)}
+								</Drawer.Content>
+								{phone && (
+									<div
+										ref={setRider}
+										inert={snap === "full"}
+										// Its slider and buttons never drag the sheet.
+										data-base-ui-swipe-ignore=""
+										className="absolute inset-x-2 bottom-full mb-2 transition-opacity duration-200 ease-out inert:opacity-0"
+									/>
 								)}
-							</Drawer.Content>
-							{phone && (
-								<div
-									ref={setRider}
-									inert={snap === "full"}
-									// Its slider and buttons never drag the sheet.
-									data-base-ui-swipe-ignore=""
-									className="absolute inset-x-2 bottom-full mb-2 transition-opacity duration-200 ease-out inert:opacity-0"
-								/>
-							)}
-						</Drawer.Popup>
-					</Drawer.Viewport>
-				</Drawer.Portal>
-			</Drawer.Root>
-			<div className="absolute inset-0">
-				<MapSheetContext value={sheetState ?? null}>
-					<LowerSheetContext value={lowerSheet}>
-						<SheetRiderContext value={phone ? rider : null}>
-							{map}
-						</SheetRiderContext>
-					</LowerSheetContext>
-				</MapSheetContext>
-			</div>
-		</main>
+							</Drawer.Popup>
+						</Drawer.Viewport>
+					</Drawer.Portal>
+				</Drawer.Root>
+				<div className="absolute inset-0">
+					<MapSheetContext value={sheetState ?? null}>
+						<LowerSheetContext value={lowerSheet}>
+							<SheetRiderContext value={phone ? rider : null}>
+								{map}
+							</SheetRiderContext>
+						</LowerSheetContext>
+					</MapSheetContext>
+				</div>
+			</main>
+		</TopBarContext>
 	);
+}
+
+/**
+ * While the panel stands as the top bar, marks the page with it and its
+ * height (`data-top-bar`, `--top-bar-height`), so what centres over the map
+ * left in view, like the toasts, stands under it (styles.css).
+ */
+function usePublishedBar(panel: HTMLElement | null, topBar: boolean) {
+	useLayoutEffect(() => {
+		if (!panel || !topBar) return;
+		const page = document.documentElement;
+		const publish = () =>
+			page.style.setProperty("--top-bar-height", `${panel.offsetHeight}px`);
+		publish();
+		page.dataset.topBar = "";
+		const observer =
+			typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
+		observer?.observe(panel);
+		return () => {
+			observer?.disconnect();
+			delete page.dataset.topBar;
+			page.style.removeProperty("--top-bar-height");
+		};
+	}, [panel, topBar]);
 }
 
 /**

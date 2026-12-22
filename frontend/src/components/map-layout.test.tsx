@@ -4,7 +4,12 @@ import type { ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapLayout, type SheetPoints } from "./map-layout";
-import { useLowerSheet, useMapSheet, useSheetRider } from "./map-sheet";
+import {
+	useLowerSheet,
+	useMapSheet,
+	useSheetRider,
+	useTopBar,
+} from "./map-sheet";
 
 const SHEET: SheetPoints = { peek: 252, half: 0.6, initial: "peek" };
 
@@ -16,6 +21,7 @@ function MapProbe() {
 	return (
 		<>
 			<output aria-label="Sheet">{sheet ?? "none"}</output>
+			<output aria-label="Panel">{useTopBar() ? "bar" : "not a bar"}</output>
 			<button type="button" onClick={lower}>
 				Pin a Checkpoint
 			</button>
@@ -36,11 +42,13 @@ function layout(props: Partial<ComponentProps<typeof MapLayout>> = {}) {
 	);
 }
 
-function onPhone(phone: boolean) {
+function onPhone(phone: boolean, wide = false) {
 	vi.stubGlobal(
 		"matchMedia",
 		vi.fn((query: string) => ({
-			matches: phone && query === "(max-width: 767px)",
+			matches:
+				(phone && query === "(max-width: 767px)") ||
+				(wide && query === "(min-width: 64rem)"),
 			addEventListener: () => {},
 			removeEventListener: () => {},
 		})),
@@ -212,5 +220,44 @@ describe("from tablets up", () => {
 		body.scrollTop = 0;
 		fireEvent.scroll(body);
 		expect(header).not.toHaveAttribute("data-scrolled");
+	});
+});
+
+describe("from 1024 px up", () => {
+	const panel = () => screen.getByRole("status", { name: "Panel" });
+
+	it("stands the panel as a bar along the top only for a page that asks for one", () => {
+		onPhone(false, true);
+		const { rerender } = render(layout({ wide: "bar" }));
+		expect(panel()).toHaveTextContent(/^bar$/);
+		expect(screen.getByRole("region", { name: "Plan" })).toBeVisible();
+
+		rerender(layout());
+		expect(panel()).toHaveTextContent("not a bar");
+	});
+
+	it("keeps a tablet's column and a phone's sheet for that page too", () => {
+		onPhone(false);
+		const view = render(layout({ wide: "bar" }));
+		expect(panel()).toHaveTextContent("not a bar");
+		view.unmount();
+
+		onPhone(true);
+		render(layout({ wide: "bar" }));
+		expect(panel()).toHaveTextContent("not a bar");
+		expect(resting()).toHaveTextContent("peek");
+	});
+
+	it("keeps the bar's height on the page while it stands, for what centres under it", () => {
+		onPhone(false, true);
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(56);
+		const page = document.documentElement;
+		const view = render(layout({ wide: "bar" }));
+		expect(page.style.getPropertyValue("--top-bar-height")).toBe("56px");
+		expect(page).toHaveAttribute("data-top-bar");
+
+		view.unmount();
+		expect(page.style.getPropertyValue("--top-bar-height")).toBe("");
+		expect(page).not.toHaveAttribute("data-top-bar");
 	});
 });

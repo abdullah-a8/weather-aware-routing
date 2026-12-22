@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TopBarContext } from "@/components/map-sheet";
 import { FakeMap } from "@/test/fake-map";
 import { TripMap } from "./trip-map";
 
@@ -41,6 +42,40 @@ describe("TripMap", () => {
 			],
 			expect.objectContaining({
 				padding: { top: 80, right: 104, bottom: 80, left: 476 },
+			}),
+		);
+	});
+
+	it("frames the Origin and Destination under the top bar, with the whole width to itself", () => {
+		map.floatOver({ topBarBottom: 68 });
+		render(<TripMap origin={DENVER} destination={SLC} />);
+
+		expect(map.fitBounds).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				padding: { top: 148, right: 104, bottom: 80, left: 80 },
+			}),
+		);
+	});
+
+	it("frames them again when the trip card becomes the top bar, which would cover a pin near the top", () => {
+		map.floatOver({ panelRight: 396 });
+		const at = (topBar: boolean) => (
+			<TopBarContext value={topBar}>
+				<TripMap origin={DENVER} destination={SLC} />
+			</TopBarContext>
+		);
+		const { rerender } = render(at(false));
+		expect(map.fitBounds).toHaveBeenCalledTimes(1);
+
+		map.floatOver({ topBarBottom: 68 });
+		rerender(at(true));
+
+		expect(map.fitBounds).toHaveBeenCalledTimes(2);
+		expect(map.fitBounds).toHaveBeenLastCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				padding: { top: 148, right: 104, bottom: 80, left: 80 },
 			}),
 		);
 	});

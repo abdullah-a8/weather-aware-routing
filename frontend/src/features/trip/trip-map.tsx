@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { BaseMap, CONTINENTAL_US } from "@/components/base-map";
 import { markerBox, useLabelRoom } from "@/components/label-room";
-import { mapCovers } from "@/components/map-sheet";
+import { mapCovers, useTopBar } from "@/components/map-sheet";
 import {
 	MapMarker,
 	MarkerContent,
@@ -90,7 +90,8 @@ export function PlaceMarker({
 /**
  * On phones the sheet covers the lower part of the map, as far as it
  * reaches at its snap point; from tablets up the panel floats over its
- * left. Places need room for their labels and the map controls; the lower
+ * left, or stands as a bar along its top. Places need room for their labels
+ * and the map controls; the lower
  * 48 alone can come closer to the edges. A phone's narrow map leaves each
  * side half the widest marker (labels centre on their point) and a little
  * more, at least 48 px.
@@ -113,8 +114,8 @@ function framePadding(
 		return { top: 56, right: side, left: side, bottom: covers.bottom + 12 };
 	}
 	return places
-		? { top: 80, right: 104, bottom: 80, left: covers.left + 80 }
-		: { top: 24, right: 56, bottom: 24, left: covers.left + 24 };
+		? { top: covers.top + 80, right: 104, bottom: 80, left: covers.left + 80 }
+		: { top: covers.top + 24, right: 56, bottom: 24, left: covers.left + 24 };
 }
 
 function FitToPlaces({
@@ -123,7 +124,9 @@ function FitToPlaces({
 	markers,
 }: TripMapProps & { markers: Markers }) {
 	const { map, isLoaded } = useMap();
-	// Re-frame only when the places change, not when a theme swap reloads the style.
+	const topBar = useTopBar();
+	// Re-frame when the places change, or the panel turns into the top bar or
+	// back, but not when a theme swap reloads the style.
 	const framedKey = useRef<string | null>(null);
 
 	useEffect(() => {
@@ -131,10 +134,13 @@ function FitToPlaces({
 		const places = [origin, destination].filter((p): p is MapPlace => !!p);
 		const key = [origin, destination]
 			.map((p) => (p ? `${p.lat},${p.lng}` : "-"))
+			.concat(topBar ? "bar" : "")
 			.join("|");
 		if (framedKey.current === key) return;
 		const firstFrame = framedKey.current === null;
 		framedKey.current = key;
+		// A resize brought the change, which the map itself hears of later.
+		if (!firstFrame) map.resize();
 		const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
 			.matches;
 		const duration = animate ? 900 : 0;
@@ -166,7 +172,7 @@ function FitToPlaces({
 				duration: firstFrame ? 0 : duration,
 			});
 		}
-	}, [map, isLoaded, origin, destination, markers]);
+	}, [map, isLoaded, origin, destination, markers, topBar]);
 
 	return null;
 }

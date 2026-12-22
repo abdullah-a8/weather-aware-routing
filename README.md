@@ -249,7 +249,7 @@ Stack: Django 6.1 + Django Ninja on uvicorn ([ADR 0003](docs/adr/0003-django-nin
 
 ## Deployment
 
-The app runs at https://weather-aware-routing-psi.vercel.app: the frontend on Vercel, Django with Postgres on Railway in US East ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). The API has no address of its own to visit; it is served under `/api` there. To deploy it again from scratch:
+The app runs at https://weather-aware-routing-psi.vercel.app: the frontend on Vercel, Django with Postgres on Railway in US East ([ADR 0008](docs/adr/0008-vercel-frontend-railway-backend.md)). The API has no address of its own to visit; it is served under `/api` there. Vercel and Railway each deploy every push to `main`. To deploy it again from scratch:
 
 **Railway (API and Postgres).** A Postgres service, and a service from this repository with root directory `/backend`, built from its `Dockerfile`. The container runs migrations on start and listens on Railway's `PORT`. Health check path: `/api/health` (200 once the database answers). Set:
 

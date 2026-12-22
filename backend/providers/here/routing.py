@@ -20,7 +20,7 @@ from providers.here.detours import (
 )
 from providers.here.parsing import ParsedRoute, parse_route
 from providers.here.schema import HereRoute, RoutesResponse
-from providers.http import Params, RequestPolicy, get_json
+from providers.http import DEFAULT_POLICY, Params, RequestPolicy, get_json
 
 logger = logging.getLogger(__name__)
 
@@ -83,12 +83,12 @@ class HereRouteProvider:
         api_key: str,
         *,
         towns: TownLookup | None = None,
-        retry_backoff_s: float = 0.5,
+        policy: RequestPolicy = DEFAULT_POLICY,
     ) -> None:
         self._client = client
         self._api_key = api_key
         self._towns = towns
-        self._policy = RequestPolicy(retry_backoff_s=retry_backoff_s)
+        self._policy = policy
 
     async def _fetch(self, params: Params) -> list[ParsedRoute]:
         body = await get_json(

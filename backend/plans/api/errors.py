@@ -16,7 +16,12 @@ from plans.services.plans import ScenarioRerunError
 from plans.services.rate_limit import RateLimitedError
 from plans.services.trip import TripInvalidError
 from providers import open_meteo
-from providers.errors import ProviderError, ProviderRateLimitedError, RouteNotFoundError
+from providers.errors import (
+    ProviderBudgetSpentError,
+    ProviderError,
+    ProviderRateLimitedError,
+    RouteNotFoundError,
+)
 from providers.here import places
 from providers.scenarios.registry import UnknownScenarioError
 
@@ -94,6 +99,14 @@ def _provider_error(error: ProviderError) -> ApiError:
             503,
             ErrorCode.FORECAST_BUSY,
             "The weather service is busy. Please try again in a minute.",
+        )
+    if isinstance(error, ProviderBudgetSpentError):
+        searching = error.service == places.SERVICE
+        return ApiError(
+            503,
+            ErrorCode.PLACE_SEARCH_UNAVAILABLE if searching else ErrorCode.ROUTING_UNAVAILABLE,
+            f"{'Place search' if searching else 'Live planning'} has reached its limit for now. "
+            f"Please try again {error.resets}.",
         )
     if error.service == places.SERVICE:
         return ApiError(

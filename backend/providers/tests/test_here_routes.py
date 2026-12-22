@@ -24,6 +24,7 @@ from providers.here import routing
 from providers.here.detours import farthest_point
 from providers.here.polyline import decode_polyline
 from providers.here.routing import HERE_ROUTES_URL, HereRouteProvider
+from providers.http import RequestPolicy
 from providers.tests.conftest import load_fixture
 
 DENVER = LatLng(39.7392, -104.9903)
@@ -40,7 +41,7 @@ def _json(body: object) -> httpx.Response:
 
 
 def _provider(client: httpx.AsyncClient) -> HereRouteProvider:
-    return HereRouteProvider(client, api_key="test-key", retry_backoff_s=0.0)
+    return HereRouteProvider(client, api_key="test-key", policy=RequestPolicy(retry_backoff_s=0.0))
 
 
 @respx.mock
@@ -212,7 +213,9 @@ def _here_with_detours(main_fixture: str, seen: list[httpx.Request] | None = Non
 
 
 async def _laramie_to_rawlins(client: httpx.AsyncClient, towns: _Towns) -> list[Route]:
-    provider = HereRouteProvider(client, api_key="test-key", towns=towns, retry_backoff_s=0.0)
+    provider = HereRouteProvider(
+        client, api_key="test-key", towns=towns, policy=RequestPolicy(retry_backoff_s=0.0)
+    )
     return list(
         await provider.routes(LARAMIE, RAWLINS, gross_weight_lb=80_000, departure_utc=DEPARTURE)
     )
@@ -326,7 +329,7 @@ async def test_a_failed_town_lookup_falls_back_to_the_road_name(
 ) -> None:
     _here_with_detours("here_routes_laramie_rawlins_first_only.json")
     provider = HereRouteProvider(
-        client, api_key="test-key", towns=_BrokenTowns(), retry_backoff_s=0.0
+        client, api_key="test-key", towns=_BrokenTowns(), policy=RequestPolicy(retry_backoff_s=0.0)
     )
 
     routes = await provider.routes(

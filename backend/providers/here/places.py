@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from domain.geo import LatLng
 from domain.ports import Place
 from providers.errors import ProviderUnavailableError
-from providers.http import RequestPolicy, get_json
+from providers.http import DEFAULT_POLICY, RequestPolicy, get_json
 
 HERE_AUTOSUGGEST_URL = "https://autosuggest.search.hereapi.com/v1/autosuggest"
 HERE_REVGEOCODE_URL = "https://revgeocode.search.hereapi.com/v1/revgeocode"
@@ -53,11 +53,15 @@ class HerePlaceSearch:
     """``PlaceSearch`` and town lookup backed by HERE Geocoding & Search v7."""
 
     def __init__(
-        self, client: httpx.AsyncClient, api_key: str, *, retry_backoff_s: float = 0.5
+        self,
+        client: httpx.AsyncClient,
+        api_key: str,
+        *,
+        policy: RequestPolicy = DEFAULT_POLICY,
     ) -> None:
         self._client = client
         self._api_key = api_key
-        self._policy = RequestPolicy(retry_backoff_s=retry_backoff_s)
+        self._policy = policy
 
     async def _items(self, url: str, params: dict[str, str]) -> tuple[_Item, ...]:
         body = await get_json(

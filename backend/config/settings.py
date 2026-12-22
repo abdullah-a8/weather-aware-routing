@@ -101,6 +101,12 @@ PLACE_RATE_LIMIT_PER_MINUTE: int = env.int("PLACE_RATE_LIMIT_PER_MINUTE", defaul
 # Providers
 # The app starts and tests run without a key; live routing and place search then answer 503.
 HERE_API_KEY: str = env.str("HERE_API_KEY", default="")
+# Requests to HERE by everyone together (plans/services/here_budget.py). HERE has no hard cap
+# of its own; its free allowance is about 5,000 truck routes and 5,000 searches a month.
+HERE_ROUTING_BUDGET_PER_DAY: int = env.int("HERE_ROUTING_BUDGET_PER_DAY", default=500)
+HERE_ROUTING_BUDGET_PER_MONTH: int = env.int("HERE_ROUTING_BUDGET_PER_MONTH", default=4_500)
+HERE_SEARCH_BUDGET_PER_DAY: int = env.int("HERE_SEARCH_BUDGET_PER_DAY", default=1_000)
+HERE_SEARCH_BUDGET_PER_MONTH: int = env.int("HERE_SEARCH_BUDGET_PER_MONTH", default=4_500)
 # Most distinct forecast locations one Plan asks Open-Meteo for, safely under its 600 a minute.
 PLAN_FORECAST_LOCATION_BUDGET: int = env.int("PLAN_FORECAST_LOCATION_BUDGET", default=500)
 

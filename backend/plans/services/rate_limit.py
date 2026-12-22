@@ -55,14 +55,14 @@ def _window_start(now: datetime, window_s: int) -> datetime:
     return datetime.fromtimestamp(epoch_s - epoch_s % window_s, UTC)
 
 
-def _count(limit: Limit, client: str, window_start: datetime) -> int:
+def count_hit(name: str, client: str, window_start: datetime) -> int:
     """This hit's count in the window; a client's first hit in a window also clears up to
     ``PURGE_BATCH`` ended counters of the limit, so the table cannot grow without bound."""
     with connection.cursor() as cursor:
-        cursor.execute(_UPSERT, [f"{limit.name}:{client}", window_start])
+        cursor.execute(_UPSERT, [f"{name}:{client}", window_start])
         (hits,) = cursor.fetchone() or (0,)  # RETURNING always yields the row
         if hits == 1:
-            cursor.execute(_PURGE, [f"{limit.name}:", window_start])
+            cursor.execute(_PURGE, [f"{name}:", window_start])
     return int(hits)
 
 
@@ -71,7 +71,7 @@ async def hit(client: str, limits: Sequence[Limit], *, now: datetime) -> None:
     the first one exceeded (later limits are then not counted)."""
     for limit in limits:
         start = _window_start(now, limit.window_s)
-        hits = await sync_to_async(_count)(limit, client, start)
+        hits = await sync_to_async(count_hit)(limit.name, client, start)
         if hits > limit.max_hits:
             wait = start + timedelta(seconds=limit.window_s) - now
             raise RateLimitedError(max(1, math.ceil(wait.total_seconds())))

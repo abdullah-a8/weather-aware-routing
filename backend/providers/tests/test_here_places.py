@@ -5,11 +5,12 @@ import respx
 from domain.geo import LatLng
 from providers.errors import ProviderAuthError
 from providers.here.places import HERE_AUTOSUGGEST_URL, HERE_REVGEOCODE_URL, HerePlaceSearch
+from providers.http import RequestPolicy
 from providers.tests.conftest import load_fixture
 
 
 def _places(client: httpx.AsyncClient) -> HerePlaceSearch:
-    return HerePlaceSearch(client, api_key="test-key", retry_backoff_s=0.0)
+    return HerePlaceSearch(client, api_key="test-key", policy=RequestPolicy(retry_backoff_s=0.0))
 
 
 @respx.mock

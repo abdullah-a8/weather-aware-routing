@@ -30,3 +30,12 @@ class ProviderRateLimitedError(ProviderError):
 
 class ProviderUnavailableError(ProviderError):
     """Timeout, connection failure, server error or an unreadable response."""
+
+
+class ProviderBudgetSpentError(ProviderError):
+    """We stopped asking: our own cap on what the service may cost is reached until
+    ``resets`` ("tomorrow")."""
+
+    def __init__(self, service: str, message: str, *, resets: str) -> None:
+        super().__init__(service, message)
+        self.resets = resets

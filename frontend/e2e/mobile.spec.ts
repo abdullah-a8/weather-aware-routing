@@ -207,12 +207,16 @@ test.describe("on a 390 × 844 phone", () => {
 		// 90% of the screen, as Base UI rounds it.
 		await expect.poll(() => sheetTop(page)).toBe(85);
 		await expect(page.locator("[inert] [data-forecast-bar]")).toHaveCount(1);
+		// So do the map's controls, which the sheet would cut across.
+		const theme = page.getByRole("button", { name: /^Switch to \w+ theme$/ });
+		await expect(theme).toBeHidden();
 		await expect.poll(() => sheetSettled(page)).toBe(true);
 
 		// A quick flick down never dismisses it: it rests on a peek.
 		await touchDrag(page, { x, y: 200 }, { x, y: 830 }, { steps: 5 });
 		await expect(handle(page, AT_PEEK)).toBeVisible();
 		await expect.poll(() => sheetTop(page)).toBe(844 - 252);
+		await expect(theme).toBeVisible();
 	});
 
 	test("with the sheet at half, the map still pans and its Route labels still open a Route", async ({

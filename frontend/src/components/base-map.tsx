@@ -54,12 +54,13 @@ export function BaseMap({
 			>
 				{/* At the panel's inset from tablets up. Phones zoom by pinching:
 				    their short map keeps the stack short, clear of the forecast
-				    bar above the sheet, and the credits join it there. */}
+				    bar above the sheet, and the credits join it there; the stack
+				    steps aside with the bar while the sheet is at full height. */}
 				<MapControls
 					position="top-right"
 					showZoom
 					showCompass
-					className="md:top-(--panel-inset) md:right-(--panel-inset) max-md:[&>[data-control=zoom]]:hidden"
+					className="md:top-(--panel-inset) md:right-(--panel-inset) max-md:group-data-[sheet=full]/main:invisible max-md:[&>[data-control=zoom]]:hidden"
 				>
 					<ThemeToggle />
 					{phone && <MapCredits />}

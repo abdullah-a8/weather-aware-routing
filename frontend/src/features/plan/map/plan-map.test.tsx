@@ -708,6 +708,34 @@ describe("FitToRoutes", () => {
 		expect(map.fitBounds.mock.calls[1][1].padding.bottom).toBe(666);
 	});
 
+	it("frames them on a phone held sideways, too short to show them, once it is turned upright", () => {
+		vi.useFakeTimers();
+		vi.stubGlobal(
+			"matchMedia",
+			vi.fn(() => ({ matches: true })),
+		);
+		map.container.clientHeight = 360;
+		map.sheetOver({ height: 324, offset: 72, barAbove: 102 });
+		render(
+			withStore(
+				<MapSheetContext value="peek">
+					<FitToRoutes plan={PLAN} />
+				</MapSheetContext>,
+			),
+		);
+		expect(map.fitBounds).not.toHaveBeenCalled();
+
+		map.container.clientHeight = 740;
+		map.sheetOver({ height: 666, offset: 414, barAbove: 102 });
+		act(() => {
+			map.fire("resize", undefined);
+			vi.advanceTimersByTime(200);
+		});
+
+		expect(map.fitBounds).toHaveBeenCalledTimes(1);
+		vi.useRealTimers();
+	});
+
 	it("frames them in the map left beside the floating panel and above the forecast bar", () => {
 		map.container.clientWidth = 1024;
 		map.container.clientHeight = 768;

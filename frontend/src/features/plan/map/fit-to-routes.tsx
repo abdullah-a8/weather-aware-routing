@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Plan } from "@/api/types";
 import { hasRoomToFrame, useMapSheet } from "@/components/map-sheet";
 import { useMap } from "@/components/ui/map";
@@ -9,7 +9,8 @@ import { mapPadding, reducedMotion } from "./map-style";
  * Frames every Route of the Plan once, clear of the panel overlays, and again
  * whenever a phone's sheet settles on another snap point, unless a
  * Checkpoint is pinned or the sheet leaves too little map to frame them in
- * (then the camera stays until it comes down). A theme switch reloads the
+ * (then the camera stays until it comes down, or the phone is turned
+ * upright). A theme switch reloads the
  * style but keeps the view, so it does not refit.
  */
 export function FitToRoutes({ plan }: { plan: Plan }) {
@@ -17,7 +18,9 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 	const sheet = useMapSheet();
 	const store = usePlanViewStore();
 	const framed = useRef<string | null>(null);
+	const [turns, setTurns] = useState(0);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: turning the phone can make room.
 	useEffect(() => {
 		const key = `${plan.id}:${sheet}`;
 		if (!map || !isLoaded || framed.current === key) return;
@@ -27,8 +30,18 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 			return;
 		}
 		if (!hasRoomToFrame(map.getContainer())) {
-			framed.current = key;
-			return;
+			framed.current = `${key}:waiting`;
+			let settled: ReturnType<typeof setTimeout>;
+			// Once the sheet has taken its place on the new screen too.
+			const turned = () => {
+				clearTimeout(settled);
+				settled = setTimeout(() => setTurns((n) => n + 1), 150);
+			};
+			map.on("resize", turned);
+			return () => {
+				clearTimeout(settled);
+				map.off("resize", turned);
+			};
 		}
 		// The first frame is instant; later ones glide with the sheet.
 		const duration = framed.current === null || reducedMotion() ? 0 : 300;
@@ -59,7 +72,7 @@ export function FitToRoutes({ plan }: { plan: Plan }) {
 				duration,
 			},
 		);
-	}, [map, isLoaded, plan, sheet, store]);
+	}, [map, isLoaded, plan, sheet, store, turns]);
 
 	return null;
 }
